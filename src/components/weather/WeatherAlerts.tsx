@@ -6,7 +6,7 @@ import useCurrentWeather from "@/hooks/weather/useCurrentWeather";
 import useHourlyForecast from "@/hooks/weather/useHourlyForecast";
 import useAQI from "@/hooks/weather/useAQI";
 import { useUnits } from "@/context/UnitsContext";
-import { convertWindSpeed, speedUnit, convertPrecipitation, precipUnit } from "@/utils/unitConversions";
+import { convertWindSpeed, speedUnit, convertPrecipitation, precipUnit, convertTemp, tempUnit } from "@/utils/unitConversions";
 import { fmtTimeFromISO, getNowAsUTC, parseAsUTC } from "@/utils/formatters";
 import {
   TriangleAlert,
@@ -244,11 +244,12 @@ export default function WeatherAlerts() {
 
     if (aqiData) {
       const aqi = aqiData.aqi;
-      const prom = aqiData.prominentPollutant;
+      const prom = aqiData.prominentPollutant?.trim() ?? "";
+      const promText = prom ? ` (${prom})` : "";
       if (aqi >= 301) {
-        list.push({ icon: TriangleAlert, text: `Very poor air — AQI ${aqi} (${prom}) — avoid outdoor`, kind: "error", priority: 82, tag: "aqi" });
+        list.push({ icon: TriangleAlert, text: `Very poor air — AQI ${aqi}${promText} — avoid outdoor`, kind: "error", priority: 82, tag: "aqi" });
       } else if (aqi >= 201) {
-        list.push({ icon: Eye, text: `Poor air — AQI ${aqi} (${prom}) — limit outdoor`, kind: "warning", priority: 61, tag: "aqi" });
+        list.push({ icon: Eye, text: `Poor air — AQI ${aqi}${promText} — limit outdoor`, kind: "warning", priority: 61, tag: "aqi" });
       }
     }
 
@@ -352,9 +353,9 @@ export default function WeatherAlerts() {
       }
       const appMin = d?.apparentTemperatureMin?.[todayIdx] ?? 999;
       if (minT <= 0 && minTTime) {
-        list.push({ icon: Snowflake, text: `Freezing ${Math.round(minT)}°C around ${fmtTimeFromISO(minTTime)} — frost/ice risk`, kind: "warning", priority: 84, tag: "cold" });
+        list.push({ icon: Snowflake, text: `Freezing ${Math.round(convertTemp(minT, units) ?? minT)}${tempUnit(units)} around ${fmtTimeFromISO(minTTime)} — frost/ice risk`, kind: "warning", priority: 84, tag: "cold" });
       } else if (appMin <= -10 && !hasTag("cold")) {
-        list.push({ icon: Thermometer, text: `Extreme cold ${Math.round(appMin)}°C today — limit exposure`, kind: "error", priority: 91, tag: "cold" });
+        list.push({ icon: Thermometer, text: `Extreme cold ${Math.round(convertTemp(appMin, units) ?? appMin)}${tempUnit(units)} today — limit exposure`, kind: "error", priority: 91, tag: "cold" });
       }
     }
 
@@ -369,7 +370,7 @@ export default function WeatherAlerts() {
         const rh = hourly.relativeHumidity2M[i]!;
         const muggy = (dp >= 20 && t >= 26) || (rh >= 80 && t >= 28) || (rh >= 85 && (t - dp) <= 2 && t >= 22);
         if (muggy && !hasStrongWind) {
-          list.push({ icon: Droplets, text: `Muggy now — dew point ${Math.round(dp)}° near ${Math.round(t)}°, humidity ${rh}%`, kind: "info", priority: 59, tag: "muggy" });
+          list.push({ icon: Droplets, text: `Muggy now — dew point ${Math.round(convertTemp(dp, units) ?? dp)}° near ${Math.round(convertTemp(t, units) ?? t)}°, humidity ${rh}%`, kind: "info", priority: 59, tag: "muggy" });
           break;
         }
       }
@@ -384,8 +385,8 @@ export default function WeatherAlerts() {
           if (hi > maxHI) { maxHI = hi; maxHITime = hourly.time[i]!; maxT = t; }
         }
         if (maxHI >= 35 || maxT >= 35) {
-          const show = Math.round(Math.max(maxHI, maxT));
-          list.push({ icon: Thermometer, text: `Heat peak ${show}°C around ${fmtTimeFromISO(maxHITime)} — stay hydrated`, kind: "warning", priority: 69, tag: "heat" });
+          const show = Math.round(convertTemp(Math.max(maxHI, maxT), units) ?? Math.max(maxHI, maxT));
+          list.push({ icon: Thermometer, text: `Heat peak ${show}${tempUnit(units)} around ${fmtTimeFromISO(maxHITime)} — stay hydrated`, kind: "warning", priority: 69, tag: "heat" });
         }
       }
     }
@@ -448,10 +449,12 @@ export default function WeatherAlerts() {
       const tMin = d.apparentTemperatureMin?.[todayIdx] ?? 0;
       const swing = tMax - tMin;
       const hasCloud = hasTag("overcast", "fog", "rain");
+      const tMaxDisp = Math.round(convertTemp(tMax, units) ?? tMax);
+      const tMinDisp = Math.round(convertTemp(tMin, units) ?? tMin);
       if (isDaytimeNow && !hasCloud && swing >= 12) {
-        list.push({ icon: Thermometer, text: `Wide temp swing ${Math.round(tMin)}° → ${Math.round(tMax)}° — layers recommended`, kind: "info", priority: 54, tag: "swing" });
+        list.push({ icon: Thermometer, text: `Wide temp swing ${tMinDisp}° → ${tMaxDisp}° — layers recommended`, kind: "info", priority: 54, tag: "swing" });
       } else if (!isDaytimeNow && !hasCloud && swing >= 15) {
-        list.push({ icon: Thermometer, text: `Wide temp swing ${Math.round(tMin)}° → ${Math.round(tMax)}° tomorrow — layers`, kind: "info", priority: 54, tag: "swing" });
+        list.push({ icon: Thermometer, text: `Wide temp swing ${tMinDisp}° → ${tMaxDisp}° tomorrow — layers`, kind: "info", priority: 54, tag: "swing" });
       }
     }
 
@@ -483,9 +486,8 @@ export default function WeatherAlerts() {
         const totalMin = Math.round(absMs / 60000);
         const hrs = Math.floor(totalMin / 60);
         const mins = totalMin % 60;
-        const inText = isFuture
-          ? (hrs > 0 ? `${hrs}h ${mins}m` : `${mins} min`)
-          : (hrs > 0 ? `${hrs}h ${mins}m ago` : `${mins} min ago`);
+        const hms = hrs > 0 ? (mins > 0 ? `${hrs}h ${mins}m` : `${hrs}h`) : `${mins} min`;
+        const inText = isFuture ? hms : `${hms} ago`;
         const when = isFuture ? `in ${inText}` : `${inText}`;
         if (next.kind === "sunrise") {
           delight.push({
@@ -578,22 +580,35 @@ export default function WeatherAlerts() {
     },
   };
 
+  const kindMeta: Record<AlertKind, { label: string; chip: string }> = {
+    error: { label: "Severe", chip: "bg-red-500/15 text-red-400 ring-red-500/25" },
+    warning: { label: "Warning", chip: "bg-amber-500/15 text-amber-400 ring-amber-500/25" },
+    info: { label: "Notice", chip: "bg-sky-500/15 text-sky-400 ring-sky-500/25" },
+    success: { label: "Good", chip: "bg-emerald-500/15 text-emerald-400 ring-emerald-500/25" },
+  };
+
   return (
-    <div className="grid gap-3 justify-items-center">
-      {alerts.map(({ icon: Icon, text, kind }, idx) => {
+    <div className="grid w-full gap-2.5 justify-items-center">
+      {alerts.map(({ icon: Icon, text, kind, tag }, idx) => {
         const s = kindStyles[kind];
+        const m = kindMeta[kind];
         return (
           <div
-            key={idx}
+            key={`${tag}-${idx}`}
             role="alert"
-            className={`group animate-fade-in relative flex w-full max-w-2xl items-center justify-center gap-3 overflow-hidden rounded-full border px-4 py-2.5 text-sm font-medium tracking-tight shadow-lg backdrop-blur-md transition-all duration-300 hover:shadow-xl hover:scale-[1.01] ${s.wrap} ${s.shadow}`}
-            style={{ animationDelay: `${idx * 80}ms` }}
+            className={`group animate-fade-in relative flex w-full max-w-2xl items-start gap-3 overflow-hidden rounded-2xl border py-3 pl-4 pr-3.5 shadow-lg backdrop-blur-md ${s.wrap} ${s.shadow}`}
+            style={{ animationDelay: `${idx * 40}ms` }}
           >
-            <div className={`absolute inset-y-0 left-0 w-[3px] bg-gradient-to-b ${s.accent} opacity-80 group-hover:opacity-100 transition-opacity`} />
-            <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${s.iconWrap}`}>
-              <Icon size={14} className={`shrink-0 ${s.icon}`} strokeWidth={2} />
+            <div className={`absolute inset-y-0 left-0 w-[3px] bg-gradient-to-b ${s.accent} opacity-80`} />
+            <span className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${s.iconWrap}`}>
+              <Icon size={16} className={`shrink-0 ${s.icon}`} strokeWidth={2} />
             </span>
-            <span className="text-center leading-snug text-base-content/90">{text}</span>
+            <div className="min-w-0 flex-1">
+              <span className={`mb-1 inline-flex items-center rounded-full px-1.5 py-[2px] text-[9px] font-semibold uppercase leading-none tracking-[0.09em] ring-1 ${m.chip}`}>
+                {m.label}
+              </span>
+              <p className="text-[13px] font-medium leading-snug text-base-content/90 tabular-nums [overflow-wrap:anywhere]">{text}</p>
+            </div>
           </div>
         );
       })}

@@ -7,7 +7,8 @@
   --font-sans: "DM Sans", ui-sans-serif, sans-serif;
   --font-serif: "Georgia", ui-serif, serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
-  --animate-fade-in: fade-in 0.4s ease-out;
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --animate-fade-in: fade-in 0.2s var(--ease-out-strong) both;
   --animate-twinkle: twinkle 3s ease-in-out infinite;
   --animate-float: float 6s ease-in-out infinite;
   --animate-pulse-soft: pulse-soft 2s ease-in-out infinite;
@@ -17,11 +18,21 @@
 @keyframes fade-in {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+/* Reduced motion: keep opacity/colour feedback, drop positional movement */
+@keyframes fade-in-flat {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
 
@@ -65,8 +76,19 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
-    animation-duration: 0.01ms !important;
+  /* Opacity-only entrance — no positional motion */
+  .animate-fade-in {
+    animation: fade-in-flat 0.2s ease both;
+  }
+  /* Decorative movement loops off; opacity loops (twinkle, pulse-soft) stay */
+  .animate-float,
+  .animate-orbit {
+    animation: none;
+  }
+  *,
+  ::before,
+  ::after {
+    scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
   }
 }
