@@ -22,11 +22,13 @@
 - [OpenTopoMap](https://opentopomap.org/) — Terrain layer ([CC-BY-SA](https://creativecommons.org/licenses/by-sa/3.0/))
 - [CARTO basemaps](https://carto.com/) — Dark layer
 
-## Sky Catalog (Sky Map slice 1)
+## Sky Catalog (Sky Map slice)
 
-- [Sky Map / Stardroid](https://github.com/sky-map-team/stardroid) `stardroid-v2/source-data` — `stars.csv`, `dso.csv`, `constellations/iau.json` vendored as `public/data/skymap/*.json` via `scripts/convert-skymap.py`. Positions/figures are factual catalog data (public domain, via Hipparcos/Yale BSC lineage).
+- [Sky Map / Stardroid](https://github.com/sky-map-team/stardroid) `stardroid-v2/source-data` — `stars.csv`, `dso.csv`, `constellations/iau.json`, `names/en.csv`, `names/universal.csv`, `types.json`, and `objects.json` vendored as `public/data/skymap/*.json` via `scripts/convert-skymap.py`. Positions/figures are factual catalog data (public domain, via Hipparcos/Yale BSC lineage).
 - Star proper names: [IAU Working Group on Star Names (WGSN) Catalog of Star Names](https://www.iau.org/public/themes/naming_stars/) (CC BY 4.0).
-- Info-card text/translations from Sky Map are GPLv3 and are NOT vendored here.
+- Bayer/Flamsteed designations: Yale Bright Star Catalogue, 5th ed. (public-domain catalog data).
+- Meteor-shower radiants and activity windows: factual public-domain catalog data.
+- Info-card text/translations from Sky Map are GPLv3 and are NOT vendored here. No Sky Map source code is copied; the web map is an independent implementation.
 
 ## Libraries & Standards
 

@@ -66,10 +66,11 @@ const CONSTELLATION_DISPLAY: Record<string, string> = {
   bootes: "Boötes",
 };
 
-function constellationName(id: string): string {
+function constellationName(id: string, name?: string): string {
   const tail = id.split("/").pop() ?? id;
   const override = CONSTELLATION_DISPLAY[tail];
   if (override) return override;
+  if (name) return name;
   return tail
     .split(/[_-]/)
     .filter(Boolean)
@@ -487,7 +488,7 @@ export default function SkyMapView({
       if (f.label.alt <= 15) continue;
       const [x, y] = project(f.label.alt, f.label.az);
       labels.push({
-        text: constellationName(f.c.id),
+        text: constellationName(f.c.id, f.c.name),
         x,
         y: y - 7,
         font: "10px 'DM Sans', sans-serif",
