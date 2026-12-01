@@ -91,16 +91,27 @@ export default function SkyMapPage() {
               now={now}
             />
           )}
-          <div className="text-base-content/50 mt-3 flex flex-wrap justify-center gap-2 text-[10px]">
-            <span className="badge badge-xs badge-ghost">● stars</span>
-            <span className="badge badge-xs badge-ghost">— figures</span>
-            <span className="badge badge-xs badge-ghost">◇ DSO</span>
-            <span className="badge badge-xs badge-ghost">● planets</span>
+          <div className="text-base-content/50 mt-4 flex flex-wrap justify-center gap-x-4 gap-y-2 text-[11px]">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-200" />
+              Stars — size = brightness
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-px w-4 bg-slate-400/60" />
+              Constellation
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block h-1.5 w-1.5 rotate-45 border border-violet-400/80" />
+              Deep-sky object
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-amber-400" />
+              Planet
+            </span>
           </div>
-          <p className="text-base-content/40 mt-3 text-[11px] leading-relaxed">
-            Slice 2: constellation figures + planets/Sun/Moon (astronomy-engine,
-            same source as the rest of the app) + DSO markers. Next: sensor
-            pointing, then search.
+          <p className="text-base-content/40 mt-3 text-center text-[11px] leading-relaxed">
+            Centre is straight up (zenith); the rim is the horizon. Drag or use
+            ← → to rotate the sky. Hover or tap any dot to identify it.
           </p>
         </div>
       </div>
