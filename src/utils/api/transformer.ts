@@ -1,5 +1,5 @@
 import camelcaseKeys from "camelcase-keys";
 
-export const toCamelCase = (obj: any): any => {
-  return camelcaseKeys(obj, { deep: true });
+export const toCamelCase = (obj: unknown): unknown => {
+  return camelcaseKeys(obj as Record<string, unknown>, { deep: true });
 };

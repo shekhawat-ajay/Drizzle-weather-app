@@ -6,7 +6,7 @@
  * and event-boundary scheduling (recomputes when the nearest future event occurs).
  */
 
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { getAllCelestialStatus, refreshLabels } from "@/utils/celestial";
 import type { CelestialStatus } from "@/types/celestial";
 

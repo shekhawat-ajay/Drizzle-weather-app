@@ -5,7 +5,6 @@ import { apiRoutes } from "@/utils/api/apiRoutes";
 import { toCamelCase } from "@/utils/api/transformer";
 import { AirQualitySchema, AirQualityType } from "@/schema/weather";
 import { calculateNAQI } from "@/utils/naqi/calculateNAQI";
-import type { NAQIResult } from "@/types/naqi";
 import type { AirQualityHourlyData } from "@/types/naqi";
 
 export default function useAQI(latitude: number, longitude: number) {

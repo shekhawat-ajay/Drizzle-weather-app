@@ -54,10 +54,7 @@ export default function SevenNightOutlook() {
   // Same pretend-UTC → true-UTC correction as NightSky for engine calls
   const utcOffsetMs = (data?.utcOffsetSeconds ?? 0) * 1000;
   // Observer elevation from outlet (single fetch in AstronomyPage)
-  let elevM = 0;
-  try {
-    elevM = useOutletContext<AstronomyOutletContext>().elevationM ?? 0;
-  } catch { /* standalone — sea level fallback */ }
+  const elevM = useOutletContext<AstronomyOutletContext>().elevationM ?? 0;
 
   const nights = useMemo<NightBest[]>(() => {
     if (!hourly) return [];

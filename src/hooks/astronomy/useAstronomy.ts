@@ -99,8 +99,6 @@ export default function useAstronomy(
     longitude,
     todayStart,
     elevationM,
-    staticData.sun.sunrise,
-    staticData.sun.sunset,
   ]);
 
   const [positions, setPositions] = useState(computePositions);

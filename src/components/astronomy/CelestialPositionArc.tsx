@@ -130,7 +130,7 @@ function ArcTooltip({
   theme,
 }: {
   active?: boolean | undefined;
-  payload?: readonly any[] | undefined;
+  payload?: readonly { payload: { x: number; y: number; transitLabel?: string } }[] | undefined;
   timezone?: string | undefined;
   theme: CelestialTheme;
 }) {

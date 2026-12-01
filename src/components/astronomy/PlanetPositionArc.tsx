@@ -76,17 +76,19 @@ export default function PlanetPositionArc({
     if (!body) return null;
 
     const observer = new Observer(latitude, longitude, elevationM);
+    // Snapshot inside the memo so it isn't a dependency that changes every render
+    const now = Date.now();
 
     // Determine window from past/future events, fallback to 24h around now
-    const prevMs = pastEvent?.timestamp.getTime() ?? nowMs - 12 * 3600000;
-    const nextMs = futureEvent?.timestamp.getTime() ?? nowMs + 12 * 3600000;
+    const prevMs = pastEvent?.timestamp.getTime() ?? now - 12 * 3600000;
+    const nextMs = futureEvent?.timestamp.getTime() ?? now + 12 * 3600000;
 
     let windowStartMs = Math.min(prevMs, nextMs);
     let windowEndMs = Math.max(prevMs, nextMs);
     // Ensure window is at least 6h if events are very close or missing
     if (windowEndMs - windowStartMs < 6 * 3600000) {
-      windowStartMs = nowMs - 12 * 3600000;
-      windowEndMs = nowMs + 12 * 3600000;
+      windowStartMs = now - 12 * 3600000;
+      windowEndMs = now + 12 * 3600000;
     }
 
     const padMs = 60 * 60 * 1000;

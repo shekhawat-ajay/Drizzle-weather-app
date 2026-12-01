@@ -1,5 +1,4 @@
 import { useSearchParams, Link } from "react-router";
-import { useContext } from "react";
 import useFavorites from "@/hooks/useFavorites";
 import useCurrentWeather from "@/hooks/weather/useCurrentWeather";
 import useDailyForecast from "@/hooks/weather/useDailyForecast";

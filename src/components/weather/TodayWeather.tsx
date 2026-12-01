@@ -133,7 +133,7 @@ export default function TodaysForecast() {
         <div>
           <div className="mb-4 flex items-baseline justify-between">
             <h3 className="text-base-content text-lg font-semibold">
-              Today's Forecast
+              Today&apos;s Forecast
             </h3>
             <span className="text-base-content/70 font-mono text-sm font-semibold">
               {Math.round(convertTemp(maxTemperature?.[todayIdx], units) ?? 0)}{tempUnit(units)} / {Math.round(convertTemp(minTemperature?.[todayIdx], units) ?? 0)}{tempUnit(units)}

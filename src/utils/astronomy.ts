@@ -362,8 +362,8 @@ export function calcMoonPosition(
 
   // Pad the window 1 hour in both directions so Recharts renders the crossing clearly
   const padMs = 60 * 60 * 1000;
-  let sampleStartMs = windowStartMs - padMs;
-  let sampleSpanMs = windowEndMs + padMs - sampleStartMs;
+  const sampleStartMs = windowStartMs - padMs;
+  const sampleSpanMs = windowEndMs + padMs - sampleStartMs;
 
   const SAMPLES = 40;
   let peakAltitude = altitude;
@@ -539,7 +539,6 @@ export function getFullMoonCycle(now: Date): FullMoonCycle {
               nearestApsis = apsisCursor;
             }
          }
-         // @ts-ignore
          apsisCursor = SearchLunarApsis(MakeTime(new Date(apsisCursor.time.date.getTime() + 86400000))); // iterate to next apsis roughly
        }
        if (minDiff <= 2 * 86400000 && nearestApsis.kind === 0) {
@@ -596,7 +595,7 @@ export function getNextDistanceExtremes(now: Date): DistanceExtremes {
   const secondApsis = SearchLunarApsis(MakeTime(new Date(firstApsis.time.date.getTime() + 86400000)));
 
   let perigeeApsis = firstApsis.kind === 0 ? firstApsis : secondApsis;
-  let apogeeApsis = firstApsis.kind === 1 ? firstApsis : secondApsis;
+  const apogeeApsis = firstApsis.kind === 1 ? firstApsis : secondApsis;
   
   if (perigeeApsis.kind !== 0) {
     perigeeApsis = SearchLunarApsis(MakeTime(new Date(apogeeApsis.time.date.getTime() + 86400000)));
@@ -639,7 +638,7 @@ export function getNextDistanceExtremes(now: Date): DistanceExtremes {
 }
 
 export function getNextLunarEclipse(now: Date): LunarEclipseInfo {
-  let eclipse = SearchLunarEclipse(MakeTime(now))!;
+  const eclipse = SearchLunarEclipse(MakeTime(now))!;
   
   let nextTotal = null;
   let totalCursor = MakeTime(now);
@@ -781,7 +780,7 @@ export function calcUpcomingEclipses(lat: number, lon: number, now: Date, elevM 
         ) {
           isLocal = true;
         }
-      } catch (e) {
+      } catch {
         // Can throw if no local eclipse is found
       }
 
