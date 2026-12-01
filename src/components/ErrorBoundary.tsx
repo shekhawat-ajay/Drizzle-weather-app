@@ -4,17 +4,17 @@ type Props = { children: ReactNode };
 type State = { hasError: boolean; error?: Error };
 
 export default class ErrorBoundary extends Component<Props, State> {
-  state: State = { hasError: false };
+  override state: State = { hasError: false };
 
   static getDerivedStateFromError(error: Error): State {
     return { hasError: true, error };
   }
 
-  componentDidCatch(error: Error, info: unknown) {
+  override componentDidCatch(error: Error, info: unknown) {
     console.error("ErrorBoundary caught:", error, info);
   }
 
-  render() {
+  override render() {
     if (this.state.hasError) {
       return (
         <div className="border-error/20 bg-error/5 rounded-xl border p-8 text-center">

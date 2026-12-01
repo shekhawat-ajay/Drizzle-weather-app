@@ -153,7 +153,7 @@ export async function predictISSPasses(
     const t = new Date(startMs + i * stepSec * 1000);
     const pv = propagate(satrec, t);
     const pos = pv?.position;
-    if (!pos || typeof pos.x !== "number") continue;
+    if (!pos || pos === true || typeof pos.x !== "number") continue;
     const gmst = gstime(t);
     const geo = eciToGeodetic(pos, gmst);
     const subLat = degreesLat(geo.latitude);

@@ -1,11 +1,11 @@
-import { type LucideIcon } from "lucide-react";
+import type { ComponentType } from "react";
 
 export default function SectionHeader({
   icon: Icon,
   label,
   color,
 }: {
-  icon: LucideIcon;
+  icon: ComponentType<{ size?: number; className?: string }>;
   label: string;
   color?: string;
 }) {

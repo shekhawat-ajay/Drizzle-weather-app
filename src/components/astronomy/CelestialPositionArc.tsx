@@ -135,7 +135,8 @@ function ArcTooltip({
   theme: CelestialTheme;
 }) {
   if (active && payload && payload.length) {
-    const data = payload[0].payload;
+    const data = payload[0]?.payload;
+    if (!data) return null;
     const timeStr = fmtTime(new Date(data.x), timezone);
     const elev = Math.round(data.y);
     const elevText =

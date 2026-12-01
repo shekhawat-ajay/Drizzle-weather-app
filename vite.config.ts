@@ -30,6 +30,7 @@ export default defineConfig({
           if (id.includes("node_modules/astronomy-engine")) return "astronomy";
           if (id.includes("node_modules/satellite.js")) return "satellite";
           if (id.includes("node_modules/axios") || id.includes("node_modules/swr")) return "utils";
+          return undefined;
         },
       },
     },

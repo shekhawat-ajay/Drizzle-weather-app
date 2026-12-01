@@ -4,7 +4,7 @@ import { Clock, Eye, Satellite } from "lucide-react";
 import CountdownBadge from "@/components/astronomy/CountdownBadge";
 import { predictISSPasses, type ISSPass } from "@/utils/issPredict";
 
-export default function ISSPassPrediction({ latitude, longitude, timezone, elevationM = 0 }: { latitude: number; longitude: number; timezone?: string; elevationM?: number }) {
+export default function ISSPassPrediction({ latitude, longitude, timezone, elevationM = 0 }: { latitude: number; longitude: number; timezone?: string | undefined; elevationM?: number }) {
   const [passes, setPasses] = useState<ISSPass[] | null>(null);
   const [tleAge, setTleAge] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
