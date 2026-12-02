@@ -21,6 +21,7 @@ export type DeviceOrientationStatus =
   | "active"
   | "denied"
   | "unsupported"
+  | "insecure"
   | "error";
 
 export interface DeviceOrientationResult {
@@ -37,7 +38,9 @@ export interface DeviceOrientationResult {
 }
 
 interface PermissionCapableConstructor {
-  requestPermission?: () => Promise<"granted" | "denied">;
+  requestPermission?: (
+    absolute?: boolean,
+  ) => Promise<"granted" | "denied">;
 }
 
 interface WebkitOrientationEvent extends DeviceOrientationEvent {
@@ -49,6 +52,10 @@ function orientationSupported(): boolean {
     typeof window !== "undefined" &&
     typeof window.DeviceOrientationEvent !== "undefined"
   );
+}
+
+function orientationSecure(): boolean {
+  return typeof window !== "undefined" && window.isSecureContext;
 }
 
 function readScreenAngle(): number {
@@ -76,16 +83,19 @@ export function useDeviceOrientation(): DeviceOrientationResult {
   const hasDataRef = useRef(false);
   const absoluteRef = useRef(false);
 
-  const [status, setStatus] = useState<DeviceOrientationStatus>(() =>
-    orientationSupported() ? "idle" : "unsupported",
-  );
+  const [status, setStatus] = useState<DeviceOrientationStatus>(() => {
+    if (!orientationSecure()) return "insecure";
+    return orientationSupported() ? "idle" : "unsupported";
+  });
   const [active, setActive] = useState(false);
   const [hasData, setHasData] = useState(false);
   const [absolute, setAbsolute] = useState(false);
 
   const stop = useCallback(() => {
     setActive(false);
-    setStatus((prev) => (prev === "unsupported" ? prev : "idle"));
+    setStatus((prev) =>
+      prev === "unsupported" || prev === "insecure" ? prev : "idle",
+    );
     poseRef.current = null;
     hasDataRef.current = false;
     absoluteRef.current = false;
@@ -94,6 +104,10 @@ export function useDeviceOrientation(): DeviceOrientationResult {
   }, []);
 
   const start = useCallback(async () => {
+    if (!orientationSecure()) {
+      setStatus("insecure");
+      return;
+    }
     if (!orientationSupported()) {
       setStatus("unsupported");
       return;
@@ -106,7 +120,9 @@ export function useDeviceOrientation(): DeviceOrientationResult {
 
     if (constructor && typeof constructor.requestPermission === "function") {
       try {
-        const permission = await constructor.requestPermission();
+        // `true` also requests magnetometer access so the heading can be
+        // referenced to true north instead of an arbitrary start angle.
+        const permission = await constructor.requestPermission(true);
         if (permission !== "granted") {
           setStatus("denied");
           return;

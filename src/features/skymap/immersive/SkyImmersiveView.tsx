@@ -1137,6 +1137,8 @@ export default function SkyImmersiveView({
     switch (orientation.status) {
       case "unsupported":
         return "No compass";
+      case "insecure":
+        return "Compass needs HTTPS";
       case "denied":
         return "Compass blocked";
       case "requesting":
@@ -1233,6 +1235,7 @@ export default function SkyImmersiveView({
             }}
             disabled={
               orientation.status === "unsupported" ||
+              orientation.status === "insecure" ||
               orientation.status === "requesting"
             }
             className={`pointer-events-auto inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-medium backdrop-blur transition-colors active:scale-95 disabled:opacity-40 ${
@@ -1244,9 +1247,11 @@ export default function SkyImmersiveView({
             <Compass className="h-3.5 w-3.5" />
             {orientation.status === "requesting"
               ? "Requesting…"
-              : compassOn
-                ? "Compass on"
-                : "Use compass"}
+              : orientation.status === "insecure"
+                ? "HTTPS required"
+                : compassOn
+                  ? "Compass on"
+                  : "Use compass"}
           </button>
 
           <button
