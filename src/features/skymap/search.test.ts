@@ -126,6 +126,10 @@ describe("searchSky", () => {
     expect(searchSky(index, "sir")[0]?.entry.id).toBe("star/sirius");
   });
 
+  it("falls back to fuzzy matching for a skipped letter", () => {
+    expect(searchSky(index, "sirus")[0]?.entry.id).toBe("star/sirius");
+  });
+
   it("respects the limit", () => {
     expect(searchSky(index, "a", 1)).toHaveLength(1);
   });

@@ -19,6 +19,9 @@ import {
   normalizeDegrees,
   perspectiveMatrix,
   projectPoint,
+  vecCross,
+  vecDot,
+  vecNormalize,
   viewMatrix,
   type Vec3,
 } from "./geometry";
@@ -41,6 +44,9 @@ interface SkyImmersiveViewProps {
   latitude: number;
   longitude: number;
   now: Date;
+  selectedId: string | null;
+  focus: { id: string; nonce: number } | null;
+  onSelect: (id: string | null) => void;
 }
 
 interface SceneStar {
@@ -318,6 +324,20 @@ function drawTooltip(
   ctx.fillText(hit.detail, left + padX, top + padY + 11 + gap);
 }
 
+/** Find a catalog object's ENU position in the current scene. */
+function scenePosition(scene: Scene, id: string): Vec3 | null {
+  for (const star of scene.stars) {
+    if (star.id === id) return star.pos;
+  }
+  for (const object of scene.dso) {
+    if (object.id === id) return object.pos;
+  }
+  for (const body of scene.bodies) {
+    if (body.id === id) return body.pos;
+  }
+  return null;
+}
+
 export default function SkyImmersiveView({
   stars,
   constellations,
@@ -328,6 +348,9 @@ export default function SkyImmersiveView({
   latitude,
   longitude,
   now,
+  selectedId,
+  focus,
+  onSelect,
 }: SkyImmersiveViewProps) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const skyCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -343,6 +366,8 @@ export default function SkyImmersiveView({
   const viewRef = useRef<ViewPose>({ ...DEFAULT_POSE });
   const hitsRef = useRef<HitTarget[]>([]);
   const selectedRef = useRef<string | null>(null);
+  const arrowRef = useRef<{ id: string; x: number; y: number } | null>(null);
+  const appliedFocusRef = useRef(-1);
 
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
   const dragRef = useRef<{
@@ -359,11 +384,39 @@ export default function SkyImmersiveView({
   const sensorActiveRef = useRef(false);
 
   const [glReady, setGlReady] = useState(false);
+  const [sceneReady, setSceneReady] = useState(false);
   const [webglError, setWebglError] = useState(false);
 
   useEffect(() => {
     sensorActiveRef.current = orientation.active;
   }, [orientation.active]);
+
+  // Keep the controlled selection in sync with the render loop.
+  useEffect(() => {
+    selectedRef.current = selectedId;
+  }, [selectedId]);
+
+  const focusOn = useCallback(
+    (id: string) => {
+      const target = scenePosition(sceneRef.current, id);
+      if (!target) return;
+      const { alt, az } = azAltFromEnu(target);
+      stopOrientation();
+      viewRef.current.heading = az;
+      viewRef.current.pitch = clamp(alt, -88, 88);
+    },
+    [stopOrientation],
+  );
+
+  // A search hit asks the camera to swing onto the object. Tap selections do
+  // not recenter, so looking around never fights the user's finger. The
+  // scene-ready gate also covers a selection made before this view mounted.
+  useEffect(() => {
+    if (!focus || !sceneReady) return;
+    if (appliedFocusRef.current === focus.nonce) return;
+    appliedFocusRef.current = focus.nonce;
+    focusOn(focus.id);
+  }, [focus, sceneReady, focusOn]);
 
   // ── Build the scene from equatorial catalog coordinates ──────────
   const scene = useMemo<Scene>(() => {
@@ -456,7 +509,7 @@ export default function SkyImmersiveView({
     for (const planet of planets) {
       if (planet.alt < -3) continue;
       bodies.push({
-        id: `planet:${planet.name}`,
+        id: `planet/${planet.name.toLowerCase()}`,
         name: planet.name,
         kind: "planet",
         alt: planet.alt,
@@ -467,7 +520,7 @@ export default function SkyImmersiveView({
     }
     if (sun && sun.alt > -3) {
       bodies.push({
-        id: "sun",
+        id: "planet/sun",
         name: "Sun",
         kind: "sun",
         alt: sun.alt,
@@ -478,7 +531,7 @@ export default function SkyImmersiveView({
     }
     if (moon && moon.alt > -3) {
       bodies.push({
-        id: "moon",
+        id: "planet/moon",
         name: "Moon",
         kind: "moon",
         alt: moon.alt,
@@ -599,6 +652,7 @@ export default function SkyImmersiveView({
   // ── Upload the scene when it changes ─────────────────────────────
   useEffect(() => {
     sceneRef.current = scene;
+    setSceneReady(true);
     const resources = glRef.current;
     if (!resources || !glReady) return;
     const { gl } = resources;
@@ -797,7 +851,7 @@ export default function SkyImmersiveView({
         if (!point.visible) continue;
         const radius = star.mag <= 2 ? 7 : 6;
         hits.push({
-          id: `star:${star.id}`,
+          id: star.id,
           x: point.x,
           y: point.y,
           r: radius,
@@ -823,7 +877,7 @@ export default function SkyImmersiveView({
         const point = projectPoint(mvp, object.pos, width, height);
         if (!point.visible) continue;
         hits.push({
-          id: `dso:${object.id}`,
+          id: object.id,
           x: point.x,
           y: point.y,
           r: 8,
@@ -910,11 +964,12 @@ export default function SkyImmersiveView({
       }
 
       hitsRef.current = hits;
+      arrowRef.current = null;
 
       // Selection ring and tooltip.
-      const selectedId = selectedRef.current;
-      if (selectedId) {
-        const selected = hits.find((hit) => hit.id === selectedId);
+      const activeSelection = selectedRef.current;
+      if (activeSelection) {
+        const selected = hits.find((hit) => hit.id === activeSelection);
         if (selected) {
           ctx.strokeStyle = "rgba(251,191,36,0.9)";
           ctx.lineWidth = 1.5;
@@ -928,6 +983,51 @@ export default function SkyImmersiveView({
           );
           ctx.stroke();
           drawTooltip(ctx, selected, width, height);
+        } else {
+          // The selected object is outside the current view. Point to it at
+          // the screen edge; tapping the arrow swings the camera onto it.
+          const target = scenePosition(sceneNow, activeSelection);
+          if (target) {
+            const right = vecNormalize(vecCross(direction, [0, 0, 1]));
+            const up = vecCross(right, direction);
+            let dx = vecDot(target, right);
+            let dy = -vecDot(target, up);
+            const magnitude = Math.hypot(dx, dy);
+            if (magnitude > 1e-4) {
+              dx /= magnitude;
+              dy /= magnitude;
+            } else {
+              dx = 0;
+              dy = -1;
+            }
+
+            const margin = 34;
+            const halfWidth = Math.max(width / 2 - margin, 1);
+            const halfHeight = Math.max(height / 2 - margin, 1);
+            const scaleX =
+              Math.abs(dx) > 1e-4 ? halfWidth / Math.abs(dx) : Infinity;
+            const scaleY =
+              Math.abs(dy) > 1e-4 ? halfHeight / Math.abs(dy) : Infinity;
+            const scale = Math.min(scaleX, scaleY);
+            const ax = width / 2 + dx * scale;
+            const ay = height / 2 + dy * scale;
+            arrowRef.current = { id: activeSelection, x: ax, y: ay };
+
+            ctx.save();
+            ctx.translate(ax, ay);
+            ctx.rotate(Math.atan2(dy, dx));
+            ctx.beginPath();
+            ctx.moveTo(13, 0);
+            ctx.lineTo(-6, 8);
+            ctx.lineTo(-6, -8);
+            ctx.closePath();
+            ctx.fillStyle = "rgba(251,191,36,0.95)";
+            ctx.fill();
+            ctx.strokeStyle = "rgba(2,6,23,0.85)";
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            ctx.restore();
+          }
         }
       }
 
@@ -1019,7 +1119,8 @@ export default function SkyImmersiveView({
     stopOrientation();
     viewRef.current = { ...DEFAULT_POSE };
     selectedRef.current = null;
-  }, [stopOrientation]);
+    onSelect(null);
+  }, [stopOrientation, onSelect]);
 
   const pickHit = (clientX: number, clientY: number): HitTarget | null => {
     const wrap = wrapRef.current;
@@ -1105,8 +1206,24 @@ export default function SkyImmersiveView({
 
     const drag = dragRef.current;
     if (drag && !drag.moved && point) {
-      const target = pickHit(point.x, point.y);
-      selectedRef.current = target ? target.id : null;
+      const arrow = arrowRef.current;
+      const wrap = wrapRef.current;
+      const rect = wrap?.getBoundingClientRect();
+      const onArrow =
+        arrow != null &&
+        rect != null &&
+        Math.hypot(
+          point.x - rect.left - arrow.x,
+          point.y - rect.top - arrow.y,
+        ) <= 26;
+
+      if (onArrow && arrow) {
+        focusOn(arrow.id);
+      } else {
+        const target = pickHit(point.x, point.y);
+        selectedRef.current = target ? target.id : null;
+        onSelect(target ? target.id : null);
+      }
     }
 
     if (pointersRef.current.size === 1) {
@@ -1194,6 +1311,7 @@ export default function SkyImmersiveView({
             zoom(1.1);
           } else if (event.key === "Escape") {
             selectedRef.current = null;
+            onSelect(null);
           }
         }}
         onPointerDown={onPointerDown}

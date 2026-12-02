@@ -24,6 +24,8 @@ interface SkyMapViewProps {
   latitude: number;
   longitude: number;
   now: Date;
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
 }
 
 interface HitTarget {
@@ -89,6 +91,8 @@ export default function SkyMapView({
   latitude,
   longitude,
   now,
+  selectedId,
+  onSelect,
 }: SkyMapViewProps) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const baseRef = useRef<HTMLCanvasElement | null>(null);
@@ -276,7 +280,7 @@ export default function SkyMapView({
       ctx.fill();
 
       hits.push({
-        id: `star:${p.s.id}`,
+        id: p.s.id,
         x,
         y,
         r: Math.max(6, sizePx + 3),
@@ -315,7 +319,7 @@ export default function SkyMapView({
 
       const mag = p.d.mag ?? null;
       hits.push({
-        id: `dso:${p.d.id}`,
+        id: p.d.id,
         x,
         y,
         r: 7,
@@ -355,7 +359,7 @@ export default function SkyMapView({
       ctx.fillText(p.name.charAt(0), x, y + 0.5);
 
       hits.push({
-        id: `planet:${p.name}`,
+        id: `planet/${p.name.toLowerCase()}`,
         x,
         y,
         r: 9,
@@ -383,7 +387,7 @@ export default function SkyMapView({
       ctx.arc(x, y, 7, 0, Math.PI * 2);
       ctx.fill();
       hits.push({
-        id: "sun",
+        id: "planet/sun",
         x,
         y,
         r: 10,
@@ -411,7 +415,7 @@ export default function SkyMapView({
       ctx.arc(x, y, 5.5, 0, Math.PI * 2);
       ctx.fill();
       hits.push({
-        id: "moon",
+        id: "planet/moon",
         x,
         y,
         r: 9,
@@ -531,16 +535,24 @@ export default function SkyMapView({
     if (!canvas || size === 0) return;
     const ctx = prepareCanvas(canvas, size);
     if (!ctx) return;
+
+    const drawRing = (id: string): HitTarget | null => {
+      const target = hitRef.current.find((t) => t.id === id);
+      if (!target) return null;
+      ctx.strokeStyle = "rgba(251,191,36,0.9)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(target.x, target.y, Math.max(target.r + 2, 8), 0, Math.PI * 2);
+      ctx.stroke();
+      return target;
+    };
+
+    // Keep the selected object marked even when the pointer is elsewhere.
+    if (selectedId && selectedId !== hoverId) drawRing(selectedId);
+
     if (!hoverId) return;
-
-    const target = hitRef.current.find((t) => t.id === hoverId);
+    const target = drawRing(hoverId);
     if (!target) return;
-
-    ctx.strokeStyle = "rgba(251,191,36,0.9)";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(target.x, target.y, Math.max(target.r + 2, 8), 0, Math.PI * 2);
-    ctx.stroke();
 
     const title = target.name;
     const sub = target.detail;
@@ -579,7 +591,7 @@ export default function SkyMapView({
       ctx.font = "9px 'JetBrains Mono', monospace";
       ctx.fillText(sub, bx + padX, by + padY + 11 + gap);
     }
-  }, [hoverId, size, azOffset]);
+  }, [hoverId, selectedId, size, azOffset]);
 
   const pickTarget = (clientX: number, clientY: number): HitTarget | null => {
     const el = wrapRef.current;
@@ -616,7 +628,10 @@ export default function SkyMapView({
             e.preventDefault();
             setAzOffset((v) => v - 5);
           }
-          if (e.key === "Escape") setHoverId(null);
+          if (e.key === "Escape") {
+            setHoverId(null);
+            onSelect(null);
+          }
         }}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -642,6 +657,7 @@ export default function SkyMapView({
           if (drag && !drag.moved) {
             const target = pickTarget(e.clientX, e.clientY);
             setHoverId(target?.id ?? null);
+            onSelect(target?.id ?? null);
           }
         }}
         onPointerLeave={() => {

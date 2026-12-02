@@ -1,4 +1,4 @@
-import { use, useEffect, useMemo, useState } from "react";
+import { use, useCallback, useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router";
 import { Telescope, Compass, Map as MapIcon } from "lucide-react";
 import SectionHeader from "@/components/astronomy/SectionHeader";
@@ -8,11 +8,24 @@ import type { AstronomyOutletContext } from "@/pages/AstronomyPage";
 import useSkyCatalog from "@/features/skymap/useSkyCatalog";
 import SkyMapView from "@/features/skymap/SkyMapView";
 import SkyImmersiveView from "@/features/skymap/immersive/SkyImmersiveView";
+import SkySearch from "@/features/skymap/SkySearch";
+import SkyObjectCard from "@/features/skymap/SkyObjectCard";
+import { buildSearchIndex, type SearchEntry } from "@/features/skymap/search";
+import { resolveSkyObject } from "@/features/skymap/objectDetails";
+import type {
+  SkyObjectEntry,
+  SkyObjectRegistry,
+} from "@/features/skymap/types";
 import {
   calcMoonPosition,
   calcPlanetData,
   calcSunPosition,
 } from "@/utils/astronomy";
+
+interface FocusRequest {
+  id: string;
+  nonce: number;
+}
 
 function useNowTick(intervalMs = 60_000): Date {
   const [now, setNow] = useState(() => new Date());
@@ -41,6 +54,9 @@ export default function SkyMapPage() {
       ? "immersive"
       : "top-down";
   });
+
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
 
   const bodies = useMemo(() => {
     try {
@@ -71,6 +87,77 @@ export default function SkyMapPage() {
       };
     }
   }, [loc.latitude, loc.longitude, now, outlet?.elevationM]);
+
+  // The catalog search needs the same solar-system bodies the views draw, so
+  // synthesize a small registry alongside the static star/DSO entries.
+  const objects = useMemo<SkyObjectRegistry>(() => {
+    const registry: Record<string, SkyObjectEntry> = {
+      "planet/sun": { type: "planet", name: "Sun" },
+      "planet/moon": { type: "planet", name: "Moon" },
+    };
+    for (const planet of bodies.planets) {
+      registry[`planet/${planet.name.toLowerCase()}`] = {
+        type: "planet",
+        name: planet.name,
+      };
+    }
+    return { objects: registry };
+  }, [bodies.planets]);
+
+  const searchIndex = useMemo(
+    () =>
+      buildSearchIndex({
+        stars,
+        dso,
+        constellations,
+        objects,
+      }),
+    [stars, dso, constellations, objects],
+  );
+
+  const selectedEntry = useMemo(
+    () =>
+      selectedId
+        ? (searchIndex.entries.find((entry) => entry.id === selectedId) ?? null)
+        : null,
+    [searchIndex, selectedId],
+  );
+
+  const details = useMemo(() => {
+    if (!selectedEntry) return null;
+    return resolveSkyObject(selectedEntry, {
+      stars,
+      dso,
+      constellations,
+      planets: bodies.planets,
+      sun: bodies.sun,
+      moon: bodies.moon,
+      latitude: loc.latitude,
+      longitude: loc.longitude,
+      now,
+    });
+  }, [
+    selectedEntry,
+    stars,
+    dso,
+    constellations,
+    bodies,
+    loc.latitude,
+    loc.longitude,
+    now,
+  ]);
+
+  const handleViewSelect = useCallback((id: string | null) => {
+    setSelectedId(id);
+  }, []);
+
+  const handleSearchSelect = useCallback((entry: SearchEntry) => {
+    setSelectedId(entry.id);
+    setFocusRequest((previous) => ({
+      id: entry.id,
+      nonce: (previous?.nonce ?? 0) + 1,
+    }));
+  }, []);
 
   return (
     <div className="grid grid-cols-12 gap-4">
@@ -123,31 +210,57 @@ export default function SkyMapPage() {
             </div>
           </div>
           {!loading && !error && (
-            viewMode === "immersive" ? (
-              <SkyImmersiveView
-                stars={stars}
-                constellations={constellations}
-                dso={dso}
-                planets={bodies.planets}
-                sun={bodies.sun}
-                moon={bodies.moon}
-                latitude={loc.latitude}
-                longitude={loc.longitude}
-                now={now}
+            <div className="mb-3">
+              <SkySearch
+                index={searchIndex}
+                selectedId={selectedId}
+                onSelect={handleSearchSelect}
               />
-            ) : (
-              <SkyMapView
-                stars={stars}
-                constellations={constellations}
-                dso={dso}
-                planets={bodies.planets}
-                sun={bodies.sun}
-                moon={bodies.moon}
-                latitude={loc.latitude}
-                longitude={loc.longitude}
-                now={now}
-              />
-            )
+            </div>
+          )}
+          {!loading && !error && (
+            <div className="relative">
+              {viewMode === "immersive" ? (
+                <SkyImmersiveView
+                  stars={stars}
+                  constellations={constellations}
+                  dso={dso}
+                  planets={bodies.planets}
+                  sun={bodies.sun}
+                  moon={bodies.moon}
+                  latitude={loc.latitude}
+                  longitude={loc.longitude}
+                  now={now}
+                  selectedId={selectedId}
+                  focus={focusRequest}
+                  onSelect={handleViewSelect}
+                />
+              ) : (
+                <SkyMapView
+                  stars={stars}
+                  constellations={constellations}
+                  dso={dso}
+                  planets={bodies.planets}
+                  sun={bodies.sun}
+                  moon={bodies.moon}
+                  latitude={loc.latitude}
+                  longitude={loc.longitude}
+                  now={now}
+                  selectedId={selectedId}
+                  onSelect={handleViewSelect}
+                />
+              )}
+              {details && (
+                <div className="pointer-events-none absolute inset-x-2 bottom-16 z-40 flex justify-center sm:inset-x-auto sm:right-3 sm:bottom-3 sm:justify-end">
+                  <div className="w-full max-w-sm sm:w-80">
+                    <SkyObjectCard
+                      details={details}
+                      onClose={() => setSelectedId(null)}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
           )}
           <div className="text-base-content/50 mt-4 flex flex-wrap justify-center gap-x-4 gap-y-2 text-[11px]">
             <span className="inline-flex items-center gap-1.5">

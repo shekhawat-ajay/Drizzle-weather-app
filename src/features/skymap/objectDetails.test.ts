@@ -1,0 +1,147 @@
+import { describe, expect, it } from "vitest";
+import { formatEventTime, resolveSkyObject } from "./objectDetails";
+import type { SkyObjectContext } from "./objectDetails";
+import { buildSearchIndex } from "./search";
+import type { SkyConstellation, SkyDso, SkyStar } from "./types";
+
+const stars: SkyStar[] = [
+  {
+    id: "star/sirius",
+    ra: 101.25,
+    dec: -16.71,
+    mag: -1.43,
+    name: "Sirius",
+    names: ["Sirius", "Dog Star"],
+    designations: ["Alpha Canis Majoris", "α CMa", "9 CMa"],
+  },
+  {
+    id: "star/polaris",
+    ra: 37.95,
+    dec: 89.26,
+    mag: 1.98,
+    name: "Polaris",
+    names: ["Polaris"],
+    designations: ["Alpha Ursae Minoris"],
+  },
+  {
+    id: "star/southern",
+    ra: 100,
+    dec: -80,
+    mag: 3,
+    name: "Southern Test Star",
+    names: ["Southern Test Star"],
+  },
+];
+
+const dso: SkyDso[] = [
+  {
+    id: "dso/m31",
+    ra: 10.68,
+    dec: 41.27,
+    mag: 3.44,
+    type: "galaxy.spiral",
+    desig: "M31",
+    name: "Andromeda Galaxy",
+    names: ["Andromeda Galaxy"],
+    designations: ["M31", "NGC 224"],
+    sizeArcmin: 178,
+  },
+];
+
+const constellations: SkyConstellation[] = [];
+
+const index = buildSearchIndex({
+  stars,
+  dso,
+  constellations,
+  objects: {
+    objects: {
+      "planet/jupiter": { type: "planet", name: "Jupiter" },
+      "planet/sun": { type: "planet", name: "Sun" },
+      "planet/moon": { type: "planet", name: "Moon" },
+    },
+  },
+});
+
+const context: SkyObjectContext = {
+  stars,
+  dso,
+  constellations,
+  planets: [{ name: "Jupiter", alt: 30, az: 90 }],
+  sun: { alt: -40, az: 300 },
+  moon: { alt: 20, az: 200 },
+  latitude: 51.5,
+  longitude: -0.12,
+  now: new Date("2026-01-15T22:00:00Z"),
+};
+
+function entryFor(id: string) {
+  const entry = index.entries.find((item) => item.id === id);
+  if (!entry) throw new Error(`missing entry ${id}`);
+  return entry;
+}
+
+describe("formatEventTime", () => {
+  it("shows only the time for an event later the same day", () => {
+    const now = new Date(2026, 0, 15, 10, 0, 0);
+    const event = new Date(2026, 0, 15, 18, 30, 0);
+    expect(formatEventTime(event, now)).not.toContain(",");
+  });
+
+  it("includes the date for an event on another day", () => {
+    const now = new Date(2026, 0, 15, 23, 0, 0);
+    const event = new Date(2026, 0, 16, 5, 0, 0);
+    expect(formatEventTime(event, now)).toContain(",");
+  });
+});
+
+describe("resolveSkyObject", () => {
+  it("describes a deep-sky object from its catalog data", () => {
+    const details = resolveSkyObject(entryFor("dso/m31"), context);
+    expect(details.name).toBe("Andromeda Galaxy");
+    expect(details.subtitle).toBe("Spiral galaxy");
+    expect(details.description).toContain("about 178′ across");
+    expect(details.description).toContain("magnitude 3.4");
+    expect(details.rows.find((row) => row.label === "Magnitude")?.value).toBe(
+      "3.4",
+    );
+    expect(details.rows.find((row) => row.label === "Size")?.value).toBe(
+      "178′",
+    );
+    expect(details.rows.find((row) => row.label === "RA")?.value).toMatch(
+      /^\d{2}h \d{2}m$/,
+    );
+  });
+
+  it("marks a star near the pole as circumpolar", () => {
+    const details = resolveSkyObject(entryFor("star/polaris"), context);
+    expect(details.aboveHorizon).toBe(true);
+    expect(details.circumpolar).toBe(true);
+    expect(details.riseLabel).toBe("Circumpolar");
+    expect(details.setLabel).toBe("Never sets");
+  });
+
+  it("marks a far-southern star as never rising", () => {
+    const details = resolveSkyObject(entryFor("star/southern"), context);
+    expect(details.aboveHorizon).toBe(false);
+    expect(details.neverRises).toBe(true);
+    expect(details.riseLabel).toBe("Never rises");
+    expect(details.setLabel).toBe("—");
+  });
+
+  it("lists designations for a named star", () => {
+    const details = resolveSkyObject(entryFor("star/sirius"), context);
+    expect(details.name).toBe("Sirius");
+    expect(details.rows.find((row) => row.label === "Also")?.value).toContain(
+      "Alpha Canis Majoris",
+    );
+    expect(details.riseLabel).not.toBe("—");
+  });
+
+  it("describes a planet from its current altitude", () => {
+    const details = resolveSkyObject(entryFor("planet/jupiter"), context);
+    expect(details.subtitle).toBe("Planet");
+    expect(details.description).toContain("Jupiter is currently");
+    expect(details.description).toContain("30° above the E horizon");
+  });
+});

@@ -211,6 +211,32 @@ function scoreName(normalized: string, query: string): number {
 }
 
 /**
+ * Fallback for typos and skipped letters ("sirus" → "sirius"). Rewards
+ * consecutive matches, and only kicks in for queries of three or more
+ * characters so it never floods the list with noise.
+ */
+function fuzzyScore(normalized: string, query: string): number {
+  if (query.length < 3 || normalized.length < query.length) return 0;
+  let queryIndex = 0;
+  let streak = 0;
+  let score = 0;
+  for (
+    let index = 0;
+    index < normalized.length && queryIndex < query.length;
+    index += 1
+  ) {
+    if (normalized[index] === query[queryIndex]) {
+      queryIndex += 1;
+      streak += 1;
+      score += 8 + streak * 2;
+    } else {
+      streak = 0;
+    }
+  }
+  return queryIndex === query.length ? score : 0;
+}
+
+/**
  * Prefix-first ranked search over primary names and aliases. Brighter
  * objects win ties, so "sir" returns Sirius before an obscure aid star.
  */
@@ -227,7 +253,8 @@ export function searchSky(
     let best = 0;
     let matched = entry.primary;
     for (const candidate of [entry.primary, ...entry.aliases]) {
-      const score = scoreName(normalizeName(candidate), needle);
+      const normalized = normalizeName(candidate);
+      const score = scoreName(normalized, needle) || fuzzyScore(normalized, needle);
       if (score > best) {
         best = score;
         matched = candidate;
