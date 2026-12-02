@@ -1,12 +1,13 @@
 import { use, useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router";
-import { Telescope } from "lucide-react";
+import { Telescope, Compass, Map as MapIcon } from "lucide-react";
 import SectionHeader from "@/components/astronomy/SectionHeader";
 import { LocationContext } from "@/context/LocationContext";
 import type { ResultType } from "@/schema/location";
 import type { AstronomyOutletContext } from "@/pages/AstronomyPage";
 import useSkyCatalog from "@/features/skymap/useSkyCatalog";
 import SkyMapView from "@/features/skymap/SkyMapView";
+import SkyImmersiveView from "@/features/skymap/immersive/SkyImmersiveView";
 import {
   calcMoonPosition,
   calcPlanetData,
@@ -31,6 +32,15 @@ export default function SkyMapPage() {
   const now = useNowTick();
   const { bright, full, dso, constellations, loading, error } = useSkyCatalog();
   const stars = full ?? bright;
+
+  // Phones and tablets start in the immersive view; desktops keep the
+  // top-down planisphere, which reads better on a large screen.
+  const [viewMode, setViewMode] = useState<"immersive" | "top-down">(() => {
+    if (typeof window === "undefined") return "top-down";
+    return window.matchMedia("(pointer: coarse)").matches
+      ? "immersive"
+      : "top-down";
+  });
 
   const bodies = useMemo(() => {
     try {
@@ -78,18 +88,66 @@ export default function SkyMapPage() {
                 ? `Catalog failed to load: ${error}`
                 : `${stars.length} stars · ${dso.length} deep-sky objects · ${constellations.length} constellations · for ${loc.name}`}
           </p>
+          <div className="mb-3 flex justify-center">
+            <div
+              className="border-base-content/10 bg-base-300 inline-flex rounded-full border p-0.5 text-[11px] font-medium"
+              role="group"
+              aria-label="Sky map view"
+            >
+              <button
+                type="button"
+                aria-pressed={viewMode === "immersive"}
+                onClick={() => setViewMode("immersive")}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 transition-colors ${
+                  viewMode === "immersive"
+                    ? "bg-primary text-primary-content"
+                    : "text-base-content/60 hover:text-base-content"
+                }`}
+              >
+                <Compass className="h-3.5 w-3.5" />
+                Point at sky
+              </button>
+              <button
+                type="button"
+                aria-pressed={viewMode === "top-down"}
+                onClick={() => setViewMode("top-down")}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 transition-colors ${
+                  viewMode === "top-down"
+                    ? "bg-primary text-primary-content"
+                    : "text-base-content/60 hover:text-base-content"
+                }`}
+              >
+                <MapIcon className="h-3.5 w-3.5" />
+                Top-down
+              </button>
+            </div>
+          </div>
           {!loading && !error && (
-            <SkyMapView
-              stars={stars}
-              constellations={constellations}
-              dso={dso}
-              planets={bodies.planets}
-              sun={bodies.sun}
-              moon={bodies.moon}
-              latitude={loc.latitude}
-              longitude={loc.longitude}
-              now={now}
-            />
+            viewMode === "immersive" ? (
+              <SkyImmersiveView
+                stars={stars}
+                constellations={constellations}
+                dso={dso}
+                planets={bodies.planets}
+                sun={bodies.sun}
+                moon={bodies.moon}
+                latitude={loc.latitude}
+                longitude={loc.longitude}
+                now={now}
+              />
+            ) : (
+              <SkyMapView
+                stars={stars}
+                constellations={constellations}
+                dso={dso}
+                planets={bodies.planets}
+                sun={bodies.sun}
+                moon={bodies.moon}
+                latitude={loc.latitude}
+                longitude={loc.longitude}
+                now={now}
+              />
+            )
           )}
           <div className="text-base-content/50 mt-4 flex flex-wrap justify-center gap-x-4 gap-y-2 text-[11px]">
             <span className="inline-flex items-center gap-1.5">
@@ -109,10 +167,12 @@ export default function SkyMapPage() {
               Planet
             </span>
           </div>
-          <p className="text-base-content/40 mt-3 text-center text-[11px] leading-relaxed">
-            Centre is straight up (zenith); the rim is the horizon. Drag or use
-            ← → to rotate the sky. Hover or tap any dot to identify it.
-          </p>
+          {viewMode === "top-down" && (
+            <p className="text-base-content/40 mt-3 text-center text-[11px] leading-relaxed">
+              Centre is straight up (zenith); the rim is the horizon. Drag or
+              use ← → to rotate the sky. Hover or tap any dot to identify it.
+            </p>
+          )}
         </div>
       </div>
     </div>

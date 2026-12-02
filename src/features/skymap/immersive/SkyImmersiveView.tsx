@@ -1,0 +1,1387 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { PointerEvent as ReactPointerEvent } from "react";
+import {
+  Camera,
+  CameraOff,
+  Compass,
+  RotateCcw,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
+import { raDecToAltAz } from "../skyMath";
+import {
+  constellationName,
+  dsoTypeLabel,
+  starLabel,
+  titleCase,
+} from "../display";
+import type { SkyConstellation, SkyDso, SkyStar } from "../types";
+import {
+  azAltFromEnu,
+  clamp,
+  compassPoint,
+  deviceDirection,
+  enuFromAltAz,
+  multiply4,
+  normalizeDegrees,
+  perspectiveMatrix,
+  projectPoint,
+  viewMatrix,
+  type Vec3,
+} from "./geometry";
+import { layoutLabels, type LabelCandidate } from "./labels";
+import { useDeviceOrientation } from "./useDeviceOrientation";
+
+export interface SkyImmersivePlanet {
+  name: string;
+  alt: number;
+  az: number;
+}
+
+interface SkyImmersiveViewProps {
+  stars: SkyStar[];
+  constellations: SkyConstellation[];
+  dso: SkyDso[];
+  planets: SkyImmersivePlanet[];
+  sun: { alt: number; az: number } | null;
+  moon: { alt: number; az: number } | null;
+  latitude: number;
+  longitude: number;
+  now: Date;
+}
+
+interface SceneStar {
+  id: string;
+  name: string;
+  mag: number;
+  alt: number;
+  pos: Vec3;
+}
+
+interface SceneDso {
+  id: string;
+  name: string;
+  desig: string;
+  type: string;
+  mag: number | null;
+  alt: number;
+  pos: Vec3;
+}
+
+interface SceneBody {
+  id: string;
+  name: string;
+  kind: "sun" | "moon" | "planet";
+  alt: number;
+  az: number;
+  pos: Vec3;
+  color: readonly [number, number, number, number];
+}
+
+interface SceneLine {
+  a: Vec3;
+  b: Vec3;
+}
+
+interface SceneLabel {
+  text: string;
+  pos: Vec3;
+}
+
+interface Scene {
+  stars: SceneStar[];
+  dso: SceneDso[];
+  bodies: SceneBody[];
+  lines: SceneLine[];
+  constellationLabels: SceneLabel[];
+}
+
+interface HitTarget {
+  id: string;
+  x: number;
+  y: number;
+  r: number;
+  name: string;
+  detail: string;
+}
+
+interface ViewPose {
+  heading: number;
+  pitch: number;
+  fov: number;
+}
+
+interface GlResources {
+  gl: WebGL2RenderingContext;
+  pointProgram: WebGLProgram;
+  lineProgram: WebGLProgram;
+  pointVao: WebGLVertexArrayObject;
+  lineVao: WebGLVertexArrayObject;
+  pointPos: WebGLBuffer;
+  pointSize: WebGLBuffer;
+  pointColor: WebGLBuffer;
+  linePos: WebGLBuffer;
+  uPointVP: WebGLUniformLocation | null;
+  uPointScale: WebGLUniformLocation | null;
+  uLineVP: WebGLUniformLocation | null;
+  uLineColor: WebGLUniformLocation | null;
+  pointCount: number;
+  lineVertexCount: number;
+}
+
+const DEFAULT_POSE: ViewPose = { heading: 180, pitch: 28, fov: 70 };
+const MIN_FOV = 18;
+const MAX_FOV = 100;
+const DSO_LINE_COLOR: readonly [number, number, number, number] = [
+  0.72, 0.6, 0.98, 0.9,
+];
+
+const POINT_VERTEX = `#version 300 es
+in vec3 aPos;
+in float aSize;
+in vec4 aColor;
+uniform mat4 uVP;
+uniform float uPointScale;
+out vec4 vColor;
+out float vAlt;
+void main() {
+  gl_Position = uVP * vec4(aPos, 1.0);
+  gl_PointSize = aSize * uPointScale;
+  vColor = aColor;
+  vAlt = aPos.z;
+}`;
+
+const POINT_FRAGMENT = `#version 300 es
+precision mediump float;
+in vec4 vColor;
+in float vAlt;
+out vec4 outColor;
+void main() {
+  if (vAlt < 0.0) discard;
+  vec2 d = gl_PointCoord - vec2(0.5);
+  if (dot(d, d) > 0.25) discard;
+  outColor = vec4(vColor.rgb * vColor.a, vColor.a);
+}`;
+
+const LINE_VERTEX = `#version 300 es
+in vec3 aPos;
+uniform mat4 uVP;
+out float vAlt;
+void main() {
+  gl_Position = uVP * vec4(aPos, 1.0);
+  vAlt = aPos.z;
+}`;
+
+const LINE_FRAGMENT = `#version 300 es
+precision mediump float;
+in float vAlt;
+uniform vec4 uColor;
+out vec4 outColor;
+void main() {
+  if (vAlt < 0.0) discard;
+  outColor = vec4(uColor.rgb * uColor.a, uColor.a);
+}`;
+
+function compileShader(
+  gl: WebGL2RenderingContext,
+  type: number,
+  source: string,
+): WebGLShader | null {
+  const shader = gl.createShader(type);
+  if (!shader) return null;
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    console.error("Sky shader failed:", gl.getShaderInfoLog(shader));
+    gl.deleteShader(shader);
+    return null;
+  }
+  return shader;
+}
+
+function createProgram(
+  gl: WebGL2RenderingContext,
+  vertexSource: string,
+  fragmentSource: string,
+): WebGLProgram | null {
+  const vertex = compileShader(gl, gl.VERTEX_SHADER, vertexSource);
+  const fragment = compileShader(gl, gl.FRAGMENT_SHADER, fragmentSource);
+  if (!vertex || !fragment) {
+    if (vertex) gl.deleteShader(vertex);
+    if (fragment) gl.deleteShader(fragment);
+    return null;
+  }
+  const program = gl.createProgram();
+  if (!program) return null;
+  gl.attachShader(program, vertex);
+  gl.attachShader(program, fragment);
+  gl.linkProgram(program);
+  gl.deleteShader(vertex);
+  gl.deleteShader(fragment);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    console.error("Sky program failed:", gl.getProgramInfoLog(program));
+    gl.deleteProgram(program);
+    return null;
+  }
+  return program;
+}
+
+function starSize(mag: number): number {
+  if (mag <= 0.5) return 5;
+  if (mag <= 1.5) return 4;
+  if (mag <= 2.5) return 3.2;
+  if (mag <= 3.5) return 2.4;
+  if (mag <= 4.5) return 1.9;
+  return 1.4;
+}
+
+function starColor(mag: number): readonly [number, number, number, number] {
+  if (mag <= 2) return [1, 0.93, 0.68, 0.98];
+  if (mag <= 4) return [1, 0.9, 0.65, 0.82];
+  return [0.85, 0.88, 0.95, 0.6];
+}
+
+function roundRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+) {
+  const rr = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
+
+function drawPill(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  text: string,
+  align: "left" | "center" | "right",
+) {
+  ctx.font = "600 11px 'JetBrains Mono', monospace";
+  const width = ctx.measureText(text).width + 16;
+  const height = 20;
+  const left =
+    align === "center" ? x - width / 2 : align === "right" ? x - width : x;
+  const top = y - height / 2;
+  roundRectPath(ctx, left, top, width, height, 10);
+  ctx.fillStyle = "rgba(2,6,23,0.62)";
+  ctx.fill();
+  ctx.strokeStyle = "rgba(148,163,184,0.25)";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.fillStyle = "rgba(226,232,240,0.9)";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, left + width / 2, top + height / 2 + 0.5);
+}
+
+function drawTooltip(
+  ctx: CanvasRenderingContext2D,
+  hit: HitTarget,
+  width: number,
+  height: number,
+) {
+  ctx.font = "600 11px 'DM Sans', sans-serif";
+  const titleWidth = ctx.measureText(hit.name).width;
+  ctx.font = "9px 'JetBrains Mono', monospace";
+  const detailWidth = ctx.measureText(hit.detail).width;
+
+  const padX = 8;
+  const padY = 6;
+  const gap = 4;
+  const boxWidth = Math.max(titleWidth, detailWidth) + padX * 2;
+  const boxHeight = 11 + gap + 9 + padY * 2;
+
+  let left = hit.x + 14;
+  let top = hit.y - boxHeight - 12;
+  if (left + boxWidth > width - 6) left = hit.x - boxWidth - 14;
+  if (top < 6) top = hit.y + 14;
+  left = clamp(left, 6, Math.max(6, width - boxWidth - 6));
+  top = clamp(top, 6, Math.max(6, height - boxHeight - 6));
+
+  roundRectPath(ctx, left, top, boxWidth, boxHeight, 8);
+  ctx.fillStyle = "rgba(15,23,42,0.96)";
+  ctx.fill();
+  ctx.strokeStyle = "rgba(148,163,184,0.3)";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  ctx.fillStyle = "rgba(253,230,138,0.98)";
+  ctx.font = "600 11px 'DM Sans', sans-serif";
+  ctx.fillText(hit.name, left + padX, top + padY);
+  ctx.fillStyle = "rgba(148,163,184,0.95)";
+  ctx.font = "9px 'JetBrains Mono', monospace";
+  ctx.fillText(hit.detail, left + padX, top + padY + 11 + gap);
+}
+
+export default function SkyImmersiveView({
+  stars,
+  constellations,
+  dso,
+  planets,
+  sun,
+  moon,
+  latitude,
+  longitude,
+  now,
+}: SkyImmersiveViewProps) {
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const skyCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const glRef = useRef<GlResources | null>(null);
+  const sceneRef = useRef<Scene>({
+    stars: [],
+    dso: [],
+    bodies: [],
+    lines: [],
+    constellationLabels: [],
+  });
+  const viewRef = useRef<ViewPose>({ ...DEFAULT_POSE });
+  const hitsRef = useRef<HitTarget[]>([]);
+  const selectedRef = useRef<string | null>(null);
+
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const dragRef = useRef<{
+    x: number;
+    y: number;
+    heading: number;
+    pitch: number;
+    moved: boolean;
+  } | null>(null);
+  const pinchRef = useRef<{ distance: number; fov: number } | null>(null);
+
+  const orientation = useDeviceOrientation();
+  const { poseRef, stop: stopOrientation } = orientation;
+  const sensorActiveRef = useRef(false);
+
+  const [glReady, setGlReady] = useState(false);
+  const [webglError, setWebglError] = useState(false);
+  const [cameraState, setCameraState] = useState<
+    "off" | "starting" | "on" | "error"
+  >("off");
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
+  useEffect(() => {
+    sensorActiveRef.current = orientation.active;
+  }, [orientation.active]);
+
+  // ── Build the scene from equatorial catalog coordinates ──────────
+  const scene = useMemo<Scene>(() => {
+    const sceneStars: SceneStar[] = [];
+    for (const star of stars) {
+      const { alt, az } = raDecToAltAz(
+        star.ra,
+        star.dec,
+        now,
+        latitude,
+        longitude,
+      );
+      if (alt < -3) continue;
+      sceneStars.push({
+        id: star.id,
+        name: star.name,
+        mag: star.mag,
+        alt,
+        pos: enuFromAltAz(alt, az),
+      });
+    }
+
+    const sceneDso: SceneDso[] = [];
+    for (const object of dso) {
+      const { alt, az } = raDecToAltAz(
+        object.ra,
+        object.dec,
+        now,
+        latitude,
+        longitude,
+      );
+      if (alt < -3) continue;
+      sceneDso.push({
+        id: object.id,
+        name: object.name ? titleCase(object.name) : object.desig,
+        desig: object.desig,
+        type: object.type,
+        mag: object.mag,
+        alt,
+        pos: enuFromAltAz(alt, az),
+      });
+    }
+
+    const lines: SceneLine[] = [];
+    const constellationLabels: SceneLabel[] = [];
+    for (const figure of constellations) {
+      for (const stroke of figure.strokes) {
+        for (let i = 0; i < stroke.length - 1; i++) {
+          const first = stroke[i];
+          const second = stroke[i + 1];
+          if (!first || !second) continue;
+          const a = raDecToAltAz(
+            first[0],
+            first[1],
+            now,
+            latitude,
+            longitude,
+          );
+          const b = raDecToAltAz(
+            second[0],
+            second[1],
+            now,
+            latitude,
+            longitude,
+          );
+          if (a.alt < -3 && b.alt < -3) continue;
+          lines.push({
+            a: enuFromAltAz(a.alt, a.az),
+            b: enuFromAltAz(b.alt, b.az),
+          });
+        }
+      }
+
+      const label = raDecToAltAz(
+        figure.label_ra,
+        figure.label_dec,
+        now,
+        latitude,
+        longitude,
+      );
+      if (label.alt > 10) {
+        constellationLabels.push({
+          text: constellationName(figure.id, figure.name),
+          pos: enuFromAltAz(label.alt, label.az),
+        });
+      }
+    }
+
+    const bodies: SceneBody[] = [];
+    for (const planet of planets) {
+      if (planet.alt < -3) continue;
+      bodies.push({
+        id: `planet:${planet.name}`,
+        name: planet.name,
+        kind: "planet",
+        alt: planet.alt,
+        az: planet.az,
+        pos: enuFromAltAz(planet.alt, planet.az),
+        color: [1, 0.72, 0.35, 1],
+      });
+    }
+    if (sun && sun.alt > -3) {
+      bodies.push({
+        id: "sun",
+        name: "Sun",
+        kind: "sun",
+        alt: sun.alt,
+        az: sun.az,
+        pos: enuFromAltAz(sun.alt, sun.az),
+        color: [1, 0.82, 0.3, 1],
+      });
+    }
+    if (moon && moon.alt > -3) {
+      bodies.push({
+        id: "moon",
+        name: "Moon",
+        kind: "moon",
+        alt: moon.alt,
+        az: moon.az,
+        pos: enuFromAltAz(moon.alt, moon.az),
+        color: [0.92, 0.94, 0.98, 1],
+      });
+    }
+
+    return {
+      stars: sceneStars,
+      dso: sceneDso,
+      bodies,
+      lines,
+      constellationLabels,
+    };
+  }, [stars, dso, constellations, planets, sun, moon, now, latitude, longitude]);
+
+  // ── WebGL resources ──────────────────────────────────────────────
+  useEffect(() => {
+    const canvas = skyCanvasRef.current;
+    if (!canvas) return;
+    const gl = canvas.getContext("webgl2", {
+      alpha: true,
+      antialias: true,
+      premultipliedAlpha: true,
+    });
+    if (!gl) {
+      setWebglError(true);
+      return;
+    }
+
+    const pointProgram = createProgram(gl, POINT_VERTEX, POINT_FRAGMENT);
+    const lineProgram = createProgram(gl, LINE_VERTEX, LINE_FRAGMENT);
+    if (!pointProgram || !lineProgram) {
+      setWebglError(true);
+      return;
+    }
+
+    const pointVao = gl.createVertexArray();
+    const lineVao = gl.createVertexArray();
+    const pointPos = gl.createBuffer();
+    const pointSize = gl.createBuffer();
+    const pointColor = gl.createBuffer();
+    const linePos = gl.createBuffer();
+    if (
+      !pointVao ||
+      !lineVao ||
+      !pointPos ||
+      !pointSize ||
+      !pointColor ||
+      !linePos
+    ) {
+      setWebglError(true);
+      return;
+    }
+
+    gl.bindVertexArray(pointVao);
+    const posLoc = gl.getAttribLocation(pointProgram, "aPos");
+    gl.bindBuffer(gl.ARRAY_BUFFER, pointPos);
+    gl.enableVertexAttribArray(posLoc);
+    gl.vertexAttribPointer(posLoc, 3, gl.FLOAT, false, 0, 0);
+
+    const sizeLoc = gl.getAttribLocation(pointProgram, "aSize");
+    gl.bindBuffer(gl.ARRAY_BUFFER, pointSize);
+    gl.enableVertexAttribArray(sizeLoc);
+    gl.vertexAttribPointer(sizeLoc, 1, gl.FLOAT, false, 0, 0);
+
+    const colorLoc = gl.getAttribLocation(pointProgram, "aColor");
+    gl.bindBuffer(gl.ARRAY_BUFFER, pointColor);
+    gl.enableVertexAttribArray(colorLoc);
+    gl.vertexAttribPointer(colorLoc, 4, gl.FLOAT, false, 0, 0);
+
+    gl.bindVertexArray(lineVao);
+    const lineLoc = gl.getAttribLocation(lineProgram, "aPos");
+    gl.bindBuffer(gl.ARRAY_BUFFER, linePos);
+    gl.enableVertexAttribArray(lineLoc);
+    gl.vertexAttribPointer(lineLoc, 3, gl.FLOAT, false, 0, 0);
+
+    gl.bindVertexArray(null);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.disable(gl.DEPTH_TEST);
+    gl.clearColor(0, 0, 0, 0);
+
+    glRef.current = {
+      gl,
+      pointProgram,
+      lineProgram,
+      pointVao,
+      lineVao,
+      pointPos,
+      pointSize,
+      pointColor,
+      linePos,
+      uPointVP: gl.getUniformLocation(pointProgram, "uVP"),
+      uPointScale: gl.getUniformLocation(pointProgram, "uPointScale"),
+      uLineVP: gl.getUniformLocation(lineProgram, "uVP"),
+      uLineColor: gl.getUniformLocation(lineProgram, "uColor"),
+      pointCount: 0,
+      lineVertexCount: 0,
+    };
+    setGlReady(true);
+
+    return () => {
+      gl.deleteBuffer(pointPos);
+      gl.deleteBuffer(pointSize);
+      gl.deleteBuffer(pointColor);
+      gl.deleteBuffer(linePos);
+      gl.deleteVertexArray(pointVao);
+      gl.deleteVertexArray(lineVao);
+      gl.deleteProgram(pointProgram);
+      gl.deleteProgram(lineProgram);
+      glRef.current = null;
+    };
+  }, []);
+
+  // ── Upload the scene when it changes ─────────────────────────────
+  useEffect(() => {
+    sceneRef.current = scene;
+    const resources = glRef.current;
+    if (!resources || !glReady) return;
+    const { gl } = resources;
+
+    const total =
+      scene.stars.length + scene.dso.length + scene.bodies.length;
+    const positions = new Float32Array(total * 3);
+    const sizes = new Float32Array(total);
+    const colors = new Float32Array(total * 4);
+
+    let index = 0;
+    const pushPoint = (
+      pos: Vec3,
+      size: number,
+      color: readonly [number, number, number, number],
+    ) => {
+      positions[index * 3] = pos[0];
+      positions[index * 3 + 1] = pos[1];
+      positions[index * 3 + 2] = pos[2];
+      sizes[index] = size;
+      colors[index * 4] = color[0];
+      colors[index * 4 + 1] = color[1];
+      colors[index * 4 + 2] = color[2];
+      colors[index * 4 + 3] = color[3];
+      index += 1;
+    };
+
+    for (const star of scene.stars) {
+      pushPoint(star.pos, starSize(star.mag), starColor(star.mag));
+    }
+    for (const object of scene.dso) {
+      pushPoint(object.pos, 3.2, DSO_LINE_COLOR);
+    }
+    for (const body of scene.bodies) {
+      const size =
+        body.kind === "sun" ? 16 : body.kind === "moon" ? 11 : 7;
+      pushPoint(body.pos, size, body.color);
+    }
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, resources.pointPos);
+    gl.bufferData(gl.ARRAY_BUFFER, positions, gl.DYNAMIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, resources.pointSize);
+    gl.bufferData(gl.ARRAY_BUFFER, sizes, gl.DYNAMIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, resources.pointColor);
+    gl.bufferData(gl.ARRAY_BUFFER, colors, gl.DYNAMIC_DRAW);
+    resources.pointCount = total;
+
+    const linePositions = new Float32Array(scene.lines.length * 6);
+    let cursor = 0;
+    for (const line of scene.lines) {
+      linePositions[cursor] = line.a[0];
+      linePositions[cursor + 1] = line.a[1];
+      linePositions[cursor + 2] = line.a[2];
+      linePositions[cursor + 3] = line.b[0];
+      linePositions[cursor + 4] = line.b[1];
+      linePositions[cursor + 5] = line.b[2];
+      cursor += 6;
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, resources.linePos);
+    gl.bufferData(gl.ARRAY_BUFFER, linePositions, gl.DYNAMIC_DRAW);
+    resources.lineVertexCount = scene.lines.length * 2;
+  }, [scene, glReady]);
+
+  // ── Camera feed ──────────────────────────────────────────────────
+  const stopCamera = useCallback(() => {
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setCameraState("off");
+  }, []);
+
+  const toggleCamera = useCallback(async () => {
+    if (cameraState === "on" || cameraState === "starting") {
+      stopCamera();
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError("Camera is not available in this browser.");
+      setCameraState("error");
+      return;
+    }
+    setCameraState("starting");
+    setCameraError(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" } },
+        audio: false,
+      });
+      streamRef.current = stream;
+      const video = videoRef.current;
+      if (video) {
+        video.srcObject = stream;
+        await video.play().catch(() => undefined);
+      }
+      setCameraState("on");
+    } catch (error) {
+      setCameraError(
+        error instanceof Error ? error.message : "Camera permission denied.",
+      );
+      setCameraState("error");
+    }
+  }, [cameraState, stopCamera]);
+
+  useEffect(() => {
+    return () => {
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+    };
+  }, []);
+
+  // ── Frame loop: WebGL sky + Canvas2D labels/HUD ──────────────────
+  const drawFrame = useCallback(
+    (withOverlay: boolean) => {
+      const wrap = wrapRef.current;
+      const sky = skyCanvasRef.current;
+      const overlay = overlayCanvasRef.current;
+      if (!wrap || !sky || !overlay) return;
+
+      const width = wrap.clientWidth;
+      const height = wrap.clientHeight;
+      if (width === 0 || height === 0) return;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const pixelWidth = Math.round(width * dpr);
+      const pixelHeight = Math.round(height * dpr);
+      if (sky.width !== pixelWidth) sky.width = pixelWidth;
+      if (sky.height !== pixelHeight) sky.height = pixelHeight;
+      if (overlay.width !== pixelWidth) overlay.width = pixelWidth;
+      if (overlay.height !== pixelHeight) overlay.height = pixelHeight;
+
+      const view = viewRef.current;
+      const pose = poseRef.current;
+      if (sensorActiveRef.current && pose) {
+        const direction = deviceDirection(
+          pose.alpha,
+          pose.beta,
+          pose.gamma,
+          pose.screenAngle,
+        );
+        const { alt, az } = azAltFromEnu(direction);
+        view.heading = az;
+        view.pitch = alt;
+      }
+
+      const direction = enuFromAltAz(view.pitch, view.heading);
+      const viewMatrixValue = viewMatrix(direction, [0, 0, 1]);
+      const projection = perspectiveMatrix(
+        view.fov,
+        width / height,
+        0.05,
+        10,
+      );
+      const mvp = multiply4(projection, viewMatrixValue);
+
+      const resources = glRef.current;
+      if (resources) {
+        const { gl } = resources;
+        gl.viewport(0, 0, pixelWidth, pixelHeight);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+
+        gl.useProgram(resources.pointProgram);
+        gl.bindVertexArray(resources.pointVao);
+        gl.uniformMatrix4fv(resources.uPointVP, false, mvp);
+        gl.uniform1f(resources.uPointScale, dpr);
+        gl.drawArrays(gl.POINTS, 0, resources.pointCount);
+
+        if (resources.lineVertexCount > 0) {
+          gl.useProgram(resources.lineProgram);
+          gl.bindVertexArray(resources.lineVao);
+          gl.uniformMatrix4fv(resources.uLineVP, false, mvp);
+          gl.uniform4f(resources.uLineColor, 0.58, 0.64, 0.75, 0.35);
+          gl.drawArrays(gl.LINES, 0, resources.lineVertexCount);
+        }
+        gl.bindVertexArray(null);
+      }
+
+      if (!withOverlay) return;
+
+      const ctx = overlay.getContext("2d");
+      if (!ctx) return;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+
+      // Horizon and altitude rings.
+      const strokeCircle = (
+        alt: number,
+        stroke: string,
+        dash: number[] | null,
+      ) => {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1;
+        ctx.setLineDash(dash ?? []);
+        let previous: { x: number; y: number } | null = null;
+        for (let az = 0; az <= 360; az += 3) {
+          const point = projectPoint(
+            mvp,
+            enuFromAltAz(alt, az),
+            width,
+            height,
+          );
+          if (point.visible) {
+            if (previous) {
+              ctx.beginPath();
+              ctx.moveTo(previous.x, previous.y);
+              ctx.lineTo(point.x, point.y);
+              ctx.stroke();
+            }
+            previous = { x: point.x, y: point.y };
+          } else {
+            previous = null;
+          }
+        }
+        ctx.setLineDash([]);
+      };
+
+      strokeCircle(0, "rgba(251,191,36,0.32)", null);
+      strokeCircle(30, "rgba(148,163,184,0.1)", [2, 6]);
+      strokeCircle(60, "rgba(148,163,184,0.1)", [2, 6]);
+
+      // Cardinal marks on the horizon.
+      ctx.font = "600 10px 'JetBrains Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+      ctx.fillStyle = "rgba(251,191,36,0.72)";
+      for (const [label, az] of [
+        ["N", 0],
+        ["E", 90],
+        ["S", 180],
+        ["W", 270],
+      ] as const) {
+        const point = projectPoint(mvp, enuFromAltAz(0, az), width, height);
+        if (point.visible) ctx.fillText(label, point.x, point.y - 5);
+      }
+
+      const hits: HitTarget[] = [];
+      const candidates: LabelCandidate[] = [];
+      const sceneNow = sceneRef.current;
+
+      for (const star of sceneNow.stars) {
+        if (star.alt <= 0) continue;
+        const point = projectPoint(mvp, star.pos, width, height);
+        if (!point.visible) continue;
+        const radius = star.mag <= 2 ? 7 : 6;
+        hits.push({
+          id: `star:${star.id}`,
+          x: point.x,
+          y: point.y,
+          r: radius,
+          name: starLabel(star.name, star.id),
+          detail: `Star · mag ${star.mag.toFixed(1)}`,
+        });
+        if (star.mag <= 2.3 && star.name) {
+          candidates.push({
+            text: star.name,
+            x: point.x + 7,
+            y: point.y - 5,
+            font: "10px 'DM Sans', sans-serif",
+            color: "rgba(253,230,138,0.92)",
+            priority: 78 - star.mag * 8,
+            align: "left",
+            baseline: "middle",
+          });
+        }
+      }
+
+      for (const object of sceneNow.dso) {
+        if (object.alt <= 0) continue;
+        const point = projectPoint(mvp, object.pos, width, height);
+        if (!point.visible) continue;
+        hits.push({
+          id: `dso:${object.id}`,
+          x: point.x,
+          y: point.y,
+          r: 8,
+          name: object.name,
+          detail: `${dsoTypeLabel(object.type)}${
+            object.mag != null ? ` · mag ${object.mag.toFixed(1)}` : ""
+          }`,
+        });
+        const isMessier = /^M\d+/.test(object.desig);
+        if (isMessier || (object.mag != null && object.mag <= 5)) {
+          candidates.push({
+            text: object.desig,
+            x: point.x + 7,
+            y: point.y + 4,
+            font: "9px 'JetBrains Mono', monospace",
+            color: "rgba(167,139,250,0.85)",
+            priority: isMessier ? 46 : 40,
+            align: "left",
+            baseline: "middle",
+          });
+        }
+      }
+
+      for (const body of sceneNow.bodies) {
+        if (body.alt <= 0) continue;
+        const point = projectPoint(mvp, body.pos, width, height);
+        if (!point.visible) continue;
+        hits.push({
+          id: body.id,
+          x: point.x,
+          y: point.y,
+          r: 12,
+          name: body.name,
+          detail: `${body.kind === "planet" ? "Planet" : body.kind === "sun" ? "Sun" : "Moon"} · alt ${Math.round(
+            body.alt,
+          )}° · az ${Math.round(body.az)}°`,
+        });
+        candidates.push({
+          text: body.name,
+          x: point.x + 12,
+          y: point.y + 1,
+          font: "600 11px 'DM Sans', sans-serif",
+          color: "rgba(251,191,36,0.96)",
+          priority: body.kind === "planet" ? 96 : 100,
+          align: "left",
+          baseline: "middle",
+        });
+      }
+
+      for (const label of sceneNow.constellationLabels) {
+        const point = projectPoint(mvp, label.pos, width, height);
+        if (!point.visible) continue;
+        candidates.push({
+          text: label.text,
+          x: point.x,
+          y: point.y - 8,
+          font: "10px 'DM Sans', sans-serif",
+          color: "rgba(148,163,184,0.72)",
+          priority: 32,
+          align: "center",
+          baseline: "bottom",
+        });
+      }
+
+      const placed = layoutLabels(candidates, {
+        width,
+        height,
+        measure: (text, font) => {
+          ctx.font = font;
+          return ctx.measureText(text).width;
+        },
+      });
+
+      for (const label of placed) {
+        ctx.font = label.font;
+        ctx.textAlign = label.align;
+        ctx.textBaseline = label.baseline;
+        ctx.lineJoin = "round";
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "rgba(2,6,23,0.88)";
+        ctx.strokeText(label.text, label.x, label.y);
+        ctx.fillStyle = label.color;
+        ctx.fillText(label.text, label.x, label.y);
+      }
+
+      hitsRef.current = hits;
+
+      // Selection ring and tooltip.
+      const selectedId = selectedRef.current;
+      if (selectedId) {
+        const selected = hits.find((hit) => hit.id === selectedId);
+        if (selected) {
+          ctx.strokeStyle = "rgba(251,191,36,0.9)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(
+            selected.x,
+            selected.y,
+            Math.max(selected.r + 2, 9),
+            0,
+            Math.PI * 2,
+          );
+          ctx.stroke();
+          drawTooltip(ctx, selected, width, height);
+        }
+      }
+
+      // Crosshair and HUD.
+      ctx.strokeStyle = "rgba(251,191,36,0.5)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(width / 2, height / 2, 7, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(width / 2 - 12, height / 2);
+      ctx.lineTo(width / 2 - 8, height / 2);
+      ctx.moveTo(width / 2 + 8, height / 2);
+      ctx.lineTo(width / 2 + 12, height / 2);
+      ctx.moveTo(width / 2, height / 2 - 12);
+      ctx.lineTo(width / 2, height / 2 - 8);
+      ctx.moveTo(width / 2, height / 2 + 8);
+      ctx.lineTo(width / 2, height / 2 + 12);
+      ctx.stroke();
+
+      const headingLabel = `${compassPoint(view.heading)} ${Math.round(
+        normalizeDegrees(view.heading),
+      )
+        .toString()
+        .padStart(3, "0")}°`;
+      drawPill(ctx, width / 2, 20, headingLabel, "center");
+      drawPill(
+        ctx,
+        width - 12,
+        20,
+        `${Math.round(view.fov)}° FOV`,
+        "right",
+      );
+    },
+    [poseRef],
+  );
+
+  // Draw once whenever the scene changes so a throttled or background tab
+  // still shows a correct frame, even before the animation loop resumes.
+  useEffect(() => {
+    drawFrame(true);
+  }, [drawFrame, scene, glReady]);
+
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const observer = new ResizeObserver(() => drawFrame(true));
+    observer.observe(wrap);
+    return () => observer.disconnect();
+  }, [drawFrame]);
+
+  useEffect(() => {
+    let raf = 0;
+    let lastOverlay = 0;
+    const loop = (time: number) => {
+      raf = requestAnimationFrame(loop);
+      if (document.hidden) return;
+      const overlayDue = time - lastOverlay >= 32;
+      if (overlayDue) lastOverlay = time;
+      drawFrame(overlayDue);
+    };
+    drawFrame(true);
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [drawFrame]);
+
+  // ── Interaction: drag, pinch, wheel, keyboard, tap-to-identify ───
+  const zoom = useCallback((factor: number) => {
+    viewRef.current.fov = clamp(
+      viewRef.current.fov * factor,
+      MIN_FOV,
+      MAX_FOV,
+    );
+  }, []);
+
+  // Native listener so the wheel zooms the sky instead of scrolling the page.
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      zoom(event.deltaY > 0 ? 1.08 : 0.92);
+    };
+    wrap.addEventListener("wheel", onWheel, { passive: false });
+    return () => wrap.removeEventListener("wheel", onWheel);
+  }, [zoom]);
+
+  const reset = useCallback(() => {
+    stopOrientation();
+    viewRef.current = { ...DEFAULT_POSE };
+    selectedRef.current = null;
+  }, [stopOrientation]);
+
+  const pickHit = (clientX: number, clientY: number): HitTarget | null => {
+    const wrap = wrapRef.current;
+    if (!wrap) return null;
+    const rect = wrap.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    let best: HitTarget | null = null;
+    let bestDistance = Infinity;
+    for (const hit of hitsRef.current) {
+      const distance = Math.hypot(x - hit.x, y - hit.y);
+      if (distance <= hit.r + 4 && distance < bestDistance) {
+        bestDistance = distance;
+        best = hit;
+      }
+    }
+    return best;
+  };
+
+  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    pointersRef.current.set(event.pointerId, {
+      x: event.clientX,
+      y: event.clientY,
+    });
+
+    if (pointersRef.current.size === 1) {
+      dragRef.current = {
+        x: event.clientX,
+        y: event.clientY,
+        heading: viewRef.current.heading,
+        pitch: viewRef.current.pitch,
+        moved: false,
+      };
+      pinchRef.current = null;
+    } else if (pointersRef.current.size === 2) {
+      dragRef.current = null;
+      const [first, second] = [...pointersRef.current.values()];
+      if (first && second) {
+        pinchRef.current = {
+          distance: Math.hypot(first.x - second.x, first.y - second.y),
+          fov: viewRef.current.fov,
+        };
+      }
+    }
+  };
+
+  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!pointersRef.current.has(event.pointerId)) return;
+    pointersRef.current.set(event.pointerId, {
+      x: event.clientX,
+      y: event.clientY,
+    });
+
+    if (pointersRef.current.size >= 2 && pinchRef.current) {
+      const [first, second] = [...pointersRef.current.values()];
+      if (first && second) {
+        const distance = Math.hypot(first.x - second.x, first.y - second.y);
+        const ratio = pinchRef.current.distance / Math.max(distance, 1);
+        viewRef.current.fov = clamp(
+          pinchRef.current.fov * ratio,
+          MIN_FOV,
+          MAX_FOV,
+        );
+      }
+      return;
+    }
+
+    const drag = dragRef.current;
+    if (!drag || sensorActiveRef.current) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (Math.hypot(dx, dy) > 4) drag.moved = true;
+    const scale = viewRef.current.fov / Math.max(wrapRef.current?.clientHeight ?? 1, 1);
+    viewRef.current.heading = normalizeDegrees(drag.heading - dx * scale);
+    viewRef.current.pitch = clamp(drag.pitch + dy * scale, -88, 88);
+  };
+
+  const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const point = pointersRef.current.get(event.pointerId);
+    pointersRef.current.delete(event.pointerId);
+    if (pointersRef.current.size < 2) pinchRef.current = null;
+
+    const drag = dragRef.current;
+    if (drag && !drag.moved && point) {
+      const target = pickHit(point.x, point.y);
+      selectedRef.current = target ? target.id : null;
+    }
+
+    if (pointersRef.current.size === 1) {
+      const remaining = [...pointersRef.current.values()][0];
+      if (remaining) {
+        dragRef.current = {
+          x: remaining.x,
+          y: remaining.y,
+          heading: viewRef.current.heading,
+          pitch: viewRef.current.pitch,
+          moved: true,
+        };
+      }
+    } else if (pointersRef.current.size === 0) {
+      dragRef.current = null;
+    }
+  };
+
+  const onPointerCancel = (event: ReactPointerEvent<HTMLDivElement>) => {
+    pointersRef.current.delete(event.pointerId);
+    if (pointersRef.current.size === 0) {
+      dragRef.current = null;
+      pinchRef.current = null;
+    }
+  };
+
+  const sensorStatusText = (() => {
+    switch (orientation.status) {
+      case "unsupported":
+        return "No compass";
+      case "denied":
+        return "Compass blocked";
+      case "requesting":
+        return "Compass…";
+      case "active":
+        if (!orientation.hasData) return "Compass…";
+        return orientation.absolute ? "Compass · true N" : "Compass · relative";
+      default:
+        return "Drag to look";
+    }
+  })();
+
+  const compassOn = orientation.active;
+
+  return (
+    <div>
+      <div
+        ref={wrapRef}
+        className="relative w-full touch-none overflow-hidden rounded-xl border border-amber-200/10 bg-slate-950 select-none"
+        style={{ height: "min(72vh, 720px)", minHeight: 420 }}
+        role="application"
+        aria-label={`Immersive sky view for the current location. ${scene.stars.length} stars, ${scene.dso.length} deep-sky objects and ${scene.bodies.length} solar-system bodies in the catalog. Drag to look around, pinch or scroll to zoom, and tap an object to identify it.`}
+        tabIndex={0}
+        onKeyDown={(event) => {
+          const step = 4;
+          if (event.key === "ArrowLeft") {
+            event.preventDefault();
+            viewRef.current.heading = normalizeDegrees(
+              viewRef.current.heading - step,
+            );
+          } else if (event.key === "ArrowRight") {
+            event.preventDefault();
+            viewRef.current.heading = normalizeDegrees(
+              viewRef.current.heading + step,
+            );
+          } else if (event.key === "ArrowUp") {
+            event.preventDefault();
+            viewRef.current.pitch = clamp(
+              viewRef.current.pitch + step,
+              -88,
+              88,
+            );
+          } else if (event.key === "ArrowDown") {
+            event.preventDefault();
+            viewRef.current.pitch = clamp(
+              viewRef.current.pitch - step,
+              -88,
+              88,
+            );
+          } else if (event.key === "+" || event.key === "=") {
+            zoom(0.9);
+          } else if (event.key === "-") {
+            zoom(1.1);
+          } else if (event.key === "Escape") {
+            selectedRef.current = null;
+          }
+        }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerCancel}
+      >
+        <video
+          ref={videoRef}
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-300"
+          style={{ opacity: cameraState === "on" ? 1 : 0 }}
+          playsInline
+          muted
+          autoPlay
+        />
+        {cameraState === "on" && (
+          <div className="pointer-events-none absolute inset-0 bg-slate-950/35" />
+        )}
+        <canvas
+          ref={skyCanvasRef}
+          className="pointer-events-none absolute inset-0 h-full w-full"
+        />
+        <canvas
+          ref={overlayCanvasRef}
+          className="pointer-events-none absolute inset-0 h-full w-full"
+        />
+
+        <div className="pointer-events-none absolute top-12 left-3 flex max-w-[60%] flex-col gap-1">
+          <span className="w-fit rounded-full bg-slate-950/65 px-2.5 py-1 text-[10px] font-medium tracking-wide text-slate-300/90 backdrop-blur">
+            {sensorStatusText}
+          </span>
+          {cameraState === "error" && cameraError && (
+            <span className="w-fit rounded-full bg-rose-950/80 px-2.5 py-1 text-[10px] font-medium text-rose-200 backdrop-blur">
+              {cameraError}
+            </span>
+          )}
+          {webglError && (
+            <span className="w-fit rounded-full bg-amber-950/80 px-2.5 py-1 text-[10px] font-medium text-amber-200 backdrop-blur">
+              WebGL2 unavailable — labels only
+            </span>
+          )}
+        </div>
+
+        <div
+          className="absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-center gap-2 p-3"
+          onPointerDown={(event) => event.stopPropagation()}
+          onPointerUp={(event) => event.stopPropagation()}
+        >
+          <button
+            type="button"
+            aria-pressed={compassOn}
+            onClick={() => {
+              if (orientation.active) orientation.stop();
+              else void orientation.start();
+            }}
+            disabled={
+              orientation.status === "unsupported" ||
+              orientation.status === "requesting"
+            }
+            className={`pointer-events-auto inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-medium backdrop-blur transition-colors active:scale-95 disabled:opacity-40 ${
+              compassOn
+                ? "border-amber-300/60 bg-amber-300/10 text-amber-200"
+                : "border-slate-700/80 bg-slate-900/80 text-slate-200 hover:bg-slate-800"
+            }`}
+          >
+            <Compass className="h-3.5 w-3.5" />
+            {orientation.status === "requesting"
+              ? "Requesting…"
+              : compassOn
+                ? "Compass on"
+                : "Use compass"}
+          </button>
+
+          <button
+            type="button"
+            aria-pressed={cameraState === "on"}
+            onClick={() => void toggleCamera()}
+            disabled={cameraState === "starting"}
+            className={`pointer-events-auto inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-medium backdrop-blur transition-colors active:scale-95 disabled:opacity-40 ${
+              cameraState === "on"
+                ? "border-amber-300/60 bg-amber-300/10 text-amber-200"
+                : "border-slate-700/80 bg-slate-900/80 text-slate-200 hover:bg-slate-800"
+            }`}
+          >
+            {cameraState === "on" ? (
+              <CameraOff className="h-3.5 w-3.5" />
+            ) : (
+              <Camera className="h-3.5 w-3.5" />
+            )}
+            {cameraState === "starting"
+              ? "Starting…"
+              : cameraState === "on"
+                ? "Camera on"
+                : "Camera"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => zoom(1.2)}
+            aria-label="Zoom out"
+            className="pointer-events-auto inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-700/80 bg-slate-900/80 text-slate-200 backdrop-blur transition-colors hover:bg-slate-800 active:scale-95"
+          >
+            <ZoomOut className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => zoom(0.8)}
+            aria-label="Zoom in"
+            className="pointer-events-auto inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-700/80 bg-slate-900/80 text-slate-200 backdrop-blur transition-colors hover:bg-slate-800 active:scale-95"
+          >
+            <ZoomIn className="h-3.5 w-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={reset}
+            aria-label="Reset view"
+            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-slate-700/80 bg-slate-900/80 px-3 py-1.5 text-[11px] font-medium text-slate-200 backdrop-blur transition-colors hover:bg-slate-800 active:scale-95"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Reset
+          </button>
+        </div>
+      </div>
+
+      <p className="text-base-content/40 mt-2 text-center text-[11px] leading-relaxed">
+        Point your phone at the sky and tap <strong>Use compass</strong> to
+        follow the device. Drag to look around, pinch or scroll to zoom, and
+        tap a dot to identify it. <strong>Camera</strong> shows the sky over the
+        live camera feed.
+      </p>
+    </div>
+  );
+}
