@@ -1,13 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
-import {
-  Camera,
-  CameraOff,
-  Compass,
-  RotateCcw,
-  ZoomIn,
-  ZoomOut,
-} from "lucide-react";
+import { Compass, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 import { raDecToAltAz } from "../skyMath";
 import {
   constellationName,
@@ -339,7 +332,6 @@ export default function SkyImmersiveView({
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const skyCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
   const glRef = useRef<GlResources | null>(null);
   const sceneRef = useRef<Scene>({
     stars: [],
@@ -368,11 +360,6 @@ export default function SkyImmersiveView({
 
   const [glReady, setGlReady] = useState(false);
   const [webglError, setWebglError] = useState(false);
-  const [cameraState, setCameraState] = useState<
-    "off" | "starting" | "on" | "error"
-  >("off");
-  const [cameraError, setCameraError] = useState<string | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
 
   useEffect(() => {
     sensorActiveRef.current = orientation.active;
@@ -674,52 +661,6 @@ export default function SkyImmersiveView({
     gl.bufferData(gl.ARRAY_BUFFER, linePositions, gl.DYNAMIC_DRAW);
     resources.lineVertexCount = scene.lines.length * 2;
   }, [scene, glReady]);
-
-  // ── Camera feed ──────────────────────────────────────────────────
-  const stopCamera = useCallback(() => {
-    streamRef.current?.getTracks().forEach((track) => track.stop());
-    streamRef.current = null;
-    if (videoRef.current) videoRef.current.srcObject = null;
-    setCameraState("off");
-  }, []);
-
-  const toggleCamera = useCallback(async () => {
-    if (cameraState === "on" || cameraState === "starting") {
-      stopCamera();
-      return;
-    }
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraError("Camera is not available in this browser.");
-      setCameraState("error");
-      return;
-    }
-    setCameraState("starting");
-    setCameraError(null);
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: "environment" } },
-        audio: false,
-      });
-      streamRef.current = stream;
-      const video = videoRef.current;
-      if (video) {
-        video.srcObject = stream;
-        await video.play().catch(() => undefined);
-      }
-      setCameraState("on");
-    } catch (error) {
-      setCameraError(
-        error instanceof Error ? error.message : "Camera permission denied.",
-      );
-      setCameraState("error");
-    }
-  }, [cameraState, stopCamera]);
-
-  useEffect(() => {
-    return () => {
-      streamRef.current?.getTracks().forEach((track) => track.stop());
-    };
-  }, []);
 
   // ── Frame loop: WebGL sky + Canvas2D labels/HUD ──────────────────
   const drawFrame = useCallback(
@@ -1258,17 +1199,6 @@ export default function SkyImmersiveView({
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerCancel}
       >
-        <video
-          ref={videoRef}
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-300"
-          style={{ opacity: cameraState === "on" ? 1 : 0 }}
-          playsInline
-          muted
-          autoPlay
-        />
-        {cameraState === "on" && (
-          <div className="pointer-events-none absolute inset-0 bg-slate-950/35" />
-        )}
         <canvas
           ref={skyCanvasRef}
           className="pointer-events-none absolute inset-0 h-full w-full"
@@ -1282,11 +1212,6 @@ export default function SkyImmersiveView({
           <span className="w-fit rounded-full bg-slate-950/65 px-2.5 py-1 text-[10px] font-medium tracking-wide text-slate-300/90 backdrop-blur">
             {sensorStatusText}
           </span>
-          {cameraState === "error" && cameraError && (
-            <span className="w-fit rounded-full bg-rose-950/80 px-2.5 py-1 text-[10px] font-medium text-rose-200 backdrop-blur">
-              {cameraError}
-            </span>
-          )}
           {webglError && (
             <span className="w-fit rounded-full bg-amber-950/80 px-2.5 py-1 text-[10px] font-medium text-amber-200 backdrop-blur">
               WebGL2 unavailable — labels only
@@ -1326,29 +1251,6 @@ export default function SkyImmersiveView({
 
           <button
             type="button"
-            aria-pressed={cameraState === "on"}
-            onClick={() => void toggleCamera()}
-            disabled={cameraState === "starting"}
-            className={`pointer-events-auto inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-medium backdrop-blur transition-colors active:scale-95 disabled:opacity-40 ${
-              cameraState === "on"
-                ? "border-amber-300/60 bg-amber-300/10 text-amber-200"
-                : "border-slate-700/80 bg-slate-900/80 text-slate-200 hover:bg-slate-800"
-            }`}
-          >
-            {cameraState === "on" ? (
-              <CameraOff className="h-3.5 w-3.5" />
-            ) : (
-              <Camera className="h-3.5 w-3.5" />
-            )}
-            {cameraState === "starting"
-              ? "Starting…"
-              : cameraState === "on"
-                ? "Camera on"
-                : "Camera"}
-          </button>
-
-          <button
-            type="button"
             onClick={() => zoom(1.2)}
             aria-label="Zoom out"
             className="pointer-events-auto inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-700/80 bg-slate-900/80 text-slate-200 backdrop-blur transition-colors hover:bg-slate-800 active:scale-95"
@@ -1379,8 +1281,7 @@ export default function SkyImmersiveView({
       <p className="text-base-content/40 mt-2 text-center text-[11px] leading-relaxed">
         Point your phone at the sky and tap <strong>Use compass</strong> to
         follow the device. Drag to look around, pinch or scroll to zoom, and
-        tap a dot to identify it. <strong>Camera</strong> shows the sky over the
-        live camera feed.
+        tap a dot to identify it.
       </p>
     </div>
   );
