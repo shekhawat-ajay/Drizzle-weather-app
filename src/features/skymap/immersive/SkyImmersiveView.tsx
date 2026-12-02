@@ -5,20 +5,30 @@ import { raDecToAltAz } from "../skyMath";
 import {
   constellationName,
   dsoTypeLabel,
+  showerSummary,
   starLabel,
   titleCase,
 } from "../display";
-import type { SkyConstellation, SkyDso, SkyStar } from "../types";
+import { drawPhaseDisc } from "../phase";
+import type {
+  SkyConstellation,
+  SkyDso,
+  SkyLayers,
+  SkyShower,
+  SkyStar,
+} from "../types";
 import {
   azAltFromEnu,
   clamp,
   compassPoint,
+  DEG2RAD,
   deviceDirection,
   enuFromAltAz,
   multiply4,
   normalizeDegrees,
   perspectiveMatrix,
   projectPoint,
+  RAD2DEG,
   vecCross,
   vecDot,
   vecNormalize,
@@ -32,18 +42,29 @@ export interface SkyImmersivePlanet {
   name: string;
   alt: number;
   az: number;
+  phaseFraction: number;
+  phaseAngle: number;
+}
+
+export interface SkyImmersiveMoon {
+  alt: number;
+  az: number;
+  phaseFraction: number;
+  phaseAngle: number;
 }
 
 interface SkyImmersiveViewProps {
   stars: SkyStar[];
   constellations: SkyConstellation[];
   dso: SkyDso[];
+  showers: SkyShower[];
   planets: SkyImmersivePlanet[];
   sun: { alt: number; az: number } | null;
-  moon: { alt: number; az: number } | null;
+  moon: SkyImmersiveMoon | null;
   latitude: number;
   longitude: number;
   now: Date;
+  layers: SkyLayers;
   selectedId: string | null;
   focus: { id: string; nonce: number } | null;
   onSelect: (id: string | null) => void;
@@ -75,6 +96,15 @@ interface SceneBody {
   az: number;
   pos: Vec3;
   color: readonly [number, number, number, number];
+  phaseFraction: number;
+  /** World-space tangent at the body pointing toward the Sun. */
+  sunTangent: Vec3;
+}
+
+interface SceneShower {
+  shower: SkyShower;
+  alt: number;
+  pos: Vec3;
 }
 
 interface SceneLine {
@@ -93,6 +123,8 @@ interface Scene {
   bodies: SceneBody[];
   lines: SceneLine[];
   constellationLabels: SceneLabel[];
+  showers: SceneShower[];
+  ecliptic: Vec3[];
 }
 
 interface HitTarget {
@@ -283,6 +315,39 @@ function drawPill(
   ctx.fillText(text, left + width / 2, top + height / 2 + 0.5);
 }
 
+/** Small "radiating" marker for a meteor-shower radiant. */
+function drawRadiantMarker(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+) {
+  ctx.strokeStyle = "rgba(251,146,60,0.9)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(x, y, 3, 0, Math.PI * 2);
+  ctx.stroke();
+  for (let i = 0; i < 4; i += 1) {
+    const angle = (i * Math.PI) / 2 + Math.PI / 4;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    ctx.beginPath();
+    ctx.moveTo(x + cos * 5, y + sin * 5);
+    ctx.lineTo(x + cos * 9, y + sin * 9);
+    ctx.stroke();
+  }
+}
+
+/** Tangent at `pos` pointing toward the Sun, for phase-disc orientation. */
+function sunTangentAt(pos: Vec3, sunPos: Vec3 | null): Vec3 {
+  if (!sunPos) return [1, 0, 0];
+  const projection = vecDot(sunPos, pos);
+  return vecNormalize([
+    sunPos[0] - pos[0] * projection,
+    sunPos[1] - pos[1] * projection,
+    sunPos[2] - pos[2] * projection,
+  ]);
+}
+
 function drawTooltip(
   ctx: CanvasRenderingContext2D,
   hit: HitTarget,
@@ -335,6 +400,9 @@ function scenePosition(scene: Scene, id: string): Vec3 | null {
   for (const body of scene.bodies) {
     if (body.id === id) return body.pos;
   }
+  for (const radiant of scene.showers) {
+    if (radiant.shower.id === id) return radiant.pos;
+  }
   return null;
 }
 
@@ -342,12 +410,14 @@ export default function SkyImmersiveView({
   stars,
   constellations,
   dso,
+  showers,
   planets,
   sun,
   moon,
   latitude,
   longitude,
   now,
+  layers,
   selectedId,
   focus,
   onSelect,
@@ -362,6 +432,8 @@ export default function SkyImmersiveView({
     bodies: [],
     lines: [],
     constellationLabels: [],
+    showers: [],
+    ecliptic: [],
   });
   const viewRef = useRef<ViewPose>({ ...DEFAULT_POSE });
   const hitsRef = useRef<HitTarget[]>([]);
@@ -506,16 +578,20 @@ export default function SkyImmersiveView({
     }
 
     const bodies: SceneBody[] = [];
+    const sunPos = sun ? enuFromAltAz(sun.alt, sun.az) : null;
     for (const planet of planets) {
       if (planet.alt < -3) continue;
+      const pos = enuFromAltAz(planet.alt, planet.az);
       bodies.push({
         id: `planet/${planet.name.toLowerCase()}`,
         name: planet.name,
         kind: "planet",
         alt: planet.alt,
         az: planet.az,
-        pos: enuFromAltAz(planet.alt, planet.az),
+        pos,
         color: [1, 0.72, 0.35, 1],
+        phaseFraction: planet.phaseFraction,
+        sunTangent: sunTangentAt(pos, sunPos),
       });
     }
     if (sun && sun.alt > -3) {
@@ -527,18 +603,58 @@ export default function SkyImmersiveView({
         az: sun.az,
         pos: enuFromAltAz(sun.alt, sun.az),
         color: [1, 0.82, 0.3, 1],
+        phaseFraction: 1,
+        sunTangent: [0, 0, 0],
       });
     }
     if (moon && moon.alt > -3) {
+      const pos = enuFromAltAz(moon.alt, moon.az);
       bodies.push({
         id: "planet/moon",
         name: "Moon",
         kind: "moon",
         alt: moon.alt,
         az: moon.az,
-        pos: enuFromAltAz(moon.alt, moon.az),
+        pos,
         color: [0.92, 0.94, 0.98, 1],
+        phaseFraction: moon.phaseFraction,
+        sunTangent: sunTangentAt(pos, sunPos),
       });
+    }
+
+    const sceneShowers: SceneShower[] = [];
+    for (const shower of showers) {
+      const { alt, az } = raDecToAltAz(
+        shower.ra,
+        shower.dec,
+        now,
+        latitude,
+        longitude,
+      );
+      if (alt < -3) continue;
+      sceneShowers.push({
+        shower,
+        alt,
+        pos: enuFromAltAz(alt, az),
+      });
+    }
+
+    const ecliptic: Vec3[] = [];
+    const obliquity = 23.4392911 * DEG2RAD;
+    for (let lambda = 0; lambda < 360; lambda += 2) {
+      const l = lambda * DEG2RAD;
+      const ra = normalizeDegrees(
+        Math.atan2(Math.cos(obliquity) * Math.sin(l), Math.cos(l)) * RAD2DEG,
+      );
+      const dec = Math.asin(Math.sin(obliquity) * Math.sin(l)) * RAD2DEG;
+      const { alt, az } = raDecToAltAz(
+        ra,
+        dec,
+        now,
+        latitude,
+        longitude,
+      );
+      ecliptic.push(enuFromAltAz(alt, az));
     }
 
     return {
@@ -547,8 +663,21 @@ export default function SkyImmersiveView({
       bodies,
       lines,
       constellationLabels,
+      showers: sceneShowers,
+      ecliptic,
     };
-  }, [stars, dso, constellations, planets, sun, moon, now, latitude, longitude]);
+  }, [
+    stars,
+    dso,
+    constellations,
+    showers,
+    planets,
+    sun,
+    moon,
+    now,
+    latitude,
+    longitude,
+  ]);
 
   // ── WebGL resources ──────────────────────────────────────────────
   useEffect(() => {
@@ -657,8 +786,13 @@ export default function SkyImmersiveView({
     if (!resources || !glReady) return;
     const { gl } = resources;
 
+    const visibleStars = layers.stars ? scene.stars : [];
+    const visibleDso = layers.dso ? scene.dso : [];
+    const visibleBodies = layers.solarSystem ? scene.bodies : [];
+    const visibleLines = layers.constellations ? scene.lines : [];
+
     const total =
-      scene.stars.length + scene.dso.length + scene.bodies.length;
+      visibleStars.length + visibleDso.length + visibleBodies.length;
     const positions = new Float32Array(total * 3);
     const sizes = new Float32Array(total);
     const colors = new Float32Array(total * 4);
@@ -680,13 +814,13 @@ export default function SkyImmersiveView({
       index += 1;
     };
 
-    for (const star of scene.stars) {
+    for (const star of visibleStars) {
       pushPoint(star.pos, starSize(star.mag), starColor(star.mag));
     }
-    for (const object of scene.dso) {
+    for (const object of visibleDso) {
       pushPoint(object.pos, 3.2, DSO_LINE_COLOR);
     }
-    for (const body of scene.bodies) {
+    for (const body of visibleBodies) {
       const size =
         body.kind === "sun" ? 16 : body.kind === "moon" ? 11 : 7;
       pushPoint(body.pos, size, body.color);
@@ -700,9 +834,9 @@ export default function SkyImmersiveView({
     gl.bufferData(gl.ARRAY_BUFFER, colors, gl.DYNAMIC_DRAW);
     resources.pointCount = total;
 
-    const linePositions = new Float32Array(scene.lines.length * 6);
+    const linePositions = new Float32Array(visibleLines.length * 6);
     let cursor = 0;
-    for (const line of scene.lines) {
+    for (const line of visibleLines) {
       linePositions[cursor] = line.a[0];
       linePositions[cursor + 1] = line.a[1];
       linePositions[cursor + 2] = line.a[2];
@@ -713,8 +847,8 @@ export default function SkyImmersiveView({
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, resources.linePos);
     gl.bufferData(gl.ARRAY_BUFFER, linePositions, gl.DYNAMIC_DRAW);
-    resources.lineVertexCount = scene.lines.length * 2;
-  }, [scene, glReady]);
+    resources.lineVertexCount = visibleLines.length * 2;
+  }, [scene, glReady, layers]);
 
   // ── Frame loop: WebGL sky + Canvas2D labels/HUD ──────────────────
   const drawFrame = useCallback(
@@ -759,6 +893,14 @@ export default function SkyImmersiveView({
         10,
       );
       const mvp = multiply4(projection, viewMatrixValue);
+      // Camera basis for screen-space orientation of phase discs. Fall back
+      // when looking straight up, where the cross product degenerates.
+      const rightRaw = vecCross(direction, [0, 0, 1]);
+      const cameraRight =
+        Math.hypot(rightRaw[0], rightRaw[1], rightRaw[2]) < 1e-4
+          ? ([1, 0, 0] as Vec3)
+          : vecNormalize(rightRaw);
+      const cameraUp = vecCross(cameraRight, direction);
 
       const resources = glRef.current;
       if (resources) {
@@ -822,124 +964,250 @@ export default function SkyImmersiveView({
         ctx.setLineDash([]);
       };
 
-      strokeCircle(0, "rgba(251,191,36,0.32)", null);
-      strokeCircle(30, "rgba(148,163,184,0.1)", [2, 6]);
-      strokeCircle(60, "rgba(148,163,184,0.1)", [2, 6]);
+      if (layers.horizon) {
+        strokeCircle(0, "rgba(251,191,36,0.32)", null);
 
-      // Cardinal marks on the horizon.
-      ctx.font = "600 10px 'JetBrains Mono', monospace";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "bottom";
-      ctx.fillStyle = "rgba(251,191,36,0.72)";
-      for (const [label, az] of [
-        ["N", 0],
-        ["E", 90],
-        ["S", 180],
-        ["W", 270],
-      ] as const) {
-        const point = projectPoint(mvp, enuFromAltAz(0, az), width, height);
-        if (point.visible) ctx.fillText(label, point.x, point.y - 5);
+        // Cardinal marks on the horizon.
+        ctx.font = "600 10px 'JetBrains Mono', monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "bottom";
+        ctx.fillStyle = "rgba(251,191,36,0.72)";
+        for (const [label, az] of [
+          ["N", 0],
+          ["E", 90],
+          ["S", 180],
+          ["W", 270],
+        ] as const) {
+          const point = projectPoint(mvp, enuFromAltAz(0, az), width, height);
+          if (point.visible) ctx.fillText(label, point.x, point.y - 5);
+        }
+      }
+
+      if (layers.grid) {
+        strokeCircle(30, "rgba(148,163,184,0.12)", [2, 6]);
+        strokeCircle(60, "rgba(148,163,184,0.12)", [2, 6]);
+
+        // Azimuth great circles through the zenith every 45°.
+        ctx.strokeStyle = "rgba(148,163,184,0.09)";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([2, 6]);
+        for (let az = 0; az < 360; az += 45) {
+          let previous: { x: number; y: number } | null = null;
+          for (let alt = 0; alt <= 90; alt += 3) {
+            const point = projectPoint(
+              mvp,
+              enuFromAltAz(alt, az),
+              width,
+              height,
+            );
+            if (point.visible) {
+              if (previous) {
+                ctx.beginPath();
+                ctx.moveTo(previous.x, previous.y);
+                ctx.lineTo(point.x, point.y);
+                ctx.stroke();
+              }
+              previous = { x: point.x, y: point.y };
+            } else {
+              previous = null;
+            }
+          }
+        }
+        ctx.setLineDash([]);
+      }
+
+      const sceneNow = sceneRef.current;
+
+      if (layers.ecliptic) {
+        ctx.strokeStyle = "rgba(56,189,248,0.32)";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 4]);
+        let previous: { x: number; y: number } | null = null;
+        for (const position of sceneNow.ecliptic) {
+          if (position[2] <= 0) {
+            previous = null;
+            continue;
+          }
+          const point = projectPoint(mvp, position, width, height);
+          if (!point.visible) {
+            previous = null;
+            continue;
+          }
+          if (previous) {
+            ctx.beginPath();
+            ctx.moveTo(previous.x, previous.y);
+            ctx.lineTo(point.x, point.y);
+            ctx.stroke();
+          }
+          previous = { x: point.x, y: point.y };
+        }
+        ctx.setLineDash([]);
       }
 
       const hits: HitTarget[] = [];
       const candidates: LabelCandidate[] = [];
-      const sceneNow = sceneRef.current;
 
-      for (const star of sceneNow.stars) {
-        if (star.alt <= 0) continue;
-        const point = projectPoint(mvp, star.pos, width, height);
-        if (!point.visible) continue;
-        const radius = star.mag <= 2 ? 7 : 6;
-        hits.push({
-          id: star.id,
-          x: point.x,
-          y: point.y,
-          r: radius,
-          name: starLabel(star.name, star.id),
-          detail: `Star · mag ${star.mag.toFixed(1)}`,
-        });
-        if (star.mag <= 2.3 && star.name) {
+      if (layers.stars) {
+        for (const star of sceneNow.stars) {
+          if (star.alt <= 0) continue;
+          const point = projectPoint(mvp, star.pos, width, height);
+          if (!point.visible) continue;
+          const radius = star.mag <= 2 ? 7 : 6;
+          hits.push({
+            id: star.id,
+            x: point.x,
+            y: point.y,
+            r: radius,
+            name: starLabel(star.name, star.id),
+            detail: `Star · mag ${star.mag.toFixed(1)}`,
+          });
+          if (star.mag <= 2.3 && star.name) {
+            candidates.push({
+              text: star.name,
+              x: point.x + 7,
+              y: point.y - 5,
+              font: "10px 'DM Sans', sans-serif",
+              color: "rgba(253,230,138,0.92)",
+              priority: 78 - star.mag * 8,
+              align: "left",
+              baseline: "middle",
+            });
+          }
+        }
+      }
+
+      if (layers.dso) {
+        for (const object of sceneNow.dso) {
+          if (object.alt <= 0) continue;
+          const point = projectPoint(mvp, object.pos, width, height);
+          if (!point.visible) continue;
+          hits.push({
+            id: object.id,
+            x: point.x,
+            y: point.y,
+            r: 8,
+            name: object.name,
+            detail: `${dsoTypeLabel(object.type)}${
+              object.mag != null ? ` · mag ${object.mag.toFixed(1)}` : ""
+            }`,
+          });
+          const isMessier = /^M\d+/.test(object.desig);
+          if (isMessier || (object.mag != null && object.mag <= 5)) {
+            candidates.push({
+              text: object.desig,
+              x: point.x + 7,
+              y: point.y + 4,
+              font: "9px 'JetBrains Mono', monospace",
+              color: "rgba(167,139,250,0.85)",
+              priority: isMessier ? 46 : 40,
+              align: "left",
+              baseline: "middle",
+            });
+          }
+        }
+      }
+
+      if (layers.solarSystem) {
+        for (const body of sceneNow.bodies) {
+          if (body.alt <= 0) continue;
+          const point = projectPoint(mvp, body.pos, width, height);
+          if (!point.visible) continue;
+
+          if (body.kind !== "sun") {
+            const dx = vecDot(body.sunTangent, cameraRight);
+            const dy = -vecDot(body.sunTangent, cameraUp);
+            const angle =
+              Math.hypot(dx, dy) < 1e-4 ? -Math.PI / 2 : Math.atan2(dy, dx);
+            const radius = body.kind === "moon" ? 5.5 : 4;
+            drawPhaseDisc(
+              ctx,
+              point.x,
+              point.y,
+              radius,
+              body.phaseFraction,
+              angle,
+              body.kind === "moon"
+                ? {
+                    dark: "rgba(30,41,59,0.95)",
+                    light: "rgba(226,232,240,0.98)",
+                    outline: "rgba(148,163,184,0.35)",
+                  }
+                : {
+                    dark: "rgba(30,41,59,0.92)",
+                    light: "rgba(251,191,36,1)",
+                  },
+            );
+          }
+
+          hits.push({
+            id: body.id,
+            x: point.x,
+            y: point.y,
+            r: 12,
+            name: body.name,
+            detail: `${body.kind === "planet" ? "Planet" : body.kind === "sun" ? "Sun" : "Moon"} · alt ${Math.round(
+              body.alt,
+            )}° · az ${Math.round(body.az)}°${
+              body.kind === "sun"
+                ? ""
+                : ` · ${Math.round(body.phaseFraction * 100)}% lit`
+            }`,
+          });
           candidates.push({
-            text: star.name,
-            x: point.x + 7,
-            y: point.y - 5,
+            text: body.name,
+            x: point.x + 12,
+            y: point.y + 1,
+            font: "600 11px 'DM Sans', sans-serif",
+            color: "rgba(251,191,36,0.96)",
+            priority: body.kind === "planet" ? 96 : 100,
+            align: "left",
+            baseline: "middle",
+          });
+        }
+      }
+
+      if (layers.meteors) {
+        for (const radiant of sceneNow.showers) {
+          if (radiant.alt <= 0) continue;
+          const point = projectPoint(mvp, radiant.pos, width, height);
+          if (!point.visible) continue;
+          drawRadiantMarker(ctx, point.x, point.y);
+          hits.push({
+            id: radiant.shower.id,
+            x: point.x,
+            y: point.y,
+            r: 12,
+            name: radiant.shower.name,
+            detail: showerSummary(radiant.shower.activity),
+          });
+          candidates.push({
+            text: radiant.shower.name,
+            x: point.x + 11,
+            y: point.y - 4,
             font: "10px 'DM Sans', sans-serif",
-            color: "rgba(253,230,138,0.92)",
-            priority: 78 - star.mag * 8,
+            color: "rgba(251,146,60,0.9)",
+            priority: 60,
             align: "left",
             baseline: "middle",
           });
         }
       }
 
-      for (const object of sceneNow.dso) {
-        if (object.alt <= 0) continue;
-        const point = projectPoint(mvp, object.pos, width, height);
-        if (!point.visible) continue;
-        hits.push({
-          id: object.id,
-          x: point.x,
-          y: point.y,
-          r: 8,
-          name: object.name,
-          detail: `${dsoTypeLabel(object.type)}${
-            object.mag != null ? ` · mag ${object.mag.toFixed(1)}` : ""
-          }`,
-        });
-        const isMessier = /^M\d+/.test(object.desig);
-        if (isMessier || (object.mag != null && object.mag <= 5)) {
+      if (layers.constellations) {
+        for (const label of sceneNow.constellationLabels) {
+          const point = projectPoint(mvp, label.pos, width, height);
+          if (!point.visible) continue;
           candidates.push({
-            text: object.desig,
-            x: point.x + 7,
-            y: point.y + 4,
-            font: "9px 'JetBrains Mono', monospace",
-            color: "rgba(167,139,250,0.85)",
-            priority: isMessier ? 46 : 40,
-            align: "left",
-            baseline: "middle",
+            text: label.text,
+            x: point.x,
+            y: point.y - 8,
+            font: "10px 'DM Sans', sans-serif",
+            color: "rgba(148,163,184,0.72)",
+            priority: 32,
+            align: "center",
+            baseline: "bottom",
           });
         }
-      }
-
-      for (const body of sceneNow.bodies) {
-        if (body.alt <= 0) continue;
-        const point = projectPoint(mvp, body.pos, width, height);
-        if (!point.visible) continue;
-        hits.push({
-          id: body.id,
-          x: point.x,
-          y: point.y,
-          r: 12,
-          name: body.name,
-          detail: `${body.kind === "planet" ? "Planet" : body.kind === "sun" ? "Sun" : "Moon"} · alt ${Math.round(
-            body.alt,
-          )}° · az ${Math.round(body.az)}°`,
-        });
-        candidates.push({
-          text: body.name,
-          x: point.x + 12,
-          y: point.y + 1,
-          font: "600 11px 'DM Sans', sans-serif",
-          color: "rgba(251,191,36,0.96)",
-          priority: body.kind === "planet" ? 96 : 100,
-          align: "left",
-          baseline: "middle",
-        });
-      }
-
-      for (const label of sceneNow.constellationLabels) {
-        const point = projectPoint(mvp, label.pos, width, height);
-        if (!point.visible) continue;
-        candidates.push({
-          text: label.text,
-          x: point.x,
-          y: point.y - 8,
-          font: "10px 'DM Sans', sans-serif",
-          color: "rgba(148,163,184,0.72)",
-          priority: 32,
-          align: "center",
-          baseline: "bottom",
-        });
       }
 
       const placed = layoutLabels(candidates, {
@@ -1062,7 +1330,7 @@ export default function SkyImmersiveView({
         "right",
       );
     },
-    [poseRef],
+    [poseRef, layers],
   );
 
   // Draw once whenever the scene changes so a throttled or background tab

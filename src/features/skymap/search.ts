@@ -1,4 +1,5 @@
 import type {
+  MeteorActivity,
   SkyConstellation,
   SkyDso,
   SkyObjectRegistry,
@@ -21,6 +22,7 @@ export interface SearchEntry {
   ra: number | null;
   dec: number | null;
   mag: number | null;
+  activity?: MeteorActivity;
 }
 
 export interface SearchIndex {
@@ -127,6 +129,7 @@ export function buildSearchIndex(source: SearchSource): SearchIndex {
     ra: number | null,
     dec: number | null,
     mag: number | null,
+    activity?: MeteorActivity,
   ) => {
     const cleanPrimary = primary.trim();
     if (!cleanPrimary) return;
@@ -139,6 +142,7 @@ export function buildSearchIndex(source: SearchSource): SearchIndex {
       dec,
       mag,
     };
+    if (activity) entry.activity = activity;
     for (const alias of aliases) {
       const clean = alias.trim();
       if (clean && !hasName(entry, clean)) entry.aliases.push(clean);
@@ -194,6 +198,7 @@ export function buildSearchIndex(source: SearchSource): SearchIndex {
       object.ra ?? null,
       object.dec ?? null,
       null,
+      object.activity,
     );
   }
 

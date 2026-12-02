@@ -1,3 +1,5 @@
+import type { MeteorActivity } from "./types";
+
 const DSO_TYPE_LABELS: Record<string, string> = {
   "cluster.globular": "Globular cluster",
   "cluster.open": "Open cluster",
@@ -46,6 +48,40 @@ export function dsoTypeLabel(type: string): string {
 
 export function titleCase(value: string): string {
   return value.replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+/** "08-13" → "Aug 13" for meteor-shower activity windows. */
+export function formatMonthDay(value: string): string {
+  const match = /^(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return value;
+  const month = Number(match[1]);
+  const day = Number(match[2]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return value;
+  const months = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+  ];
+  return `${months[month - 1]} ${day}`;
+}
+
+/** One-line meteor-shower summary for tooltips and hit targets. */
+export function showerSummary(activity: MeteorActivity): string {
+  const peak = activity.peak
+    ? `peak ${formatMonthDay(activity.peak)}`
+    : "meteor shower";
+  const zhr =
+    activity.peakZhr != null ? ` · ZHR ${activity.peakZhr}/h` : "";
+  return `Meteor shower · ${peak}${zhr}`;
 }
 
 // Bright stars without a proper name still carry a J2000 designation

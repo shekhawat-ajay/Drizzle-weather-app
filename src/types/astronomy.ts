@@ -35,6 +35,10 @@ export interface PlanetData {
   isAboveHorizon: boolean;
   /** Visual (apparent) magnitude — lower = brighter, negative = very bright */
   magnitude: number;
+  /** Fraction of the disc that is sunlit (0 = new, 1 = full). */
+  phaseFraction: number;
+  /** Sun–planet–Earth phase angle in degrees. */
+  phaseAngle: number;
 }
 
 export interface MoonPhaseEvent {

@@ -1,5 +1,5 @@
 import { Body, DefineStar, Observer, SearchRiseSet } from "astronomy-engine";
-import { constellationName, dsoTypeLabel, starLabel, titleCase } from "./display";
+import { constellationName, dsoTypeLabel, formatMonthDay, starLabel, titleCase } from "./display";
 import { compassPoint } from "./immersive/geometry";
 import type { SearchEntry, SkyObjectKind } from "./search";
 import {
@@ -14,6 +14,8 @@ export interface SkyPlanetPosition {
   name: string;
   alt: number;
   az: number;
+  phaseFraction?: number;
+  phaseAngle?: number;
 }
 
 export interface SkyObjectContext {
@@ -22,7 +24,12 @@ export interface SkyObjectContext {
   constellations: SkyConstellation[];
   planets: SkyPlanetPosition[];
   sun: { alt: number; az: number } | null;
-  moon: { alt: number; az: number } | null;
+  moon: {
+    alt: number;
+    az: number;
+    phaseFraction?: number;
+    phaseAngle?: number;
+  } | null;
   latitude: number;
   longitude: number;
   now: Date;
@@ -178,10 +185,17 @@ function descriptionFor(
     )}.`;
   }
   if (entry.kind === "shower") {
+    const peak = entry.activity?.peak
+      ? ` It peaks around ${formatMonthDay(entry.activity.peak)}`
+      : "";
+    const zhr =
+      entry.activity?.peakZhr != null
+        ? `, with a peak ZHR near ${entry.activity.peakZhr} meteors per hour`
+        : "";
     return `The radiant of the ${name} meteor shower is ${horizonPhrase(
       alt,
       az,
-    )}.`;
+    )}.${peak}${zhr}.`;
   }
   return `${subtitle} in the current sky.`;
 }
@@ -310,6 +324,36 @@ export function resolveSkyObject(
   }
   if (sizeArcmin != null) {
     rows.push({ label: "Size", value: `${sizeArcmin}′` });
+  }
+  const planetPosition =
+    entry.kind === "planet"
+      ? context.planets.find((item) => item.name.toLowerCase() === tail)
+      : undefined;
+  const phaseFraction = isMoon
+    ? context.moon?.phaseFraction
+    : planetPosition?.phaseFraction;
+  if (phaseFraction != null) {
+    rows.push({
+      label: "Illumination",
+      value: `${Math.round(phaseFraction * 100)}%`,
+    });
+  }
+  if (entry.kind === "shower") {
+    const activity = entry.activity;
+    if (activity?.peak) {
+      rows.push({ label: "Peak", value: formatMonthDay(activity.peak) });
+    }
+    if (activity?.from && activity?.to) {
+      rows.push({
+        label: "Active",
+        value: `${formatMonthDay(activity.from)} – ${formatMonthDay(
+          activity.to,
+        )}`,
+      });
+    }
+    if (activity?.peakZhr != null) {
+      rows.push({ label: "Peak ZHR", value: `${activity.peakZhr}/h` });
+    }
   }
   const aliases = aliasesFor(entry, star, dso);
   if (aliases.length > 0) {

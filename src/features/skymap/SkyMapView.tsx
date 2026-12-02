@@ -1,29 +1,53 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { raDecToAltAz } from "./skyMath";
+import {
+  DEG2RAD,
+  normalizeDegrees,
+  RAD2DEG,
+  raDecToAltAz,
+} from "./skyMath";
 import {
   constellationName,
   dsoTypeLabel,
+  showerSummary,
   starLabel,
   titleCase,
 } from "./display";
-import type { SkyConstellation, SkyDso, SkyStar } from "./types";
+import { drawPhaseDisc } from "./phase";
+import type {
+  SkyConstellation,
+  SkyDso,
+  SkyLayers,
+  SkyShower,
+  SkyStar,
+} from "./types";
 
 export interface SkyPlanet {
   name: string;
   alt: number;
   az: number;
+  phaseFraction: number;
+  phaseAngle: number;
+}
+
+export interface SkyMoon {
+  alt: number;
+  az: number;
+  phaseFraction: number;
+  phaseAngle: number;
 }
 
 interface SkyMapViewProps {
   stars: SkyStar[];
   constellations: SkyConstellation[];
   dso: SkyDso[];
+  showers: SkyShower[];
   planets: SkyPlanet[];
   sun: { alt: number; az: number } | null;
-  moon: { alt: number; az: number } | null;
+  moon: SkyMoon | null;
   latitude: number;
   longitude: number;
   now: Date;
+  layers: SkyLayers;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
 }
@@ -33,7 +57,7 @@ interface HitTarget {
   x: number;
   y: number;
   r: number;
-  kind: "star" | "dso" | "planet" | "sun" | "moon";
+  kind: "star" | "dso" | "planet" | "sun" | "moon" | "shower";
   name: string;
   detail: string;
 }
@@ -81,16 +105,36 @@ function prepareCanvas(
   return ctx;
 }
 
+/** Small "radiating" marker for a meteor-shower radiant. */
+function drawRadiant(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  ctx.strokeStyle = "rgba(251,146,60,0.9)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(x, y, 3, 0, Math.PI * 2);
+  ctx.stroke();
+  for (let i = 0; i < 4; i += 1) {
+    const angle = (i * Math.PI) / 2 + Math.PI / 4;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    ctx.beginPath();
+    ctx.moveTo(x + cos * 5, y + sin * 5);
+    ctx.lineTo(x + cos * 9, y + sin * 9);
+    ctx.stroke();
+  }
+}
+
 export default function SkyMapView({
   stars,
   constellations,
   dso,
+  showers,
   planets,
   sun,
   moon,
   latitude,
   longitude,
   now,
+  layers,
   selectedId,
   onSelect,
 }: SkyMapViewProps) {
@@ -143,6 +187,27 @@ export default function SkyMapView({
     [planets],
   );
 
+  const showerPoints = useMemo(() => {
+    return showers
+      .map((s) => ({ s, ...raDecToAltAz(s.ra, s.dec, now, latitude, longitude) }))
+      .filter((p) => p.alt > 0);
+  }, [showers, now, latitude, longitude]);
+
+  // Sample the ecliptic (λ 0–360°) and convert to the current horizon frame.
+  const eclipticPoints = useMemo(() => {
+    const obliquity = 23.4392911 * DEG2RAD;
+    const points: Array<{ alt: number; az: number }> = [];
+    for (let lambda = 0; lambda < 360; lambda += 2) {
+      const l = lambda * DEG2RAD;
+      const ra = normalizeDegrees(
+        Math.atan2(Math.cos(obliquity) * Math.sin(l), Math.cos(l)) * RAD2DEG,
+      );
+      const dec = Math.asin(Math.sin(obliquity) * Math.sin(l)) * RAD2DEG;
+      points.push(raDecToAltAz(ra, dec, now, latitude, longitude));
+    }
+    return points;
+  }, [now, latitude, longitude]);
+
   // Keep the canvas square and in sync with its container.
   useEffect(() => {
     const el = wrapRef.current;
@@ -193,194 +258,247 @@ export default function SkyMapView({
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, size, size);
 
-    // Altitude rings at 30° and 60° above the horizon.
-    ctx.setLineDash([2, 5]);
-    ctx.strokeStyle = "rgba(148,163,184,0.12)";
-    ctx.lineWidth = 1;
-    for (const alt of [30, 60]) {
-      const rr = ((90 - alt) / 90) * R;
+    if (layers.grid) {
+      // Altitude rings at 30° and 60° above the horizon.
+      ctx.setLineDash([2, 5]);
+      ctx.strokeStyle = "rgba(148,163,184,0.14)";
+      ctx.lineWidth = 1;
+      for (const alt of [30, 60]) {
+        const rr = ((90 - alt) / 90) * R;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // Azimuth spokes every 45°.
+      for (let az = 0; az < 360; az += 45) {
+        const a = ((az + azOffset - 90) * Math.PI) / 180;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx - Math.cos(a) * R, cy + Math.sin(a) * R);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+
+      // Zenith tick.
+      ctx.strokeStyle = "rgba(148,163,184,0.24)";
       ctx.beginPath();
-      ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+      ctx.moveTo(cx - 4, cy);
+      ctx.lineTo(cx + 4, cy);
+      ctx.moveTo(cx, cy - 4);
+      ctx.lineTo(cx, cy + 4);
       ctx.stroke();
     }
-    ctx.setLineDash([]);
 
-    // Horizon.
-    ctx.strokeStyle = "rgba(251,191,36,0.35)";
-    ctx.beginPath();
-    ctx.arc(cx, cy, R, 0, Math.PI * 2);
-    ctx.stroke();
+    if (layers.horizon) {
+      // Horizon.
+      ctx.strokeStyle = "rgba(251,191,36,0.35)";
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, 0, Math.PI * 2);
+      ctx.stroke();
 
-    // Zenith tick.
-    ctx.strokeStyle = "rgba(148,163,184,0.18)";
-    ctx.beginPath();
-    ctx.moveTo(cx - 4, cy);
-    ctx.lineTo(cx + 4, cy);
-    ctx.moveTo(cx, cy - 4);
-    ctx.lineTo(cx, cy + 4);
-    ctx.stroke();
+      // Cardinal labels.
+      ctx.font = "11px 'JetBrains Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "rgba(251,191,36,0.7)";
+      const cardinals: Array<[string, number]> = [
+        ["N", 0],
+        ["E", 90],
+        ["S", 180],
+        ["W", 270],
+      ];
+      for (const [label, az] of cardinals) {
+        const a = ((az + azOffset - 90) * Math.PI) / 180;
+        ctx.fillText(
+          label,
+          cx - Math.cos(a) * (R + 9),
+          cy + Math.sin(a) * (R + 9),
+        );
+      }
+    }
 
-    // Cardinal labels.
-    ctx.font = "11px 'JetBrains Mono', monospace";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = "rgba(251,191,36,0.7)";
-    const cardinals: Array<[string, number]> = [
-      ["N", 0],
-      ["E", 90],
-      ["S", 180],
-      ["W", 270],
-    ];
-    for (const [label, az] of cardinals) {
-      const a = ((az + azOffset - 90) * Math.PI) / 180;
-      ctx.fillText(
-        label,
-        cx - Math.cos(a) * (R + 9),
-        cy + Math.sin(a) * (R + 9),
-      );
+    if (layers.ecliptic) {
+      // The ecliptic sweeps the zodiac; dashed so it reads as a guide.
+      ctx.strokeStyle = "rgba(56,189,248,0.32)";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      for (let i = 0; i < eclipticPoints.length - 1; i += 1) {
+        const a = eclipticPoints[i];
+        const b = eclipticPoints[i + 1];
+        if (!a || !b || a.alt <= 0 || b.alt <= 0) continue;
+        const [x1, y1] = project(a.alt, a.az);
+        const [x2, y2] = project(b.alt, b.az);
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
     }
 
     // Constellation stick figures. Break the path at the horizon so a
     // segment never cuts across the disc.
-    ctx.strokeStyle = "rgba(148,163,184,0.4)";
-    ctx.lineWidth = 1;
-    for (const f of figures) {
-      for (const stroke of f.strokes) {
-        let pen = false;
-        ctx.beginPath();
-        for (const p of stroke) {
-          if (p.alt <= 0) {
-            pen = false;
-            continue;
+    if (layers.constellations) {
+      ctx.strokeStyle = "rgba(148,163,184,0.4)";
+      ctx.lineWidth = 1;
+      for (const f of figures) {
+        for (const stroke of f.strokes) {
+          let pen = false;
+          ctx.beginPath();
+          for (const p of stroke) {
+            if (p.alt <= 0) {
+              pen = false;
+              continue;
+            }
+            const [x, y] = project(p.alt, p.az);
+            if (!pen) {
+              ctx.moveTo(x, y);
+              pen = true;
+            } else {
+              ctx.lineTo(x, y);
+            }
           }
-          const [x, y] = project(p.alt, p.az);
-          if (!pen) {
-            ctx.moveTo(x, y);
-            pen = true;
-          } else {
-            ctx.lineTo(x, y);
-          }
+          ctx.stroke();
         }
-        ctx.stroke();
       }
     }
 
     const hits: HitTarget[] = [];
     const labels: LabelCandidate[] = [];
 
+    // Sunward screen direction, used to orient phase discs.
+    const sunPoint = sun ? project(sun.alt, sun.az) : null;
+    const sunAngleFor = (alt: number, az: number): number => {
+      if (!sunPoint) return -Math.PI / 2;
+      const [bx, by] = project(alt, az);
+      const dx = sunPoint[0] - bx;
+      const dy = sunPoint[1] - by;
+      if (Math.hypot(dx, dy) < 1e-3) return -Math.PI / 2;
+      return Math.atan2(dy, dx);
+    };
+
     // Stars.
-    for (const p of points) {
-      const [x, y] = project(p.alt, p.az);
-      const sizePx =
-        p.s.mag <= 1 ? 2.4 : p.s.mag <= 2 ? 1.9 : p.s.mag <= 3 ? 1.4 : 1.0;
-      const alpha = p.s.mag <= 2 ? 0.95 : p.s.mag <= 3 ? 0.8 : 0.6;
-      ctx.fillStyle = `rgba(253,230,138,${alpha})`;
-      ctx.beginPath();
-      ctx.arc(x, y, sizePx, 0, Math.PI * 2);
-      ctx.fill();
+    if (layers.stars) {
+      for (const p of points) {
+        const [x, y] = project(p.alt, p.az);
+        const sizePx =
+          p.s.mag <= 1 ? 2.4 : p.s.mag <= 2 ? 1.9 : p.s.mag <= 3 ? 1.4 : 1.0;
+        const alpha = p.s.mag <= 2 ? 0.95 : p.s.mag <= 3 ? 0.8 : 0.6;
+        ctx.fillStyle = `rgba(253,230,138,${alpha})`;
+        ctx.beginPath();
+        ctx.arc(x, y, sizePx, 0, Math.PI * 2);
+        ctx.fill();
 
-      hits.push({
-        id: p.s.id,
-        x,
-        y,
-        r: Math.max(6, sizePx + 3),
-        kind: "star",
-        name: starLabel(p.s.name, p.s.id),
-        detail: `Star · mag ${p.s.mag.toFixed(1)}`,
-      });
-
-      if (p.s.mag <= 1.2 && p.s.name) {
-        labels.push({
-          text: p.s.name,
-          x: x + 6,
-          y: y - 4,
-          font: "10px 'DM Sans', sans-serif",
-          color: "rgba(253,230,138,0.9)",
-          priority: 72 - p.s.mag * 6,
-          align: "left",
-          baseline: "middle",
+        hits.push({
+          id: p.s.id,
+          x,
+          y,
+          r: Math.max(6, sizePx + 3),
+          kind: "star",
+          name: starLabel(p.s.name, p.s.id),
+          detail: `Star · mag ${p.s.mag.toFixed(1)}`,
         });
+
+        if (p.s.mag <= 1.2 && p.s.name) {
+          labels.push({
+            text: p.s.name,
+            x: x + 6,
+            y: y - 4,
+            font: "10px 'DM Sans', sans-serif",
+            color: "rgba(253,230,138,0.9)",
+            priority: 72 - p.s.mag * 6,
+            align: "left",
+            baseline: "middle",
+          });
+        }
       }
     }
 
     // Deep-sky objects.
-    for (const p of dsoPoints) {
-      const [x, y] = project(p.alt, p.az);
-      ctx.strokeStyle = "rgba(167,139,250,0.85)";
-      ctx.lineWidth = 1;
-      const s = 3;
-      ctx.beginPath();
-      ctx.moveTo(x, y - s);
-      ctx.lineTo(x + s, y);
-      ctx.lineTo(x, y + s);
-      ctx.lineTo(x - s, y);
-      ctx.closePath();
-      ctx.stroke();
+    if (layers.dso) {
+      for (const p of dsoPoints) {
+        const [x, y] = project(p.alt, p.az);
+        ctx.strokeStyle = "rgba(167,139,250,0.85)";
+        ctx.lineWidth = 1;
+        const s = 3;
+        ctx.beginPath();
+        ctx.moveTo(x, y - s);
+        ctx.lineTo(x + s, y);
+        ctx.lineTo(x, y + s);
+        ctx.lineTo(x - s, y);
+        ctx.closePath();
+        ctx.stroke();
 
-      const mag = p.d.mag ?? null;
-      hits.push({
-        id: p.d.id,
-        x,
-        y,
-        r: 7,
-        kind: "dso",
-        name: p.d.name ? titleCase(p.d.name) : p.d.desig,
-        detail: `${dsoTypeLabel(p.d.type)}${mag != null ? ` · mag ${mag.toFixed(1)}` : ""}`,
-      });
+        const mag = p.d.mag ?? null;
+        hits.push({
+          id: p.d.id,
+          x,
+          y,
+          r: 7,
+          kind: "dso",
+          name: p.d.name ? titleCase(p.d.name) : p.d.desig,
+          detail: `${dsoTypeLabel(p.d.type)}${mag != null ? ` · mag ${mag.toFixed(1)}` : ""}`,
+        });
 
-      // Only label the objects an observer can actually find by eye:
-      // Messier entries and the brightest NGC/IC objects.
-      const isMessier = /^M\d+/.test(p.d.desig);
-      if (isMessier || (mag != null && mag <= 4.5)) {
+        // Only label the objects an observer can actually find by eye:
+        // Messier entries and the brightest NGC/IC objects.
+        const isMessier = /^M\d+/.test(p.d.desig);
+        if (isMessier || (mag != null && mag <= 4.5)) {
+          labels.push({
+            text: p.d.desig,
+            x: x + 6,
+            y: y + 3,
+            font: "9px 'JetBrains Mono', monospace",
+            color: "rgba(167,139,250,0.8)",
+            priority: isMessier ? 44 : 38,
+            align: "left",
+            baseline: "middle",
+          });
+        }
+      }
+    }
+
+    // Planets. The disc is drawn with its actual phase, lit toward the Sun.
+    if (layers.solarSystem) {
+      for (const p of visiblePlanets) {
+        const [x, y] = project(p.alt, p.az);
+        drawPhaseDisc(
+          ctx,
+          x,
+          y,
+          4.5,
+          p.phaseFraction,
+          sunAngleFor(p.alt, p.az),
+          {
+            dark: "rgba(30,41,59,0.92)",
+            light: "rgba(251,191,36,1)",
+          },
+        );
+
+        hits.push({
+          id: `planet/${p.name.toLowerCase()}`,
+          x,
+          y,
+          r: 9,
+          kind: "planet",
+          name: p.name,
+          detail: `Planet · alt ${Math.round(p.alt)}° · az ${Math.round(p.az)}°`,
+        });
         labels.push({
-          text: p.d.desig,
-          x: x + 6,
-          y: y + 3,
-          font: "9px 'JetBrains Mono', monospace",
-          color: "rgba(167,139,250,0.8)",
-          priority: isMessier ? 44 : 38,
+          text: p.name,
+          x: x + 8,
+          y: y + 1,
+          font: "600 11px 'DM Sans', sans-serif",
+          color: "rgba(251,191,36,0.95)",
+          priority: 95,
           align: "left",
           baseline: "middle",
         });
       }
     }
 
-    // Planets.
-    for (const p of visiblePlanets) {
-      const [x, y] = project(p.alt, p.az);
-      ctx.fillStyle = "rgba(251,191,36,1)";
-      ctx.beginPath();
-      ctx.arc(x, y, 4.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "rgba(0,0,0,0.85)";
-      ctx.font = "bold 7px 'DM Sans', sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(p.name.charAt(0), x, y + 0.5);
-
-      hits.push({
-        id: `planet/${p.name.toLowerCase()}`,
-        x,
-        y,
-        r: 9,
-        kind: "planet",
-        name: p.name,
-        detail: `Planet · alt ${Math.round(p.alt)}° · az ${Math.round(p.az)}°`,
-      });
-      labels.push({
-        text: p.name,
-        x: x + 8,
-        y: y + 1,
-        font: "600 11px 'DM Sans', sans-serif",
-        color: "rgba(251,191,36,0.95)",
-        priority: 95,
-        align: "left",
-        baseline: "middle",
-      });
-    }
-
     // Sun.
-    if (sun && sun.alt > 0) {
+    if (layers.solarSystem && sun && sun.alt > 0) {
       const [x, y] = project(sun.alt, sun.az);
       ctx.fillStyle = "rgba(251,191,36,0.95)";
       ctx.beginPath();
@@ -407,13 +525,22 @@ export default function SkyMapView({
       });
     }
 
-    // Moon.
-    if (moon && moon.alt > 0) {
+    // Moon, drawn with the current phase.
+    if (layers.solarSystem && moon && moon.alt > 0) {
       const [x, y] = project(moon.alt, moon.az);
-      ctx.fillStyle = "rgba(226,232,240,0.95)";
-      ctx.beginPath();
-      ctx.arc(x, y, 5.5, 0, Math.PI * 2);
-      ctx.fill();
+      drawPhaseDisc(
+        ctx,
+        x,
+        y,
+        5.5,
+        moon.phaseFraction,
+        sunAngleFor(moon.alt, moon.az),
+        {
+          dark: "rgba(30,41,59,0.95)",
+          light: "rgba(226,232,240,0.98)",
+          outline: "rgba(148,163,184,0.35)",
+        },
+      );
       hits.push({
         id: "planet/moon",
         x,
@@ -421,7 +548,9 @@ export default function SkyMapView({
         r: 9,
         kind: "moon",
         name: "Moon",
-        detail: `alt ${Math.round(moon.alt)}° · az ${Math.round(moon.az)}°`,
+        detail: `alt ${Math.round(moon.alt)}° · az ${Math.round(
+          moon.az,
+        )}° · ${Math.round(moon.phaseFraction * 100)}% lit`,
       });
       labels.push({
         text: "Moon",
@@ -435,20 +564,49 @@ export default function SkyMapView({
       });
     }
 
+    // Meteor-shower radiants.
+    if (layers.meteors) {
+      for (const p of showerPoints) {
+        const [x, y] = project(p.alt, p.az);
+        drawRadiant(ctx, x, y);
+        hits.push({
+          id: p.s.id,
+          x,
+          y,
+          r: 10,
+          kind: "shower",
+          name: p.s.name,
+          detail: showerSummary(p.s.activity),
+        });
+        labels.push({
+          text: p.s.name,
+          x: x + 10,
+          y: y - 4,
+          font: "10px 'DM Sans', sans-serif",
+          color: "rgba(251,146,60,0.9)",
+          priority: 58,
+          align: "left",
+          baseline: "middle",
+        });
+      }
+    }
+
     // Constellation names last — they yield to everything else.
-    for (const f of figures) {
-      if (f.label.alt <= 15) continue;
-      const [x, y] = project(f.label.alt, f.label.az);
-      labels.push({
-        text: constellationName(f.c.id, f.c.name),
-        x,
-        y: y - 7,
-        font: "10px 'DM Sans', sans-serif",
-        color: "rgba(148,163,184,0.72)",
-        priority: 50,
-        align: "center",
-        baseline: "bottom",
-      });
+    if (layers.constellations) {
+      for (const f of figures) {
+        if (f.label.alt <= 15) continue;
+        const [x, y] = project(f.label.alt, f.label.az);
+        labels.push({
+          text: constellationName(f.c.id, f.c.name),
+          x,
+          y: y - 7,
+          font: "10px 'DM Sans', sans-serif",
+          color: "rgba(148,163,184,0.72)",
+          priority: 50,
+          align: "center",
+          baseline: "bottom",
+        });
+      }
     }
 
     // Greedy collision-aware label placement. High priority wins;
@@ -523,8 +681,11 @@ export default function SkyMapView({
     figures,
     dsoPoints,
     visiblePlanets,
+    showerPoints,
+    eclipticPoints,
     sun,
     moon,
+    layers,
     azOffset,
     size,
   ]);
@@ -591,7 +752,7 @@ export default function SkyMapView({
       ctx.font = "9px 'JetBrains Mono', monospace";
       ctx.fillText(sub, bx + padX, by + padY + 11 + gap);
     }
-  }, [hoverId, selectedId, size, azOffset]);
+  }, [hoverId, selectedId, size, azOffset, layers, now]);
 
   const pickTarget = (clientX: number, clientY: number): HitTarget | null => {
     const el = wrapRef.current;
@@ -617,7 +778,7 @@ export default function SkyMapView({
         ref={wrapRef}
         className="relative mx-auto aspect-square w-full max-w-xl cursor-grab touch-none rounded-xl border border-amber-200/10 bg-slate-950 active:cursor-grabbing"
         role="img"
-        aria-label={`Sky map for the current location. ${points.length} stars, ${dsoPoints.length} deep-sky objects and ${visiblePlanets.length} planets above the horizon. Drag or use the arrow keys to rotate. Hover or tap an object to identify it.`}
+        aria-label={`Sky map for the current location. ${points.length} stars, ${dsoPoints.length} deep-sky objects, ${visiblePlanets.length} planets and ${showerPoints.length} meteor radiants above the horizon. Drag or use the arrow keys to rotate. Hover or tap an object to identify it.`}
         tabIndex={0}
         onKeyDown={(e) => {
           if (e.key === "ArrowLeft") {
@@ -669,8 +830,8 @@ export default function SkyMapView({
       </div>
       <p className="text-base-content/40 mt-2 text-center text-[11px]">
         {points.length} stars · {figures.length} constellations ·{" "}
-        {dsoPoints.length} deep-sky objects · {visiblePlanets.length} planets
-        above the horizon
+        {dsoPoints.length} deep-sky objects · {visiblePlanets.length} planets ·{" "}
+        {showerPoints.length} meteor radiants above the horizon
       </p>
     </div>
   );

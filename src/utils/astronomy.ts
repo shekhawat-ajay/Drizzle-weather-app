@@ -454,6 +454,8 @@ export function calcPlanetData(
       azimuth: hor.azimuth,
       isAboveHorizon: hor.altitude > 0,
       magnitude: illum.mag,
+      phaseFraction: illum.phase_fraction,
+      phaseAngle: illum.phase_angle,
     };
   });
 }

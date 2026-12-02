@@ -44,6 +44,37 @@ export interface MeteorActivity {
   peakZhr: number | null;
 }
 
+export interface SkyShower {
+  id: string;
+  name: string;
+  ra: number;
+  dec: number;
+  activity: MeteorActivity;
+}
+
+/** Which catalog layers are drawn in the sky views. */
+export interface SkyLayers {
+  stars: boolean;
+  constellations: boolean;
+  dso: boolean;
+  solarSystem: boolean;
+  grid: boolean;
+  horizon: boolean;
+  ecliptic: boolean;
+  meteors: boolean;
+}
+
+export const DEFAULT_SKY_LAYERS: SkyLayers = {
+  stars: true,
+  constellations: true,
+  dso: true,
+  solarSystem: true,
+  grid: false,
+  horizon: true,
+  ecliptic: false,
+  meteors: true,
+};
+
 export interface SkyObjectEntry {
   type: string;
   name: string;

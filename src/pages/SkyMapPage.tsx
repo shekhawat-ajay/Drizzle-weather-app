@@ -1,5 +1,6 @@
 import { use, useCallback, useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router";
+import { Body, Illumination } from "astronomy-engine";
 import { Telescope, Compass, Map as MapIcon } from "lucide-react";
 import SectionHeader from "@/components/astronomy/SectionHeader";
 import { LocationContext } from "@/context/LocationContext";
@@ -9,13 +10,21 @@ import useSkyCatalog from "@/features/skymap/useSkyCatalog";
 import SkyMapView from "@/features/skymap/SkyMapView";
 import SkyImmersiveView from "@/features/skymap/immersive/SkyImmersiveView";
 import SkySearch from "@/features/skymap/SkySearch";
+import SkyControls from "@/features/skymap/SkyControls";
 import SkyObjectCard from "@/features/skymap/SkyObjectCard";
 import { buildSearchIndex, type SearchEntry } from "@/features/skymap/search";
 import { resolveSkyObject } from "@/features/skymap/objectDetails";
-import type {
-  SkyObjectEntry,
-  SkyObjectRegistry,
+import {
+  DEFAULT_SKY_LAYERS,
+  type SkyLayers,
+  type SkyObjectEntry,
+  type SkyObjectRegistry,
 } from "@/features/skymap/types";
+import {
+  advanceTimeOffset,
+  PLAY_INTERVAL_MS,
+  TIME_RANGE_MINUTES,
+} from "@/features/skymap/timeTravel";
 import {
   calcMoonPosition,
   calcPlanetData,
@@ -43,8 +52,61 @@ export default function SkyMapPage() {
   };
   const loc = outlet?.location ?? location;
   const now = useNowTick();
-  const { bright, full, dso, constellations, loading, error } = useSkyCatalog();
+  const {
+    bright,
+    full,
+    dso,
+    constellations,
+    showers,
+    loading,
+    error,
+  } = useSkyCatalog();
   const stars = full ?? bright;
+
+  const [layers, setLayers] = useState<SkyLayers>(DEFAULT_SKY_LAYERS);
+  const [offsetMinutes, setOffsetMinutes] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [nightMode, setNightMode] = useState(false);
+  const [dim, setDim] = useState(1);
+
+  const simulatedNow = useMemo(
+    () => new Date(now.getTime() + offsetMinutes * 60_000),
+    [now, offsetMinutes],
+  );
+
+  // Advance the sky one 15-minute tick while Play is active, and stop at
+  // the end of the ±7-day scrubber range.
+  useEffect(() => {
+    if (!playing) return;
+    const id = setInterval(() => {
+      setOffsetMinutes((value) => advanceTimeOffset(value));
+    }, PLAY_INTERVAL_MS);
+    return () => clearInterval(id);
+  }, [playing]);
+
+  useEffect(() => {
+    if (playing && offsetMinutes >= TIME_RANGE_MINUTES) setPlaying(false);
+  }, [playing, offsetMinutes]);
+
+  const resetTime = useCallback(() => {
+    setPlaying(false);
+    setOffsetMinutes(0);
+  }, []);
+
+  const toggleLayer = useCallback((key: keyof SkyLayers) => {
+    setLayers((previous) => ({ ...previous, [key]: !previous[key] }));
+  }, []);
+
+  const handlePlayingChange = useCallback(
+    (next: boolean) => {
+      // Pressing Play at the end of the range wraps back to the start.
+      if (next && offsetMinutes >= TIME_RANGE_MINUTES) {
+        setOffsetMinutes(-TIME_RANGE_MINUTES);
+      }
+      setPlaying(next);
+    },
+    [offsetMinutes],
+  );
 
   // Phones and tablets start in the immersive view; desktops keep the
   // top-down planisphere, which reads better on a large screen.
@@ -61,32 +123,61 @@ export default function SkyMapPage() {
   const bodies = useMemo(() => {
     try {
       const elevM = outlet?.elevationM ?? 0;
-      const sun = calcSunPosition(loc.latitude, loc.longitude, now, elevM);
-      const moon = calcMoonPosition(loc.latitude, loc.longitude, now, elevM);
+      const sun = calcSunPosition(
+        loc.latitude,
+        loc.longitude,
+        simulatedNow,
+        elevM,
+      );
+      const moon = calcMoonPosition(
+        loc.latitude,
+        loc.longitude,
+        simulatedNow,
+        elevM,
+      );
+      const moonIllum = Illumination(Body.Moon, simulatedNow);
       const planets = calcPlanetData(
         loc.latitude,
         loc.longitude,
-        now,
-        now,
+        simulatedNow,
+        simulatedNow,
         elevM,
       ).map((p) => ({
         name: p.name,
         alt: p.altitude,
         az: p.azimuth,
+        phaseFraction: p.phaseFraction,
+        phaseAngle: p.phaseAngle,
       }));
       return {
         sun: { alt: sun.altitude, az: sun.azimuth },
-        moon: { alt: moon.altitude, az: moon.azimuth },
+        moon: {
+          alt: moon.altitude,
+          az: moon.azimuth,
+          phaseFraction: moonIllum.phase_fraction,
+          phaseAngle: moonIllum.phase_angle,
+        },
         planets,
       };
     } catch {
       return {
         sun: null,
         moon: null,
-        planets: [] as Array<{ name: string; alt: number; az: number }>,
+        planets: [] as Array<{
+          name: string;
+          alt: number;
+          az: number;
+          phaseFraction: number;
+          phaseAngle: number;
+        }>,
       };
     }
-  }, [loc.latitude, loc.longitude, now, outlet?.elevationM]);
+  }, [
+    loc.latitude,
+    loc.longitude,
+    simulatedNow,
+    outlet?.elevationM,
+  ]);
 
   // The catalog search needs the same solar-system bodies the views draw, so
   // synthesize a small registry alongside the static star/DSO entries.
@@ -101,8 +192,17 @@ export default function SkyMapPage() {
         name: planet.name,
       };
     }
+    for (const shower of showers) {
+      registry[shower.id] = {
+        type: "meteor_shower",
+        name: shower.name,
+        ra: shower.ra,
+        dec: shower.dec,
+        activity: shower.activity,
+      };
+    }
     return { objects: registry };
-  }, [bodies.planets]);
+  }, [bodies.planets, showers]);
 
   const searchIndex = useMemo(
     () =>
@@ -134,7 +234,7 @@ export default function SkyMapPage() {
       moon: bodies.moon,
       latitude: loc.latitude,
       longitude: loc.longitude,
-      now,
+      now: simulatedNow,
     });
   }, [
     selectedEntry,
@@ -144,7 +244,7 @@ export default function SkyMapPage() {
     bodies,
     loc.latitude,
     loc.longitude,
-    now,
+    simulatedNow,
   ]);
 
   const handleViewSelect = useCallback((id: string | null) => {
@@ -158,6 +258,12 @@ export default function SkyMapPage() {
       nonce: (previous?.nonce ?? 0) + 1,
     }));
   }, []);
+
+  const skyFilter = nightMode
+    ? `brightness(${dim}) sepia(1) saturate(4) hue-rotate(-50deg)`
+    : dim < 1
+      ? `brightness(${dim})`
+      : undefined;
 
   return (
     <div className="grid grid-cols-12 gap-4">
@@ -173,7 +279,7 @@ export default function SkyMapPage() {
               ? "Loading catalog…"
               : error
                 ? `Catalog failed to load: ${error}`
-                : `${stars.length} stars · ${dso.length} deep-sky objects · ${constellations.length} constellations · for ${loc.name}`}
+                : `${stars.length} stars · ${dso.length} deep-sky objects · ${constellations.length} constellations · ${showers.length} meteor showers · for ${loc.name}`}
           </p>
           <div className="mb-3 flex justify-center">
             <div
@@ -219,37 +325,59 @@ export default function SkyMapPage() {
             </div>
           )}
           {!loading && !error && (
+            <SkyControls
+              layers={layers}
+              onToggleLayer={toggleLayer}
+              offsetMinutes={offsetMinutes}
+              onOffsetChange={setOffsetMinutes}
+              playing={playing}
+              onPlayingChange={handlePlayingChange}
+              onResetTime={resetTime}
+              simulatedNow={simulatedNow}
+              nightMode={nightMode}
+              onNightModeChange={setNightMode}
+              dim={dim}
+              onDimChange={setDim}
+            />
+          )}
+          {!loading && !error && (
             <div className="relative">
-              {viewMode === "immersive" ? (
-                <SkyImmersiveView
-                  stars={stars}
-                  constellations={constellations}
-                  dso={dso}
-                  planets={bodies.planets}
-                  sun={bodies.sun}
-                  moon={bodies.moon}
-                  latitude={loc.latitude}
-                  longitude={loc.longitude}
-                  now={now}
-                  selectedId={selectedId}
-                  focus={focusRequest}
-                  onSelect={handleViewSelect}
-                />
-              ) : (
-                <SkyMapView
-                  stars={stars}
-                  constellations={constellations}
-                  dso={dso}
-                  planets={bodies.planets}
-                  sun={bodies.sun}
-                  moon={bodies.moon}
-                  latitude={loc.latitude}
-                  longitude={loc.longitude}
-                  now={now}
-                  selectedId={selectedId}
-                  onSelect={handleViewSelect}
-                />
-              )}
+              <div style={skyFilter ? { filter: skyFilter } : undefined}>
+                {viewMode === "immersive" ? (
+                  <SkyImmersiveView
+                    stars={stars}
+                    constellations={constellations}
+                    dso={dso}
+                    showers={showers}
+                    planets={bodies.planets}
+                    sun={bodies.sun}
+                    moon={bodies.moon}
+                    latitude={loc.latitude}
+                    longitude={loc.longitude}
+                    now={simulatedNow}
+                    layers={layers}
+                    selectedId={selectedId}
+                    focus={focusRequest}
+                    onSelect={handleViewSelect}
+                  />
+                ) : (
+                  <SkyMapView
+                    stars={stars}
+                    constellations={constellations}
+                    dso={dso}
+                    showers={showers}
+                    planets={bodies.planets}
+                    sun={bodies.sun}
+                    moon={bodies.moon}
+                    latitude={loc.latitude}
+                    longitude={loc.longitude}
+                    now={simulatedNow}
+                    layers={layers}
+                    selectedId={selectedId}
+                    onSelect={handleViewSelect}
+                  />
+                )}
+              </div>
               {details && (
                 <div className="pointer-events-none absolute inset-x-2 bottom-16 z-40 flex justify-center sm:inset-x-auto sm:right-3 sm:bottom-3 sm:justify-end">
                   <div className="w-full max-w-sm sm:w-80">
@@ -278,6 +406,14 @@ export default function SkyMapPage() {
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-amber-400" />
               Planet
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="font-mono text-[11px] text-orange-400">✶</span>
+              Meteor radiant
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-px w-4 border-t border-dashed border-sky-400/70" />
+              Ecliptic
             </span>
           </div>
           {viewMode === "top-down" && (

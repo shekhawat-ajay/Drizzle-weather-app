@@ -59,6 +59,18 @@ const index = buildSearchIndex({
       "planet/jupiter": { type: "planet", name: "Jupiter" },
       "planet/sun": { type: "planet", name: "Sun" },
       "planet/moon": { type: "planet", name: "Moon" },
+      "shower/perseids": {
+        type: "meteor_shower",
+        name: "Perseids",
+        ra: 48,
+        dec: 58,
+        activity: {
+          from: "07-17",
+          peak: "08-13",
+          to: "08-24",
+          peakZhr: 100,
+        },
+      },
     },
   },
 });
@@ -67,9 +79,9 @@ const context: SkyObjectContext = {
   stars,
   dso,
   constellations,
-  planets: [{ name: "Jupiter", alt: 30, az: 90 }],
+  planets: [{ name: "Jupiter", alt: 30, az: 90, phaseFraction: 0.99 }],
   sun: { alt: -40, az: 300 },
-  moon: { alt: 20, az: 200 },
+  moon: { alt: 20, az: 200, phaseFraction: 0.25, phaseAngle: 90 },
   latitude: 51.5,
   longitude: -0.12,
   now: new Date("2026-01-15T22:00:00Z"),
@@ -143,5 +155,30 @@ describe("resolveSkyObject", () => {
     expect(details.subtitle).toBe("Planet");
     expect(details.description).toContain("Jupiter is currently");
     expect(details.description).toContain("30° above the E horizon");
+    expect(details.rows.find((row) => row.label === "Illumination")?.value).toBe(
+      "99%",
+    );
+  });
+
+  it("adds meteor-shower activity and radiant rows", () => {
+    const details = resolveSkyObject(entryFor("shower/perseids"), context);
+    expect(details.subtitle).toBe("Meteor shower");
+    expect(details.description).toContain("100 meteors per hour");
+    expect(details.rows.find((row) => row.label === "Peak")?.value).toBe(
+      "Aug 13",
+    );
+    expect(details.rows.find((row) => row.label === "Peak ZHR")?.value).toBe(
+      "100/h",
+    );
+    expect(details.rows.find((row) => row.label === "Active")?.value).toBe(
+      "Jul 17 – Aug 24",
+    );
+  });
+
+  it("shows lunar illumination when phase data is present", () => {
+    const details = resolveSkyObject(entryFor("planet/moon"), context);
+    expect(details.rows.find((row) => row.label === "Illumination")?.value).toBe(
+      "25%",
+    );
   });
 });
