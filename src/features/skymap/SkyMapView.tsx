@@ -13,6 +13,7 @@ import {
   titleCase,
 } from "./display";
 import { drawPhaseDisc } from "./phase";
+import { horizonDim } from "./horizon";
 import type {
   SkyConstellation,
   SkyDso,
@@ -149,48 +150,42 @@ export default function SkyMapView({
   const [hoverId, setHoverId] = useState<string | null>(null);
 
   const points = useMemo(() => {
-    return stars
-      .map((s) => ({ s, ...raDecToAltAz(s.ra, s.dec, now, latitude, longitude) }))
-      .filter((p) => p.alt > 0);
+    return stars.map((s) => ({
+      s,
+      ...raDecToAltAz(s.ra, s.dec, now, latitude, longitude),
+    }));
   }, [stars, now, latitude, longitude]);
 
   const figures = useMemo(() => {
-    return constellations
-      .map((c) => {
-        const label = raDecToAltAz(
-          c.label_ra,
-          c.label_dec,
-          now,
-          latitude,
-          longitude,
-        );
-        const strokes = c.strokes.map((stroke) =>
-          stroke.map(([ra, dec]) =>
-            raDecToAltAz(ra, dec, now, latitude, longitude),
-          ),
-        );
-        return { c, label, strokes };
-      })
-      .filter(
-        (f) => f.label.alt > 0 || f.strokes.some((s) => s.some((p) => p.alt > 0)),
+    return constellations.map((c) => {
+      const label = raDecToAltAz(
+        c.label_ra,
+        c.label_dec,
+        now,
+        latitude,
+        longitude,
       );
+      const strokes = c.strokes.map((stroke) =>
+        stroke.map(([ra, dec]) =>
+          raDecToAltAz(ra, dec, now, latitude, longitude),
+        ),
+      );
+      return { c, label, strokes };
+    });
   }, [constellations, now, latitude, longitude]);
 
   const dsoPoints = useMemo(() => {
-    return dso
-      .map((d) => ({ d, ...raDecToAltAz(d.ra, d.dec, now, latitude, longitude) }))
-      .filter((p) => p.alt > 0);
+    return dso.map((d) => ({
+      d,
+      ...raDecToAltAz(d.ra, d.dec, now, latitude, longitude),
+    }));
   }, [dso, now, latitude, longitude]);
 
-  const visiblePlanets = useMemo(
-    () => planets.filter((p) => p.alt > 0),
-    [planets],
-  );
-
   const showerPoints = useMemo(() => {
-    return showers
-      .map((s) => ({ s, ...raDecToAltAz(s.ra, s.dec, now, latitude, longitude) }))
-      .filter((p) => p.alt > 0);
+    return showers.map((s) => ({
+      s,
+      ...raDecToAltAz(s.ra, s.dec, now, latitude, longitude),
+    }));
   }, [showers, now, latitude, longitude]);
 
   // Sample the ecliptic (λ 0–360°) and convert to the current horizon frame.
@@ -241,12 +236,20 @@ export default function SkyMapView({
 
     const cx = size / 2;
     const cy = size / 2;
-    const R = size / 2 - 14;
+    // The chart keeps a band outside the horizon for dimmed, below-horizon
+    // objects. Below-horizon radius grows with the square root of depth so
+    // the crowded region near the horizon gets more room than the nadir.
+    const OUTER = size / 2 - 14;
+    const UNDER = OUTER * 0.16;
+    const R = OUTER - UNDER;
 
     // Zenith-centred view: centre = straight up, edge = horizon.
     // East is on the left, as on a standard "looking up" star chart.
     const project = (alt: number, az: number): [number, number] => {
-      const r = ((90 - alt) / 90) * R;
+      const r =
+        alt >= 0
+          ? ((90 - alt) / 90) * R
+          : R + Math.sqrt(Math.min(90, -alt) / 90) * UNDER;
       const a = ((az + azOffset - 90) * Math.PI) / 180;
       return [cx - Math.cos(a) * r, cy + Math.sin(a) * r];
     };
@@ -269,12 +272,20 @@ export default function SkyMapView({
         ctx.arc(cx, cy, rr, 0, Math.PI * 2);
         ctx.stroke();
       }
-      // Azimuth spokes every 45°.
+      // Fainter rings below the horizon.
+      ctx.strokeStyle = "rgba(148,163,184,0.07)";
+      for (const alt of [-30, -60]) {
+        const rr = R + Math.sqrt(-alt / 90) * UNDER;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // Azimuth spokes every 45°, reaching through the underground band.
       for (let az = 0; az < 360; az += 45) {
         const a = ((az + azOffset - 90) * Math.PI) / 180;
         ctx.beginPath();
         ctx.moveTo(cx, cy);
-        ctx.lineTo(cx - Math.cos(a) * R, cy + Math.sin(a) * R);
+        ctx.lineTo(cx - Math.cos(a) * OUTER, cy + Math.sin(a) * OUTER);
         ctx.stroke();
       }
       ctx.setLineDash([]);
@@ -319,13 +330,16 @@ export default function SkyMapView({
 
     if (layers.ecliptic) {
       // The ecliptic sweeps the zodiac; dashed so it reads as a guide.
-      ctx.strokeStyle = "rgba(56,189,248,0.32)";
       ctx.lineWidth = 1;
       ctx.setLineDash([4, 4]);
       for (let i = 0; i < eclipticPoints.length - 1; i += 1) {
         const a = eclipticPoints[i];
         const b = eclipticPoints[i + 1];
-        if (!a || !b || a.alt <= 0 || b.alt <= 0) continue;
+        if (!a || !b) continue;
+        const below = a.alt < 0 && b.alt < 0;
+        ctx.strokeStyle = below
+          ? "rgba(56,189,248,0.12)"
+          : "rgba(56,189,248,0.32)";
         const [x1, y1] = project(a.alt, a.az);
         const [x2, y2] = project(b.alt, b.az);
         ctx.beginPath();
@@ -336,29 +350,26 @@ export default function SkyMapView({
       ctx.setLineDash([]);
     }
 
-    // Constellation stick figures. Break the path at the horizon so a
-    // segment never cuts across the disc.
+    // Constellation stick figures, dimmed below the horizon.
     if (layers.constellations) {
-      ctx.strokeStyle = "rgba(148,163,184,0.4)";
       ctx.lineWidth = 1;
       for (const f of figures) {
         for (const stroke of f.strokes) {
-          let pen = false;
-          ctx.beginPath();
-          for (const p of stroke) {
-            if (p.alt <= 0) {
-              pen = false;
-              continue;
-            }
-            const [x, y] = project(p.alt, p.az);
-            if (!pen) {
-              ctx.moveTo(x, y);
-              pen = true;
-            } else {
-              ctx.lineTo(x, y);
-            }
+          for (let i = 0; i < stroke.length - 1; i += 1) {
+            const a = stroke[i];
+            const b = stroke[i + 1];
+            if (!a || !b) continue;
+            const below = a.alt < 0 && b.alt < 0;
+            ctx.strokeStyle = below
+              ? "rgba(148,163,184,0.13)"
+              : "rgba(148,163,184,0.4)";
+            const [x1, y1] = project(a.alt, a.az);
+            const [x2, y2] = project(b.alt, b.az);
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
           }
-          ctx.stroke();
         }
       }
     }
@@ -383,7 +394,9 @@ export default function SkyMapView({
         const [x, y] = project(p.alt, p.az);
         const sizePx =
           p.s.mag <= 1 ? 2.4 : p.s.mag <= 2 ? 1.9 : p.s.mag <= 3 ? 1.4 : 1.0;
-        const alpha = p.s.mag <= 2 ? 0.95 : p.s.mag <= 3 ? 0.8 : 0.6;
+        const alpha =
+          (p.s.mag <= 2 ? 0.95 : p.s.mag <= 3 ? 0.8 : 0.6) *
+          horizonDim(p.alt);
         ctx.fillStyle = `rgba(253,230,138,${alpha})`;
         ctx.beginPath();
         ctx.arc(x, y, sizePx, 0, Math.PI * 2);
@@ -399,7 +412,7 @@ export default function SkyMapView({
           detail: `Star · mag ${p.s.mag.toFixed(1)}`,
         });
 
-        if (p.s.mag <= 1.2 && p.s.name) {
+        if (p.alt > 0 && p.s.mag <= 1.2 && p.s.name) {
           labels.push({
             text: p.s.name,
             x: x + 6,
@@ -418,7 +431,9 @@ export default function SkyMapView({
     if (layers.dso) {
       for (const p of dsoPoints) {
         const [x, y] = project(p.alt, p.az);
-        ctx.strokeStyle = "rgba(167,139,250,0.85)";
+        ctx.strokeStyle = `rgba(167,139,250,${(
+          0.85 * horizonDim(p.alt)
+        ).toFixed(3)})`;
         ctx.lineWidth = 1;
         const s = 3;
         ctx.beginPath();
@@ -443,7 +458,7 @@ export default function SkyMapView({
         // Only label the objects an observer can actually find by eye:
         // Messier entries and the brightest NGC/IC objects.
         const isMessier = /^M\d+/.test(p.d.desig);
-        if (isMessier || (mag != null && mag <= 4.5)) {
+        if (p.alt > 0 && (isMessier || (mag != null && mag <= 4.5))) {
           labels.push({
             text: p.d.desig,
             x: x + 6,
@@ -460,8 +475,10 @@ export default function SkyMapView({
 
     // Planets. The disc is drawn with its actual phase, lit toward the Sun.
     if (layers.solarSystem) {
-      for (const p of visiblePlanets) {
+      for (const p of planets) {
         const [x, y] = project(p.alt, p.az);
+        const dim = horizonDim(p.alt);
+        ctx.globalAlpha = dim;
         drawPhaseDisc(
           ctx,
           x,
@@ -474,6 +491,7 @@ export default function SkyMapView({
             light: "rgba(251,191,36,1)",
           },
         );
+        ctx.globalAlpha = 1;
 
         hits.push({
           id: `planet/${p.name.toLowerCase()}`,
@@ -484,26 +502,30 @@ export default function SkyMapView({
           name: p.name,
           detail: `Planet · alt ${Math.round(p.alt)}° · az ${Math.round(p.az)}°`,
         });
-        labels.push({
-          text: p.name,
-          x: x + 8,
-          y: y + 1,
-          font: "600 11px 'DM Sans', sans-serif",
-          color: "rgba(251,191,36,0.95)",
-          priority: 95,
-          align: "left",
-          baseline: "middle",
-        });
+        if (p.alt > 0) {
+          labels.push({
+            text: p.name,
+            x: x + 8,
+            y: y + 1,
+            font: "600 11px 'DM Sans', sans-serif",
+            color: "rgba(251,191,36,0.95)",
+            priority: 95,
+            align: "left",
+            baseline: "middle",
+          });
+        }
       }
     }
 
     // Sun.
-    if (layers.solarSystem && sun && sun.alt > 0) {
+    if (layers.solarSystem && sun) {
       const [x, y] = project(sun.alt, sun.az);
+      ctx.globalAlpha = horizonDim(sun.alt);
       ctx.fillStyle = "rgba(251,191,36,0.95)";
       ctx.beginPath();
       ctx.arc(x, y, 7, 0, Math.PI * 2);
       ctx.fill();
+      ctx.globalAlpha = 1;
       hits.push({
         id: "planet/sun",
         x,
@@ -513,21 +535,24 @@ export default function SkyMapView({
         name: "Sun",
         detail: `alt ${Math.round(sun.alt)}° · az ${Math.round(sun.az)}°`,
       });
-      labels.push({
-        text: "Sun",
-        x: x + 11,
-        y: y + 1,
-        font: "600 11px 'DM Sans', sans-serif",
-        color: "rgba(251,191,36,0.95)",
-        priority: 100,
-        align: "left",
-        baseline: "middle",
-      });
+      if (sun.alt > 0) {
+        labels.push({
+          text: "Sun",
+          x: x + 11,
+          y: y + 1,
+          font: "600 11px 'DM Sans', sans-serif",
+          color: "rgba(251,191,36,0.95)",
+          priority: 100,
+          align: "left",
+          baseline: "middle",
+        });
+      }
     }
 
     // Moon, drawn with the current phase.
-    if (layers.solarSystem && moon && moon.alt > 0) {
+    if (layers.solarSystem && moon) {
       const [x, y] = project(moon.alt, moon.az);
+      ctx.globalAlpha = horizonDim(moon.alt);
       drawPhaseDisc(
         ctx,
         x,
@@ -541,6 +566,7 @@ export default function SkyMapView({
           outline: "rgba(148,163,184,0.35)",
         },
       );
+      ctx.globalAlpha = 1;
       hits.push({
         id: "planet/moon",
         x,
@@ -552,23 +578,27 @@ export default function SkyMapView({
           moon.az,
         )}° · ${Math.round(moon.phaseFraction * 100)}% lit`,
       });
-      labels.push({
-        text: "Moon",
-        x: x + 9,
-        y: y + 1,
-        font: "600 11px 'DM Sans', sans-serif",
-        color: "rgba(226,232,240,0.95)",
-        priority: 99,
-        align: "left",
-        baseline: "middle",
-      });
+      if (moon.alt > 0) {
+        labels.push({
+          text: "Moon",
+          x: x + 9,
+          y: y + 1,
+          font: "600 11px 'DM Sans', sans-serif",
+          color: "rgba(226,232,240,0.95)",
+          priority: 99,
+          align: "left",
+          baseline: "middle",
+        });
+      }
     }
 
     // Meteor-shower radiants.
     if (layers.meteors) {
       for (const p of showerPoints) {
         const [x, y] = project(p.alt, p.az);
+        ctx.globalAlpha = horizonDim(p.alt);
         drawRadiant(ctx, x, y);
+        ctx.globalAlpha = 1;
         hits.push({
           id: p.s.id,
           x,
@@ -578,16 +608,18 @@ export default function SkyMapView({
           name: p.s.name,
           detail: showerSummary(p.s.activity),
         });
-        labels.push({
-          text: p.s.name,
-          x: x + 10,
-          y: y - 4,
-          font: "10px 'DM Sans', sans-serif",
-          color: "rgba(251,146,60,0.9)",
-          priority: 58,
-          align: "left",
-          baseline: "middle",
-        });
+        if (p.alt > 0) {
+          labels.push({
+            text: p.s.name,
+            x: x + 10,
+            y: y - 4,
+            font: "10px 'DM Sans', sans-serif",
+            color: "rgba(251,146,60,0.9)",
+            priority: 58,
+            align: "left",
+            baseline: "middle",
+          });
+        }
       }
     }
 
@@ -680,7 +712,7 @@ export default function SkyMapView({
     points,
     figures,
     dsoPoints,
-    visiblePlanets,
+    planets,
     showerPoints,
     eclipticPoints,
     sun,
@@ -778,7 +810,7 @@ export default function SkyMapView({
         ref={wrapRef}
         className="relative mx-auto aspect-square w-full max-w-xl cursor-grab touch-none rounded-xl border border-amber-200/10 bg-slate-950 active:cursor-grabbing"
         role="img"
-        aria-label={`Sky map for the current location. ${points.length} stars, ${dsoPoints.length} deep-sky objects, ${visiblePlanets.length} planets and ${showerPoints.length} meteor radiants above the horizon. Drag or use the arrow keys to rotate. Hover or tap an object to identify it.`}
+        aria-label={`Sky map for the current location. ${points.length} stars, ${dsoPoints.length} deep-sky objects, ${planets.length} planets and ${showerPoints.length} meteor radiants, with below-horizon objects dimmed. Drag or use the arrow keys to rotate. Hover or tap an object to identify it.`}
         tabIndex={0}
         onKeyDown={(e) => {
           if (e.key === "ArrowLeft") {
@@ -830,8 +862,8 @@ export default function SkyMapView({
       </div>
       <p className="text-base-content/40 mt-2 text-center text-[11px]">
         {points.length} stars · {figures.length} constellations ·{" "}
-        {dsoPoints.length} deep-sky objects · {visiblePlanets.length} planets ·{" "}
-        {showerPoints.length} meteor radiants above the horizon
+        {dsoPoints.length} deep-sky objects · {planets.length} planets ·{" "}
+        {showerPoints.length} meteor radiants · below-horizon objects dimmed
       </p>
     </div>
   );

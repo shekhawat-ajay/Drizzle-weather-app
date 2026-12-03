@@ -10,6 +10,7 @@ import {
   titleCase,
 } from "../display";
 import { drawPhaseDisc } from "../phase";
+import { horizonDim } from "../horizon";
 import type {
   SkyConstellation,
   SkyDso,
@@ -188,10 +189,12 @@ in vec4 vColor;
 in float vAlt;
 out vec4 outColor;
 void main() {
-  if (vAlt < 0.0) discard;
+  // Below-horizon objects stay visible but dim with depth.
+  float altDeg = degrees(asin(clamp(vAlt, -1.0, 1.0)));
+  float dim = altDeg < 0.0 ? max(0.12, 0.45 + altDeg / 90.0 * 0.33) : 1.0;
   vec2 d = gl_PointCoord - vec2(0.5);
   if (dot(d, d) > 0.25) discard;
-  outColor = vec4(vColor.rgb * vColor.a, vColor.a);
+  outColor = vec4(vColor.rgb * vColor.a * dim, vColor.a * dim);
 }`;
 
 const LINE_VERTEX = `#version 300 es
@@ -209,8 +212,9 @@ in float vAlt;
 uniform vec4 uColor;
 out vec4 outColor;
 void main() {
-  if (vAlt < 0.0) discard;
-  outColor = vec4(uColor.rgb * uColor.a, uColor.a);
+  float altDeg = degrees(asin(clamp(vAlt, -1.0, 1.0)));
+  float dim = altDeg < 0.0 ? max(0.12, 0.45 + altDeg / 90.0 * 0.33) : 1.0;
+  outColor = vec4(uColor.rgb * uColor.a * dim, uColor.a * dim);
 }`;
 
 function compileShader(
@@ -501,7 +505,6 @@ export default function SkyImmersiveView({
         latitude,
         longitude,
       );
-      if (alt < -3) continue;
       sceneStars.push({
         id: star.id,
         name: star.name,
@@ -520,7 +523,6 @@ export default function SkyImmersiveView({
         latitude,
         longitude,
       );
-      if (alt < -3) continue;
       sceneDso.push({
         id: object.id,
         name: object.name ? titleCase(object.name) : object.desig,
@@ -554,7 +556,6 @@ export default function SkyImmersiveView({
             latitude,
             longitude,
           );
-          if (a.alt < -3 && b.alt < -3) continue;
           lines.push({
             a: enuFromAltAz(a.alt, a.az),
             b: enuFromAltAz(b.alt, b.az),
@@ -580,7 +581,6 @@ export default function SkyImmersiveView({
     const bodies: SceneBody[] = [];
     const sunPos = sun ? enuFromAltAz(sun.alt, sun.az) : null;
     for (const planet of planets) {
-      if (planet.alt < -3) continue;
       const pos = enuFromAltAz(planet.alt, planet.az);
       bodies.push({
         id: `planet/${planet.name.toLowerCase()}`,
@@ -594,7 +594,7 @@ export default function SkyImmersiveView({
         sunTangent: sunTangentAt(pos, sunPos),
       });
     }
-    if (sun && sun.alt > -3) {
+    if (sun) {
       bodies.push({
         id: "planet/sun",
         name: "Sun",
@@ -607,7 +607,7 @@ export default function SkyImmersiveView({
         sunTangent: [0, 0, 0],
       });
     }
-    if (moon && moon.alt > -3) {
+    if (moon) {
       const pos = enuFromAltAz(moon.alt, moon.az);
       bodies.push({
         id: "planet/moon",
@@ -631,7 +631,6 @@ export default function SkyImmersiveView({
         latitude,
         longitude,
       );
-      if (alt < -3) continue;
       sceneShowers.push({
         shower,
         alt,
@@ -986,6 +985,8 @@ export default function SkyImmersiveView({
       if (layers.grid) {
         strokeCircle(30, "rgba(148,163,184,0.12)", [2, 6]);
         strokeCircle(60, "rgba(148,163,184,0.12)", [2, 6]);
+        strokeCircle(-30, "rgba(148,163,184,0.06)", [2, 6]);
+        strokeCircle(-60, "rgba(148,163,184,0.06)", [2, 6]);
 
         // Azimuth great circles through the zenith every 45°.
         ctx.strokeStyle = "rgba(148,163,184,0.09)";
@@ -1013,33 +1014,57 @@ export default function SkyImmersiveView({
             }
           }
         }
+
+        // Continue the spokes below the horizon at a fainter weight.
+        ctx.strokeStyle = "rgba(148,163,184,0.045)";
+        for (let az = 0; az < 360; az += 45) {
+          let previous: { x: number; y: number } | null = null;
+          for (let alt = 0; alt >= -90; alt -= 3) {
+            const point = projectPoint(
+              mvp,
+              enuFromAltAz(alt, az),
+              width,
+              height,
+            );
+            if (point.visible) {
+              if (previous) {
+                ctx.beginPath();
+                ctx.moveTo(previous.x, previous.y);
+                ctx.lineTo(point.x, point.y);
+                ctx.stroke();
+              }
+              previous = { x: point.x, y: point.y };
+            } else {
+              previous = null;
+            }
+          }
+        }
         ctx.setLineDash([]);
       }
 
       const sceneNow = sceneRef.current;
 
       if (layers.ecliptic) {
-        ctx.strokeStyle = "rgba(56,189,248,0.32)";
         ctx.lineWidth = 1;
         ctx.setLineDash([4, 4]);
-        let previous: { x: number; y: number } | null = null;
+        let previous: { x: number; y: number; up: boolean } | null = null;
         for (const position of sceneNow.ecliptic) {
-          if (position[2] <= 0) {
-            previous = null;
-            continue;
-          }
           const point = projectPoint(mvp, position, width, height);
           if (!point.visible) {
             previous = null;
             continue;
           }
           if (previous) {
+            ctx.strokeStyle =
+              !previous.up && position[2] < 0
+                ? "rgba(56,189,248,0.12)"
+                : "rgba(56,189,248,0.32)";
             ctx.beginPath();
             ctx.moveTo(previous.x, previous.y);
             ctx.lineTo(point.x, point.y);
             ctx.stroke();
           }
-          previous = { x: point.x, y: point.y };
+          previous = { x: point.x, y: point.y, up: position[2] >= 0 };
         }
         ctx.setLineDash([]);
       }
@@ -1109,9 +1134,10 @@ export default function SkyImmersiveView({
 
       if (layers.solarSystem) {
         for (const body of sceneNow.bodies) {
-          if (body.alt <= 0) continue;
           const point = projectPoint(mvp, body.pos, width, height);
           if (!point.visible) continue;
+          const below = body.alt < 0;
+          if (below) ctx.globalAlpha = horizonDim(body.alt);
 
           if (body.kind !== "sun") {
             const dx = vecDot(body.sunTangent, cameraRight);
@@ -1139,57 +1165,64 @@ export default function SkyImmersiveView({
             );
           }
 
-          hits.push({
-            id: body.id,
-            x: point.x,
-            y: point.y,
-            r: 12,
-            name: body.name,
-            detail: `${body.kind === "planet" ? "Planet" : body.kind === "sun" ? "Sun" : "Moon"} · alt ${Math.round(
-              body.alt,
-            )}° · az ${Math.round(body.az)}°${
-              body.kind === "sun"
-                ? ""
-                : ` · ${Math.round(body.phaseFraction * 100)}% lit`
-            }`,
-          });
-          candidates.push({
-            text: body.name,
-            x: point.x + 12,
-            y: point.y + 1,
-            font: "600 11px 'DM Sans', sans-serif",
-            color: "rgba(251,191,36,0.96)",
-            priority: body.kind === "planet" ? 96 : 100,
-            align: "left",
-            baseline: "middle",
-          });
+          if (!below) {
+            hits.push({
+              id: body.id,
+              x: point.x,
+              y: point.y,
+              r: 12,
+              name: body.name,
+              detail: `${body.kind === "planet" ? "Planet" : body.kind === "sun" ? "Sun" : "Moon"} · alt ${Math.round(
+                body.alt,
+              )}° · az ${Math.round(body.az)}°${
+                body.kind === "sun"
+                  ? ""
+                  : ` · ${Math.round(body.phaseFraction * 100)}% lit`
+              }`,
+            });
+            candidates.push({
+              text: body.name,
+              x: point.x + 12,
+              y: point.y + 1,
+              font: "600 11px 'DM Sans', sans-serif",
+              color: "rgba(251,191,36,0.96)",
+              priority: body.kind === "planet" ? 96 : 100,
+              align: "left",
+              baseline: "middle",
+            });
+          }
+          ctx.globalAlpha = 1;
         }
       }
 
       if (layers.meteors) {
         for (const radiant of sceneNow.showers) {
-          if (radiant.alt <= 0) continue;
           const point = projectPoint(mvp, radiant.pos, width, height);
           if (!point.visible) continue;
+          const below = radiant.alt < 0;
+          if (below) ctx.globalAlpha = horizonDim(radiant.alt);
           drawRadiantMarker(ctx, point.x, point.y);
-          hits.push({
-            id: radiant.shower.id,
-            x: point.x,
-            y: point.y,
-            r: 12,
-            name: radiant.shower.name,
-            detail: showerSummary(radiant.shower.activity),
-          });
-          candidates.push({
-            text: radiant.shower.name,
-            x: point.x + 11,
-            y: point.y - 4,
-            font: "10px 'DM Sans', sans-serif",
-            color: "rgba(251,146,60,0.9)",
-            priority: 60,
-            align: "left",
-            baseline: "middle",
-          });
+          if (!below) {
+            hits.push({
+              id: radiant.shower.id,
+              x: point.x,
+              y: point.y,
+              r: 12,
+              name: radiant.shower.name,
+              detail: showerSummary(radiant.shower.activity),
+            });
+            candidates.push({
+              text: radiant.shower.name,
+              x: point.x + 11,
+              y: point.y - 4,
+              font: "10px 'DM Sans', sans-serif",
+              color: "rgba(251,146,60,0.9)",
+              priority: 60,
+              align: "left",
+              baseline: "middle",
+            });
+          }
+          ctx.globalAlpha = 1;
         }
       }
 
@@ -1545,7 +1578,7 @@ export default function SkyImmersiveView({
         className="relative w-full touch-none overflow-hidden rounded-xl border border-amber-200/10 bg-slate-950 select-none"
         style={{ height: "min(72vh, 720px)", minHeight: 420 }}
         role="application"
-        aria-label={`Immersive sky view for the current location. ${scene.stars.length} stars, ${scene.dso.length} deep-sky objects and ${scene.bodies.length} solar-system bodies in the catalog. Drag to look around, pinch or scroll to zoom, and tap an object to identify it.`}
+        aria-label={`Immersive sky view for the current location. ${scene.stars.length} stars, ${scene.dso.length} deep-sky objects and ${scene.bodies.length} solar-system bodies in the catalog, with below-horizon objects dimmed. Drag to look around, pinch or scroll to zoom, and tap an object to identify it.`}
         tabIndex={0}
         onKeyDown={(event) => {
           const step = 4;

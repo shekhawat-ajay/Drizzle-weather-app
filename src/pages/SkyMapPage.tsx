@@ -396,6 +396,10 @@ export default function SkyMapPage() {
               Stars — size = brightness
             </span>
             <span className="inline-flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-200/35" />
+              Below horizon — dimmed
+            </span>
+            <span className="inline-flex items-center gap-1.5">
               <span className="h-px w-4 bg-slate-400/60" />
               Constellation
             </span>
@@ -418,8 +422,9 @@ export default function SkyMapPage() {
           </div>
           {viewMode === "top-down" && (
             <p className="text-base-content/40 mt-3 text-center text-[11px] leading-relaxed">
-              Centre is straight up (zenith); the rim is the horizon. Drag or
-              use ← → to rotate the sky. Hover or tap any dot to identify it.
+              Centre is straight up (zenith); the ring is the horizon, and the
+              faint band outside it is below the horizon. Drag or use ← → to
+              rotate the sky. Hover or tap any dot to identify it.
             </p>
           )}
         </div>
