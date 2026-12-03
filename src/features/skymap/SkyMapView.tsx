@@ -14,6 +14,7 @@ import {
 } from "./display";
 import { drawPhaseDisc } from "./phase";
 import { horizonDim } from "./horizon";
+import SkyFullscreenButton from "./SkyFullscreenButton";
 import type {
   SkyConstellation,
   SkyDso,
@@ -51,6 +52,8 @@ interface SkyMapViewProps {
   layers: SkyLayers;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
+  fullscreen?: boolean;
+  onToggleFullscreen?: () => void;
 }
 
 interface HitTarget {
@@ -138,6 +141,8 @@ export default function SkyMapView({
   layers,
   selectedId,
   onSelect,
+  fullscreen = false,
+  onToggleFullscreen,
 }: SkyMapViewProps) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const baseRef = useRef<HTMLCanvasElement | null>(null);
@@ -805,66 +810,89 @@ export default function SkyMapView({
   };
 
   return (
-    <div>
+    <div
+      className={
+        fullscreen
+          ? "flex h-full w-full items-center justify-center"
+          : undefined
+      }
+    >
       <div
-        ref={wrapRef}
-        className="relative mx-auto aspect-square w-full max-w-xl cursor-grab touch-none rounded-xl border border-amber-200/10 bg-slate-950 active:cursor-grabbing"
-        role="img"
-        aria-label={`Sky map for the current location. ${points.length} stars, ${dsoPoints.length} deep-sky objects, ${planets.length} planets and ${showerPoints.length} meteor radiants, with below-horizon objects dimmed. Drag or use the arrow keys to rotate. Hover or tap an object to identify it.`}
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === "ArrowLeft") {
-            e.preventDefault();
-            setAzOffset((v) => v + 5);
-          }
-          if (e.key === "ArrowRight") {
-            e.preventDefault();
-            setAzOffset((v) => v - 5);
-          }
-          if (e.key === "Escape") {
+        className={`relative ${
+          fullscreen ? "sky-fullscreen-square" : "mx-auto w-full max-w-xl"
+        }`}
+      >
+        <div
+          ref={wrapRef}
+          className={`relative aspect-square w-full cursor-grab touch-none border-amber-200/10 bg-slate-950 active:cursor-grabbing ${
+            fullscreen ? "rounded-none border-0" : "rounded-xl border"
+          }`}
+          role="img"
+          aria-label={`Sky map for the current location. ${points.length} stars, ${dsoPoints.length} deep-sky objects, ${planets.length} planets and ${showerPoints.length} meteor radiants, with below-horizon objects dimmed. Drag or use the arrow keys to rotate. Hover or tap an object to identify it.`}
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowLeft") {
+              e.preventDefault();
+              setAzOffset((v) => v + 5);
+            }
+            if (e.key === "ArrowRight") {
+              e.preventDefault();
+              setAzOffset((v) => v - 5);
+            }
+            if (e.key === "Escape") {
+              setHoverId(null);
+              onSelect(null);
+            }
+          }}
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            dragRef.current = { x: e.clientX, az: azOffset, moved: false };
             setHoverId(null);
-            onSelect(null);
-          }
-        }}
-        onPointerDown={(e) => {
-          e.currentTarget.setPointerCapture(e.pointerId);
-          dragRef.current = { x: e.clientX, az: azOffset, moved: false };
-          setHoverId(null);
-        }}
-        onPointerMove={(e) => {
-          const drag = dragRef.current;
-          if (drag) {
-            const dx = e.clientX - drag.x;
-            if (Math.abs(dx) > 2) drag.moved = true;
-            // Drag the sky with the pointer: moving right turns the view left.
-            setAzOffset(drag.az - dx * 0.4);
-            return;
-          }
-          const target = pickTarget(e.clientX, e.clientY);
-          setHoverId(target?.id ?? null);
-        }}
-        onPointerUp={(e) => {
-          const drag = dragRef.current;
-          dragRef.current = null;
-          // Tap (no drag) identifies the object under the finger.
-          if (drag && !drag.moved) {
+          }}
+          onPointerMove={(e) => {
+            const drag = dragRef.current;
+            if (drag) {
+              const dx = e.clientX - drag.x;
+              if (Math.abs(dx) > 2) drag.moved = true;
+              // Drag the sky with the pointer: moving right turns the view left.
+              setAzOffset(drag.az - dx * 0.4);
+              return;
+            }
             const target = pickTarget(e.clientX, e.clientY);
             setHoverId(target?.id ?? null);
-            onSelect(target?.id ?? null);
-          }
-        }}
-        onPointerLeave={() => {
-          if (!dragRef.current) setHoverId(null);
-        }}
-      >
-        <canvas ref={baseRef} className="absolute inset-0 h-full w-full" />
-        <canvas ref={overlayRef} className="absolute inset-0 h-full w-full" />
+          }}
+          onPointerUp={(e) => {
+            const drag = dragRef.current;
+            dragRef.current = null;
+            // Tap (no drag) identifies the object under the finger.
+            if (drag && !drag.moved) {
+              const target = pickTarget(e.clientX, e.clientY);
+              setHoverId(target?.id ?? null);
+              onSelect(target?.id ?? null);
+            }
+          }}
+          onPointerLeave={() => {
+            if (!dragRef.current) setHoverId(null);
+          }}
+        >
+          <canvas ref={baseRef} className="absolute inset-0 h-full w-full" />
+          <canvas ref={overlayRef} className="absolute inset-0 h-full w-full" />
+        </div>
+
+        {onToggleFullscreen && (
+          <SkyFullscreenButton
+            active={fullscreen}
+            onToggle={onToggleFullscreen}
+          />
+        )}
       </div>
-      <p className="text-base-content/40 mt-2 text-center text-[11px]">
-        {points.length} stars · {figures.length} constellations ·{" "}
-        {dsoPoints.length} deep-sky objects · {planets.length} planets ·{" "}
-        {showerPoints.length} meteor radiants · below-horizon objects dimmed
-      </p>
+      {!fullscreen && (
+        <p className="text-base-content/40 mt-2 text-center text-[11px]">
+          {points.length} stars · {figures.length} constellations ·{" "}
+          {dsoPoints.length} deep-sky objects · {planets.length} planets ·{" "}
+          {showerPoints.length} meteor radiants · below-horizon objects dimmed
+        </p>
+      )}
     </div>
   );
 }

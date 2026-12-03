@@ -93,6 +93,54 @@
   }
 }
 
+/* ─── Sky view fullscreen (native Fullscreen API) ─── */
+.sky-fullscreen:-webkit-full-screen {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  margin: 0;
+  padding: 0;
+  background: #020617;
+}
+
+.sky-fullscreen:fullscreen {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  background: #020617;
+}
+
+.sky-fullscreen:fullscreen::backdrop {
+  background: #020617;
+}
+
+/* Largest square that fits the viewport, used by the top-down chart in
+   fullscreen. dvh keeps phones with dynamic browser chrome from clipping. */
+.sky-fullscreen-square {
+  width: min(100vw, 100vh);
+  height: min(100vw, 100vh);
+}
+
+@supports (height: 100dvh) {
+  .sky-fullscreen-square {
+    width: min(100vw, 100dvh);
+    height: min(100vw, 100dvh);
+  }
+}
+
+/* The page entrance animation keeps an identity transform, which would make
+   the CSS-fullscreen fallback resolve against a scrolled ancestor instead of
+   the viewport. Drop it only while the fallback layer is open. */
+body.sky-fullscreen-fallback .animate-fade-in {
+  animation: none !important;
+  transform: none !important;
+}
+
 /* ─── Weather Theme (default) ─── */
 @plugin "daisyui/theme" {
   name: "mytheme";

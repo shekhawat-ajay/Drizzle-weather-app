@@ -1,4 +1,4 @@
-import { use, useCallback, useEffect, useMemo, useState } from "react";
+import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useOutletContext } from "react-router";
 import { Body, Illumination } from "astronomy-engine";
 import { Telescope, Compass, Map as MapIcon } from "lucide-react";
@@ -12,6 +12,7 @@ import SkyImmersiveView from "@/features/skymap/immersive/SkyImmersiveView";
 import SkySearch from "@/features/skymap/SkySearch";
 import SkyControls from "@/features/skymap/SkyControls";
 import SkyObjectCard from "@/features/skymap/SkyObjectCard";
+import { useFullscreen } from "@/features/skymap/useFullscreen";
 import { buildSearchIndex, type SearchEntry } from "@/features/skymap/search";
 import { resolveSkyObject } from "@/features/skymap/objectDetails";
 import {
@@ -119,6 +120,10 @@ export default function SkyMapPage() {
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
+
+  // Fullscreen the sky itself, not the whole page, so the controls stay out.
+  const skyViewRef = useRef<HTMLDivElement | null>(null);
+  const fullscreen = useFullscreen(skyViewRef);
 
   const bodies = useMemo(() => {
     try {
@@ -341,8 +346,18 @@ export default function SkyMapPage() {
             />
           )}
           {!loading && !error && (
-            <div className="relative">
-              <div style={skyFilter ? { filter: skyFilter } : undefined}>
+            <div
+              ref={skyViewRef}
+              className={`sky-fullscreen ${
+                fullscreen.fallback
+                  ? "fixed inset-0 z-[100] flex flex-col bg-slate-950"
+                  : "relative"
+              }`}
+            >
+              <div
+                className={fullscreen.active ? "h-full" : undefined}
+                style={skyFilter ? { filter: skyFilter } : undefined}
+              >
                 {viewMode === "immersive" ? (
                   <SkyImmersiveView
                     stars={stars}
@@ -359,6 +374,8 @@ export default function SkyMapPage() {
                     selectedId={selectedId}
                     focus={focusRequest}
                     onSelect={handleViewSelect}
+                    fullscreen={fullscreen.active}
+                    onToggleFullscreen={() => void fullscreen.toggle()}
                   />
                 ) : (
                   <SkyMapView
@@ -375,11 +392,13 @@ export default function SkyMapPage() {
                     layers={layers}
                     selectedId={selectedId}
                     onSelect={handleViewSelect}
+                    fullscreen={fullscreen.active}
+                    onToggleFullscreen={() => void fullscreen.toggle()}
                   />
                 )}
               </div>
               {details && (
-                <div className="pointer-events-none absolute inset-x-2 bottom-16 z-40 flex justify-center sm:inset-x-auto sm:right-3 sm:bottom-3 sm:justify-end">
+                <div className="pointer-events-none absolute inset-x-2 bottom-16 z-40 flex justify-center sm:inset-x-auto sm:right-3 sm:bottom-16 sm:justify-end">
                   <div className="w-full max-w-sm sm:w-80">
                     <SkyObjectCard
                       details={details}

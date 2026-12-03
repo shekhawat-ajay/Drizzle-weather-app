@@ -11,6 +11,7 @@ import {
 } from "../display";
 import { drawPhaseDisc } from "../phase";
 import { horizonDim } from "../horizon";
+import SkyFullscreenButton from "../SkyFullscreenButton";
 import type {
   SkyConstellation,
   SkyDso,
@@ -69,6 +70,8 @@ interface SkyImmersiveViewProps {
   selectedId: string | null;
   focus: { id: string; nonce: number } | null;
   onSelect: (id: string | null) => void;
+  fullscreen?: boolean;
+  onToggleFullscreen?: () => void;
 }
 
 interface SceneStar {
@@ -425,6 +428,8 @@ export default function SkyImmersiveView({
   selectedId,
   focus,
   onSelect,
+  fullscreen = false,
+  onToggleFullscreen,
 }: SkyImmersiveViewProps) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const skyCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -1572,11 +1577,17 @@ export default function SkyImmersiveView({
   const compassOn = orientation.active;
 
   return (
-    <div>
+    <div className={fullscreen ? "h-full" : undefined}>
       <div
         ref={wrapRef}
-        className="relative w-full touch-none overflow-hidden rounded-xl border border-amber-200/10 bg-slate-950 select-none"
-        style={{ height: "min(72vh, 720px)", minHeight: 420 }}
+        className={`relative w-full touch-none overflow-hidden border-amber-200/10 bg-slate-950 select-none ${
+          fullscreen ? "h-full rounded-none border-0" : "rounded-xl border"
+        }`}
+        style={
+          fullscreen
+            ? { height: "100%", minHeight: 0 }
+            : { height: "min(72vh, 720px)", minHeight: 420 }
+        }
         role="application"
         aria-label={`Immersive sky view for the current location. ${scene.stars.length} stars, ${scene.dso.length} deep-sky objects and ${scene.bodies.length} solar-system bodies in the catalog, with below-horizon objects dimmed. Drag to look around, pinch or scroll to zoom, and tap an object to identify it.`}
         tabIndex={0}
@@ -1641,7 +1652,7 @@ export default function SkyImmersiveView({
         </div>
 
         <div
-          className="absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-center gap-2 p-3"
+          className="absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-center gap-2 p-3 pr-14"
           onPointerDown={(event) => event.stopPropagation()}
           onPointerUp={(event) => event.stopPropagation()}
         >
@@ -1700,13 +1711,22 @@ export default function SkyImmersiveView({
             Reset
           </button>
         </div>
+
+        {onToggleFullscreen && (
+          <SkyFullscreenButton
+            active={fullscreen}
+            onToggle={onToggleFullscreen}
+          />
+        )}
       </div>
 
-      <p className="text-base-content/40 mt-2 text-center text-[11px] leading-relaxed">
-        Point your phone at the sky and tap <strong>Use compass</strong> to
-        follow the device. Drag to look around, pinch or scroll to zoom, and
-        tap a dot to identify it.
-      </p>
+      {!fullscreen && (
+        <p className="text-base-content/40 mt-2 text-center text-[11px] leading-relaxed">
+          Point your phone at the sky and tap <strong>Use compass</strong> to
+          follow the device. Drag to look around, pinch or scroll to zoom, and
+          tap a dot to identify it.
+        </p>
+      )}
     </div>
   );
 }
