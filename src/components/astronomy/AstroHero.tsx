@@ -1,4 +1,7 @@
-import { Telescope } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Sparkles, Sun, Telescope } from "lucide-react";
+import type { AstronomyData } from "@/types/astronomy";
+import type { ResultType } from "@/schema/location";
 
 const stars = Array.from({ length: 24 }, (_, i) => ({
   id: i,
@@ -30,25 +33,154 @@ export function StarField() {
   );
 }
 
-export default function AstroHero() {
+function formatLocal(timezone: string) {
+  const now = new Date();
+  return {
+    time: new Intl.DateTimeFormat("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+      timeZone: timezone,
+      timeZoneName: "short",
+    }).format(now),
+    date: new Intl.DateTimeFormat("en-US", {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      timeZone: timezone,
+    }).format(now),
+  };
+}
+
+interface AstroHeroProps {
+  location: ResultType;
+  timezone: string;
+  stargazing: AstronomyData["stargazing"];
+  isDaytime: boolean;
+}
+
+export default function AstroHero({
+  location,
+  timezone,
+  stargazing,
+  isDaytime,
+}: AstroHeroProps) {
+  const [local, setLocal] = useState(() => formatLocal(timezone));
+
+  useEffect(() => {
+    setLocal(formatLocal(timezone));
+    const id = setInterval(() => setLocal(formatLocal(timezone)), 30_000);
+    return () => clearInterval(id);
+  }, [timezone]);
+
+  const good = stargazing.score >= 60;
+  const fair = stargazing.score >= 40;
+
+  const boxTone = isDaytime
+    ? "border-accent/20 bg-accent/10"
+    : good
+      ? "border-primary/20 bg-primary/10"
+      : fair
+        ? "border-accent/20 bg-accent/10"
+        : "border-base-content/10 bg-base-300";
+  const verdictTone = isDaytime
+    ? "text-accent"
+    : good
+      ? "text-primary"
+      : fair
+        ? "text-accent"
+        : "text-base-content/70";
+
   return (
-    <div className="hero relative overflow-hidden rounded-box border border-base-content/10 bg-base-200 px-6 py-8">
+    <header className="card relative overflow-hidden border border-base-content/10 bg-base-200">
       <StarField />
 
-      <div className="hero-content relative z-10 flex-col text-center">
-        <div className="flex items-center justify-center gap-2.5">
-          <Telescope className="h-7 w-7 shrink-0 text-primary" aria-hidden="true" />
-          <h2
-            className="text-2xl font-bold tracking-tight text-primary sm:text-3xl"
-            style={{ fontFamily: "'Outfit', sans-serif" }}
-          >
-            Astronomy
-          </h2>
+      <div className="card-body relative z-10 gap-6 p-5 sm:p-6 md:flex-row md:items-center md:justify-between">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2.5">
+            <Telescope
+              className="h-6 w-6 shrink-0 text-primary"
+              aria-hidden="true"
+            />
+            <h2 className="text-2xl font-bold tracking-tight text-primary">
+              Astronomy
+            </h2>
+          </div>
+          <p className="mt-2 text-sm font-medium text-base-content">
+            {location.name}, {location.country}
+          </p>
+          <p className="text-base-content/60 mt-0.5 font-mono text-xs">
+            {local.date} · {local.time}
+          </p>
         </div>
-        <p className="mt-1.5 max-w-md text-xs sm:text-sm text-base-content/70">
-          Real-time celestial calculations for your location — sun, moon & planets.
-        </p>
+
+        <div
+          className={`w-full rounded-xl border p-4 md:max-w-sm ${boxTone}`}
+        >
+          <div className="flex items-center gap-2">
+            {isDaytime ? (
+              <Sun size={15} className="text-accent" aria-hidden="true" />
+            ) : (
+              <Sparkles
+                size={15}
+                className={verdictTone}
+                aria-hidden="true"
+              />
+            )}
+            <span className="text-base-content/60 text-xs font-medium">
+              {isDaytime ? "Sun is up" : "Tonight"}
+            </span>
+            {!isDaytime ? (
+              <span
+                className={`ml-auto font-mono text-lg font-bold ${verdictTone}`}
+              >
+                {stargazing.score}
+                <span className="text-base-content/60 text-xs font-medium">
+                  /100
+                </span>
+              </span>
+            ) : null}
+          </div>
+
+          <p className={`mt-1 text-3xl font-bold ${verdictTone}`}>
+            {isDaytime ? "Daytime" : stargazing.label}
+          </p>
+          <p className="text-base-content/70 mt-1 text-sm leading-relaxed">
+            {stargazing.description}
+          </p>
+
+          {!isDaytime ? (
+            <progress
+              className={`progress mt-2.5 w-full ${
+                good ? "progress-primary" : "progress-accent"
+              }`}
+              value={stargazing.score}
+              max={100}
+              aria-label={`Stargazing score ${stargazing.score} out of 100`}
+            />
+          ) : null}
+
+          {!isDaytime && stargazing.factors.length > 0 ? (
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {stargazing.factors.slice(0, 3).map((factor) => (
+                <span
+                  key={factor.param}
+                  title={factor.detail}
+                  className={`badge badge-sm ${
+                    factor.impact === "positive"
+                      ? "badge-primary"
+                      : factor.impact === "negative"
+                        ? "badge-accent"
+                        : "badge-ghost"
+                  }`}
+                >
+                  {factor.param}
+                </span>
+              ))}
+            </div>
+          ) : null}
+        </div>
       </div>
-    </div>
+    </header>
   );
 }

@@ -4,6 +4,7 @@ import { LocationContext } from "@/context/LocationContext";
 import { ResultType } from "@/schema/location";
 import useAstronomy from "@/hooks/astronomy/useAstronomy";
 import useCelestial from "@/hooks/astronomy/useCelestial";
+import useStargazingIndex from "@/hooks/astronomy/useStargazingIndex";
 import useElevation from "@/hooks/useElevation";
 import useHourlyForecast from "@/hooks/weather/useHourlyForecast";
 import { getNowAsUTC, parseAsUTC } from "@/utils/formatters";
@@ -12,6 +13,7 @@ import AstroHero from "@/components/astronomy/AstroHero";
 import CelestialNav from "@/components/astronomy/CelestialNav";
 import type { AstronomyData } from "@/types/astronomy";
 import type { CelestialStatus } from "@/types/celestial";
+import type { StargazingResult } from "@/utils/astronomy";
 
 export interface AstronomyOutletContext {
   location: ResultType;
@@ -20,6 +22,7 @@ export interface AstronomyOutletContext {
   elevationM: number;
   astronomyData: AstronomyData;
   celestialData: CelestialStatus[];
+  liveStargazing: StargazingResult | null;
 }
 
 export default function AstronomyPage() {
@@ -59,6 +62,16 @@ export default function AstronomyPage() {
 
   const celestialData = useCelestial(location.latitude, location.longitude, elevationM);
 
+  const liveStargazing = useStargazingIndex(
+    location.latitude,
+    location.longitude,
+    tz,
+    astronomyData.moon.illuminationFraction,
+    astronomyData.sunPosition.altitude,
+    astronomyData.moonPosition.altitude,
+    astronomyData.sunPosition.isAboveHorizon,
+  );
+
   const contextValue: AstronomyOutletContext = {
     location,
     tz,
@@ -66,21 +79,17 @@ export default function AstronomyPage() {
     elevationM,
     astronomyData,
     celestialData,
+    liveStargazing,
   };
 
   return (
     <div className="space-y-4 overflow-x-clip">
-      <AstroHero />
-
-      {/* Location context */}
-      <div className="flex items-center gap-2 px-1">
-        <p className="text-base-content/60 text-xs">
-          Showing data for{" "}
-          <span className="text-base-content/70 font-medium">
-            {location.name}, {location.country}
-          </span>
-        </p>
-      </div>
+      <AstroHero
+        location={location}
+        timezone={tz}
+        stargazing={liveStargazing ?? astronomyData.stargazing}
+        isDaytime={astronomyData.sunPosition.isAboveHorizon}
+      />
 
       {/* ── Tabs Navigation ── */}
       <CelestialNav />

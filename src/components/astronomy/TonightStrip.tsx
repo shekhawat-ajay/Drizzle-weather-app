@@ -20,8 +20,8 @@ interface StripEvent {
 }
 
 /**
- * Tonight at a glance — single chronological strip:
- * sunset → civil/nautical/astro dusk → moonrise/set → next sunrise.
+ * Tonight at a glance - single chronological strip:
+ * sunset -> civil/nautical/astro dusk -> moonrise/set -> next sunrise.
  * Uses only existing astronomyData (no new fetch).
  */
 export default function TonightStrip({ astronomyData, timezone }: TonightStripProps) {
@@ -51,43 +51,75 @@ export default function TonightStrip({ astronomyData, timezone }: TonightStripPr
   if (events.length === 0) return null;
 
   return (
-    <div className="card bg-base-200 border border-base-content/5 p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <SectionHeader icon={Clock} label="Tonight at a glance" color="text-primary" />
-        {nextFuture?.time ? (
-          <CountdownBadge target={nextFuture.time} label={nextFuture.label} className="badge-primary badge-outline" />
-        ) : null}
-      </div>
-      <div className="scrollbar-thin flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2">
-        {events.map((e) => {
-          const isPast = (e.time as Date).getTime() <= Date.now();
-          const Icon = e.icon;
-          const isNext = nextFuture?.key === e.key;
-          return (
-            <div
-              key={e.key}
-              className={`flex min-w-[132px] flex-shrink-0 snap-start flex-col items-center rounded-lg border px-3 py-3 text-center transition-colors ${
-                isNext
-                  ? "bg-primary/10 border-primary/40 ring-1 ring-primary/30"
-                  : isPast
-                    ? "bg-base-300 border-base-content/5 opacity-45"
-                    : "bg-base-300 border-base-content/10"
-              }`}
-            >
-              <span
-                className={`flex h-8 w-8 items-center justify-center rounded-full ${
-                  e.accent === "accent" ? "bg-accent/12 text-accent" : e.accent === "primary" ? "bg-primary/12 text-primary" : "bg-base-content/5 text-base-content/60"
+    <section className="card border border-base-content/10 bg-base-200">
+      <div className="card-body gap-3 p-5">
+        <SectionHeader
+          icon={Clock}
+          label="Tonight at a glance"
+          color="text-primary"
+          trailing={
+            nextFuture?.time ? (
+              <CountdownBadge
+                target={nextFuture.time}
+                label={nextFuture.label}
+                className="badge-primary badge-outline"
+              />
+            ) : null
+          }
+        />
+
+        <div
+          className="carousel -mx-5 gap-3 px-5 pb-1"
+          role="region"
+          tabIndex={0}
+          aria-label="Night events in chronological order"
+        >
+          {events.map((e) => {
+            const isPast = (e.time as Date).getTime() <= Date.now();
+            const Icon = e.icon;
+            const isNext = nextFuture?.key === e.key;
+            return (
+              <div
+                key={e.key}
+                className={`carousel-item flex w-[132px] flex-col items-center rounded-lg border px-3 py-3 text-center ${
+                  isNext
+                    ? "border-primary/40 bg-primary/10"
+                    : "border-base-content/10 bg-base-300"
                 }`}
               >
-                <Icon size={15} />
-              </span>
-              <p className="mt-1.5 text-xs font-medium">{e.label}</p>
-              <p className="font-mono text-sm font-semibold">{fmtTime(e.time, timezone)}</p>
-              {e.hint ? <p className="text-base-content/60 text-xs">{e.hint}</p> : null}
-            </div>
-          );
-        })}
+                <span
+                  className={`flex h-8 w-8 items-center justify-center rounded-full ${
+                    e.accent === "accent"
+                      ? "bg-accent/12 text-accent"
+                      : e.accent === "primary"
+                        ? "bg-primary/12 text-primary"
+                        : "bg-base-content/5 text-base-content/60"
+                  }`}
+                >
+                  <Icon size={15} aria-hidden="true" />
+                </span>
+                <p className="text-base-content mt-1.5 text-xs font-medium">
+                  {e.label}
+                </p>
+                <p
+                  className={`font-mono text-sm font-semibold ${
+                    isPast ? "text-base-content/60" : "text-base-content"
+                  }`}
+                >
+                  {fmtTime(e.time, timezone)}
+                </p>
+                {e.hint ? (
+                  <p className="text-base-content/60 text-xs">{e.hint}</p>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+
+        <p className="text-base-content/50 text-xs">
+          Swipe to see the rest of the night.
+        </p>
       </div>
-    </div>
+    </section>
   );
 }

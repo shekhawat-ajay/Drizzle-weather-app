@@ -16,7 +16,7 @@ interface VisibleTonightProps {
 const TWELVE_H_MS = 12 * 3600_000;
 
 /**
- * What's up tonight — naked-eye filter over existing celestial + planet data.
+ * What's up tonight - naked-eye filter over existing celestial + planet data.
  * Rule: mag <= 6 (naked eye) AND (above now OR rises within 12h)
  * AND not lost in sun glare (elongation >= 15° unless already above).
  */
@@ -44,58 +44,74 @@ export default function VisibleTonight({ astronomyData, celestialData, timezone 
   }, [astronomyData.planets, celestialData]);
 
   return (
-    <div className="card bg-base-200 border border-base-content/5 p-5">
-      <SectionHeader icon={Eye} label="Visible tonight: naked eye" color="text-primary" />
-      {items.length === 0 ? (
-        <p className="text-base-content/60 text-sm">
-          No naked-eye planets tonight. Try the Moon &amp; ISS.
-        </p>
-      ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          {items.map(({ status, mag, upNow }) => (
-            <Link
-              key={status.body}
-              to={`/astronomy/${status.body.toLowerCase()}`}
-              className={`card border p-4 transition-colors hover:bg-base-200 ${
-                upNow ? "bg-primary/10 border-primary/20" : "bg-base-300 border-base-content/5"
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <CelestialIcon name={status.body} size={18} className="text-primary/80" />
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold leading-none">{status.body}</p>
-                  <p className="text-base-content/60 font-mono text-xs">mag {mag.toFixed(1)}</p>
-                </div>
-                <span
-                  className={`ml-auto badge badge-sm shrink-0 ${upNow ? "badge-primary badge-outline" : "badge-ghost"}`}
-                >
-                  {upNow ? "Up now" : "Rises soon"}
-                </span>
-              </div>
-              <p className="text-base-content/60 mt-2 line-clamp-2 text-xs leading-relaxed">
-                {status.visibilityNote || status.futureLabel}
-              </p>
-              <div className="mt-2">
-                {upNow ? (
-                  status.futureEvent?.timestamp ? (
-                    <CountdownBadge
-                      target={status.futureEvent.timestamp}
-                      label={status.futureEvent.type === "SET" ? "Sets" : "Rises"}
-                      className="badge-primary badge-outline"
+    <section className="card border border-base-content/10 bg-base-200">
+      <div className="card-body gap-2 p-5">
+        <SectionHeader
+          icon={Eye}
+          label="Visible tonight: naked eye"
+          color="text-primary"
+          trailing={
+            items.length > 0 ? (
+              <span className="text-base-content/60 text-xs">
+                {items.length} object{items.length === 1 ? "" : "s"}
+              </span>
+            ) : null
+          }
+        />
+
+        {items.length === 0 ? (
+          <p className="text-base-content/60 text-sm">
+            No naked-eye planets tonight. Try the Moon and ISS.
+          </p>
+        ) : (
+          <ul className="-my-1 divide-y divide-base-content/10">
+            {items.map(({ status, mag, upNow }) => {
+              const note = status.visibilityNote || status.futureLabel;
+              return (
+                <li key={status.body}>
+                  <Link
+                    to={`/astronomy/${status.body.toLowerCase()}`}
+                    className="hover:bg-base-300/60 -mx-2 flex min-h-11 items-center gap-3 rounded-lg px-2 py-3 transition-colors"
+                  >
+                    <CelestialIcon
+                      name={status.body}
+                      size={18}
+                      className="text-primary/80 shrink-0"
                     />
-                  ) : null
-                ) : status.futureEvent?.timestamp ? (
-                  <CountdownBadge
-                    target={status.futureEvent.timestamp}
-                    label="Rises"
-                    className="badge-ghost"
-                  />
-                ) : null}
-              </div>
-            </Link>
-          ))}
-        </div>
-      )}
-    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <p className="text-base-content text-sm font-semibold">
+                          {status.body}
+                        </p>
+                        <p className="text-base-content/60 font-mono text-xs">
+                          mag {mag.toFixed(1)}
+                        </p>
+                        <span
+                          className={`badge badge-sm ${
+                            upNow ? "badge-primary badge-outline" : "badge-ghost"
+                          }`}
+                        >
+                          {upNow ? "Up now" : "Rises soon"}
+                        </span>
+                      </div>
+                      <p className="text-base-content/60 mt-0.5 line-clamp-2 text-xs leading-relaxed">
+                        {note}
+                      </p>
+                    </div>
+                    {status.futureEvent?.timestamp ? (
+                      <CountdownBadge
+                        target={status.futureEvent.timestamp}
+                        label={upNow && status.futureEvent.type === "SET" ? "Sets" : "Rises"}
+                        className={upNow ? "badge-primary badge-outline" : "badge-ghost"}
+                      />
+                    ) : null}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </section>
   );
 }

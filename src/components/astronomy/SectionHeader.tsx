@@ -1,18 +1,23 @@
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 
 export default function SectionHeader({
   icon: Icon,
   label,
   color,
+  trailing,
 }: {
   icon: ComponentType<{ size?: number; className?: string }>;
   label: string;
   color?: string;
+  trailing?: ReactNode;
 }) {
   return (
-    <h3 className="text-base-content/60 mb-3 flex items-center gap-2 px-1 text-xs font-semibold tracking-wider uppercase">
-      <Icon size={14} className={color || "text-primary"} />
-      {label}
-    </h3>
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <h3 className="text-base-content flex items-center gap-2 text-base font-semibold">
+        <Icon size={16} className={color || "text-primary"} />
+        {label}
+      </h3>
+      {trailing ?? null}
+    </div>
   );
 }
