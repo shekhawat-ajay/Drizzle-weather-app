@@ -25,7 +25,7 @@ export default function MoonPage() {
   return (
     <div className="grid grid-cols-12 gap-4">
       <div className="col-span-12">
-        <div className="card bg-base-200 border border-base-content/5 p-5">
+        <section aria-label="Moon">
           <SectionHeader icon={Moon} label="Moon" color="text-primary" />
 
           <div className="flex flex-col items-center gap-3 mb-5">
@@ -43,7 +43,7 @@ export default function MoonPage() {
               <p className="text-base-content text-lg font-semibold">
                 {fullMoonCycle.current.phaseName}
               </p>
-              <p className="text-base-content/40 text-sm">
+              <p className="text-base-content/60 text-sm">
                 {Math.round(fullMoonCycle.current.illuminationPercent)}% illuminated ·{" "}
                 {Math.round(fullMoonCycle.current.exactAngle)}°
               </p>
@@ -112,11 +112,11 @@ export default function MoonPage() {
           <div className="mt-4">
             <MoonCalendar />
           </div>
-        </div>
+        </section>
       </div>
 
       <div className="col-span-12">
-        <div className="card bg-base-200 border border-base-content/5 p-5">
+        <section aria-label="Highlights">
           <SectionHeader icon={Sparkles} label="Highlights" color="text-primary" />
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="card border border-primary/15 bg-base-300 p-5">
@@ -125,16 +125,16 @@ export default function MoonPage() {
                   <ArrowDownToLine size={16} />
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <p className="text-base-content/50 text-xs font-medium tracking-wider uppercase">Next Perigee</p>
+                  <p className="text-base-content/60 text-xs font-medium tracking-wider uppercase">Next Perigee</p>
                   <div className="tooltip tooltip-top z-[100]" data-tip="The point in the Moon's orbit closest to Earth.">
                     <button type="button" className="cursor-help" aria-label="Info about Perigee">
-                      <Info className="text-base-content/40 hover:text-base-content/80 h-3.5 w-3.5 transition-colors" />
+                      <Info className="text-base-content/60 hover:text-base-content/80 h-3.5 w-3.5 transition-colors" />
                     </button>
                   </div>
                 </div>
               </div>
-              <p className="text-base-content text-xl font-semibold">{(distanceExtremes.nextPerigee.distanceKm / 1000).toFixed(0)}k <span className="text-sm font-normal text-base-content/50">km</span></p>
-              <p className="text-base-content/40 text-xs">{fmtShortDate(distanceExtremes.nextPerigee.time)}</p>
+              <p className="text-base-content text-xl font-semibold">{(distanceExtremes.nextPerigee.distanceKm / 1000).toFixed(0)}k <span className="text-sm font-normal text-base-content/60">km</span></p>
+              <p className="text-base-content/60 text-xs">{fmtShortDate(distanceExtremes.nextPerigee.time)}</p>
               {distanceExtremes.nextPerigee.isClosest ? (
                 <div className="mt-1">
                   <div className="badge badge-sm badge-primary">Year&apos;s Closest</div>
@@ -148,16 +148,16 @@ export default function MoonPage() {
                   <ArrowUpFromLine size={16} />
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <p className="text-base-content/50 text-xs font-medium tracking-wider uppercase">Next Apogee</p>
+                  <p className="text-base-content/60 text-xs font-medium tracking-wider uppercase">Next Apogee</p>
                   <div className="tooltip tooltip-top z-[100]" data-tip="The point in the Moon's orbit farthest from Earth.">
                     <button type="button" className="cursor-help" aria-label="Info about Apogee">
-                      <Info className="text-base-content/40 hover:text-base-content/80 h-3.5 w-3.5 transition-colors" />
+                      <Info className="text-base-content/60 hover:text-base-content/80 h-3.5 w-3.5 transition-colors" />
                     </button>
                   </div>
                 </div>
               </div>
-              <p className="text-base-content text-xl font-semibold">{(distanceExtremes.nextApogee.distanceKm / 1000).toFixed(0)}k <span className="text-sm font-normal text-base-content/50">km</span></p>
-              <p className="text-base-content/40 text-xs">{fmtShortDate(distanceExtremes.nextApogee.time)}</p>
+              <p className="text-base-content text-xl font-semibold">{(distanceExtremes.nextApogee.distanceKm / 1000).toFixed(0)}k <span className="text-sm font-normal text-base-content/60">km</span></p>
+              <p className="text-base-content/60 text-xs">{fmtShortDate(distanceExtremes.nextApogee.time)}</p>
             </div>
 
             {astronomyData.upcomingEclipses.filter(e => e.kind === "lunar").slice(0, 2).map((eclipse, i) => (
@@ -167,7 +167,7 @@ export default function MoonPage() {
                     <div className="bg-primary/12 p-2 rounded-lg text-primary">
                       <Eclipse size={16} />
                     </div>
-                    <p className="text-base-content/50 text-xs font-medium tracking-wider uppercase">
+                    <p className="text-base-content/60 text-xs font-medium tracking-wider uppercase">
                       {i === 0 ? "Next Eclipse" : "Later Eclipse"}
                     </p>
                   </div>
@@ -178,7 +178,7 @@ export default function MoonPage() {
                 <p className="text-base-content text-xl font-semibold capitalize flex items-center gap-2">
                   {eclipse.type}
                 </p>
-                <p className="text-base-content/40 text-xs">
+                <p className="text-base-content/60 text-xs">
                   {fmtShortDate(eclipse.peak)}
                 </p>
                 <div className="mt-1">
@@ -193,10 +193,10 @@ export default function MoonPage() {
                   <div className="bg-accent/12 p-2 rounded-lg text-accent">
                     <Sparkles size={16} />
                   </div>
-                  <p className="text-base-content/50 text-xs font-medium tracking-wider uppercase">Supermoon</p>
+                  <p className="text-base-content/60 text-xs font-medium tracking-wider uppercase">Supermoon</p>
                 </div>
                 <p className="text-base-content text-xl font-semibold">Full Moon</p>
-                <p className="text-base-content/40 text-xs">
+                <p className="text-base-content/60 text-xs">
                   +{(supermoonInfo.nextSupermoon.sizeRatioVsAverage - 1).toFixed(2)}x visual scale
                 </p>
                 <div className="mt-1">
@@ -205,7 +205,7 @@ export default function MoonPage() {
               </div>
             ) : null}
           </div>
-        </div>
+        </section>
       </div>
     </div>
   );

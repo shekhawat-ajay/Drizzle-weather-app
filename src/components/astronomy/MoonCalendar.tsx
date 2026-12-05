@@ -115,7 +115,7 @@ export default function MoonCalendar() {
 
       <div className="grid grid-cols-7 gap-1 text-center">
         {WEEKDAYS.map((w) => (
-          <p key={w} className="text-base-content/40 text-[10px] font-semibold uppercase py-1">
+          <p key={w} className="text-base-content/60 text-xs font-semibold uppercase py-1">
             {w}
           </p>
         ))}
@@ -150,17 +150,17 @@ export default function MoonCalendar() {
                 e.currentTarget.src = d.iconFallback;
               }}
             />
-            <span className="text-base-content/40 text-[9px] font-mono">
+            <span className="text-base-content/60 text-xs font-mono">
               {Math.round(d.illumination)}%
             </span>
             {d.isFullMoon ? (
               <>
-                <span className="badge badge-accent badge-xs mt-1 hidden sm:inline-flex">Full</span>
+                <span className="badge badge-accent badge-sm mt-1 hidden sm:inline-flex">Full</span>
                 <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent sm:hidden" title="Full moon" />
               </>
             ) : d.isNewMoon ? (
               <>
-                <span className="badge badge-ghost badge-xs mt-1 hidden sm:inline-flex">New</span>
+                <span className="badge badge-ghost badge-sm mt-1 hidden sm:inline-flex">New</span>
                 <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-base-content/40 sm:hidden" title="New moon" />
               </>
             ) : null}
@@ -168,12 +168,12 @@ export default function MoonCalendar() {
         ))}
       </div>
 
-      <p className="mt-3 flex items-center gap-3 text-[10px] text-base-content/40">
+      <p className="mt-3 flex items-center gap-3 text-xs text-base-content/60">
         <span className="flex items-center gap-1">
-          <span className="badge badge-accent badge-xs">Full</span> full moon day
+          <span className="badge badge-accent badge-sm">Full</span> full moon day
         </span>
         <span className="flex items-center gap-1">
-          <span className="badge badge-ghost badge-xs">New</span> new moon day
+          <span className="badge badge-ghost badge-sm">New</span> new moon day
         </span>
       </p>
     </div>

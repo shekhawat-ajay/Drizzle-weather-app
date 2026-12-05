@@ -11,6 +11,7 @@ import { ResultType } from "@/schema/location";
 import ErrorRetry from "@/components/ErrorRetry";
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, ReferenceLine } from "recharts";
 import { fmtTimeFromISO, parseAsUTC, getNowAsUTC } from "@/utils/formatters";
+import { chartPalette } from "@/utils/chartPalette";
 
 export default function AirQuality() {
   const { location } = useContext(LocationContext) as unknown as {
@@ -20,6 +21,7 @@ export default function AirQuality() {
     location.latitude,
     location.longitude,
   );
+  const palette = chartPalette();
 
   const categoryStyle = data
     ? getNaqiCategoryStyle(data.category)
@@ -50,19 +52,21 @@ export default function AirQuality() {
   }, [raw]);
 
   return (
-    <div className="border-base-content/5 bg-base-200 relative h-full rounded-xl border p-5">
+    <div className="card relative h-full border border-base-content/10 bg-base-200">
       {error && (
-        <ErrorRetry message={(error as Error).message || "Failed to load air quality."} onRetry={() => mutate?.()} />
+        <div className="card-body p-5">
+          <ErrorRetry message={(error as Error).message || "Failed to load air quality."} onRetry={() => mutate?.()} />
+        </div>
       )}
 
       {isLoading && (
         <div className="absolute inset-0">
-          <div className="skeleton h-full w-full rounded-xl"></div>
+          <div className="skeleton h-full w-full rounded-box"></div>
         </div>
       )}
 
       {data && (
-        <div>
+        <div className="card-body p-5">
           {/* Header */}
           <div className="mb-4 flex items-baseline justify-between">
             <h3 className="text-base-content text-lg font-semibold">
@@ -70,25 +74,20 @@ export default function AirQuality() {
             </h3>
             <div className="flex items-center gap-2">
               <span
-                className={cn("status animate-pulse", categoryStyle.dotColor)}
+                aria-hidden="true"
+                className={cn("status", categoryStyle.dotColor)}
               ></span>
-              <span className="text-base-content/50 text-xs">NAQI · LIVE</span>
+              <span className="text-base-content/60 text-xs">NAQI · LIVE</span>
             </div>
           </div>
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <div className="flex flex-col gap-4">
               {/* AQI Indices — 3-column row */}
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-3 divide-x divide-base-content/10">
                 {/* NAQI (primary) */}
-                <div
-                  className={cn(
-                    "flex flex-col items-center rounded-lg border py-4",
-                    categoryStyle.bgColor,
-                    categoryStyle.borderColor,
-                  )}
-                >
-                  <p className="text-base-content/40 mb-1 text-[10px] font-medium tracking-wider uppercase">
+                <div className="flex flex-col items-center py-4">
+                  <p className="text-base-content/60 mb-1 text-xs font-medium tracking-wider uppercase">
                     NAQI
                   </p>
                   <p
@@ -110,8 +109,8 @@ export default function AirQuality() {
                 </div>
 
                 {/* European AQI */}
-                <div className="border-base-content/5 bg-base-300 flex flex-col items-center rounded-lg border py-4">
-                  <p className="text-base-content/40 mb-1 text-[10px] font-medium tracking-wider uppercase">
+                <div className="flex flex-col items-center py-4">
+                  <p className="text-base-content/60 mb-1 text-xs font-medium tracking-wider uppercase">
                     EU AQI
                   </p>
                   {euAqi != null && euCategory ? (
@@ -134,13 +133,13 @@ export default function AirQuality() {
                       </p>
                     </>
                   ) : (
-                    <p className="text-base-content/30 font-mono text-2xl">—</p>
+                    <p className="text-base-content/60 font-mono text-2xl">"--"</p>
                   )}
                 </div>
 
                 {/* US AQI */}
-                <div className="border-base-content/5 bg-base-300 flex flex-col items-center rounded-lg border py-4">
-                  <p className="text-base-content/40 mb-1 text-[10px] font-medium tracking-wider uppercase">
+                <div className="flex flex-col items-center py-4">
+                  <p className="text-base-content/60 mb-1 text-xs font-medium tracking-wider uppercase">
                     US AQI
                   </p>
                   {usAqi != null && usCategory ? (
@@ -163,7 +162,7 @@ export default function AirQuality() {
                       </p>
                     </>
                   ) : (
-                    <p className="text-base-content/30 font-mono text-2xl">—</p>
+                    <p className="text-base-content/60 font-mono text-2xl">"--"</p>
                   )}
                 </div>
               </div>
@@ -171,7 +170,7 @@ export default function AirQuality() {
               {/* Prominent pollutant */}
               {data.prominentPollutant && (
                 <div className="flex items-center gap-1.5">
-                  <span className="text-base-content/40 text-xs">
+                  <span className="text-base-content/60 text-xs">
                     Prominent pollutant:
                   </span>
                   <span
@@ -188,56 +187,114 @@ export default function AirQuality() {
               )}
             </div>
 
-            {/* Pollutant Table */}
-            <div className="overflow-x-auto rounded-lg -mx-2 px-2 sm:mx-0 sm:px-0">
-              <table className="table-zebra table-sm table w-full min-w-[340px]" aria-label="Air quality pollutants">
-                <thead>
-                  <tr className="text-base-content/50 text-xs">
-                    <th scope="col" className="font-medium">Pollutant</th>
-                    <th scope="col" className="text-center font-medium">Conc.</th>
-                    <th scope="col" className="text-center font-medium">Sub-Index</th>
-                    <th scope="col" className="text-right font-medium">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pollutantList.map((p) => {
-                    const pStyle = getNaqiCategoryStyle(p.category);
-                    return (
-                      <tr key={p.label}>
-                        <td className="text-base-content/80 text-sm">
-                          {p.label}
-                          <span className="text-base-content/30 ml-1 text-[10px]">
-                            {p.unit}
-                          </span>
-                        </td>
-                        <td
+            {/* Pollutants: definition list on mobile, table on wider screens */}
+            <div className="rounded-lg">
+              <dl
+                className="divide-base-content/10 divide-y sm:hidden"
+                aria-label="Air quality pollutants"
+              >
+                {pollutantList.map((p) => {
+                  const pStyle = getNaqiCategoryStyle(p.category);
+                  return (
+                    <div
+                      key={p.label}
+                      className="grid grid-cols-[auto_auto_auto_1fr] items-baseline gap-x-3 gap-y-1 py-3"
+                    >
+                      <dt className="text-base-content/80 col-span-3 text-sm font-medium">
+                        {p.label}
+                      </dt>
+                      <dd className="justify-self-end">
+                        <span
                           className={cn(
-                            "text-center font-mono text-sm",
+                            "badge badge-sm border text-xs",
+                            pStyle.bgColor,
+                            pStyle.borderColor,
                             pStyle.textColor,
                           )}
                         >
-                          {p.concentration}
-                        </td>
-                        <td className="text-base-content/60 text-center font-mono text-sm">
-                          {p.subIndex}
-                        </td>
-                        <td className="text-right">
-                          <span
+                          {p.category}
+                        </span>
+                      </dd>
+                      <dt className="text-base-content/60 text-xs">Conc.</dt>
+                      <dd
+                        className={cn(
+                          "font-mono text-xs",
+                          pStyle.textColor,
+                        )}
+                      >
+                        {p.concentration} {p.unit}
+                      </dd>
+                      <dt className="text-base-content/60 text-xs">
+                        Sub-index
+                      </dt>
+                      <dd className="text-base-content/60 justify-self-end font-mono text-xs">
+                        {p.subIndex}
+                      </dd>
+                    </div>
+                  );
+                })}
+              </dl>
+              <div className="hidden overflow-x-auto sm:block">
+                <table
+                  className="table-zebra table-sm table w-full"
+                  aria-label="Air quality pollutants"
+                >
+                  <thead>
+                    <tr className="text-base-content/60 text-xs">
+                      <th scope="col" className="font-medium">
+                        Pollutant
+                      </th>
+                      <th scope="col" className="text-center font-medium">
+                        Conc.
+                      </th>
+                      <th scope="col" className="text-center font-medium">
+                        Sub-Index
+                      </th>
+                      <th scope="col" className="text-right font-medium">
+                        Status
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pollutantList.map((p) => {
+                      const pStyle = getNaqiCategoryStyle(p.category);
+                      return (
+                        <tr key={p.label}>
+                          <td className="text-base-content/80 text-sm">
+                            {p.label}
+                            <span className="text-base-content/60 ml-1 text-xs">
+                              {p.unit}
+                            </span>
+                          </td>
+                          <td
                             className={cn(
-                              "badge badge-sm border text-xs",
-                              pStyle.bgColor,
-                              pStyle.borderColor,
+                              "text-center font-mono text-sm",
                               pStyle.textColor,
                             )}
                           >
-                            {p.category}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                            {p.concentration}
+                          </td>
+                          <td className="text-base-content/60 text-center font-mono text-sm">
+                            {p.subIndex}
+                          </td>
+                          <td className="text-right">
+                            <span
+                              className={cn(
+                                "badge badge-sm border text-xs",
+                                pStyle.bgColor,
+                                pStyle.borderColor,
+                                pStyle.textColor,
+                              )}
+                            >
+                              {p.category}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
 
@@ -245,22 +302,22 @@ export default function AirQuality() {
           {sparkline.length > 1 ? (
             <div className="mt-6">
               <div className="flex items-center gap-3 mb-2">
-                <p className="text-base-content/50 text-xs font-medium uppercase tracking-wider">AQI trend · 48h</p>
-                <span className="flex items-center gap-1 text-[10px]"><span className="h-2 w-2 rounded-full bg-violet-400" /> EU</span>
-                <span className="flex items-center gap-1 text-[10px]"><span className="h-2 w-2 rounded-full bg-amber-400" /> US</span>
-                <span className="flex items-center gap-1 text-[10px] text-base-content/50"><span className="h-0.5 w-3 border-t border-dashed border-primary/60" /> NAQI {data.aqi}</span>
+                <p className="text-base-content/60 text-xs font-medium uppercase tracking-wider">AQI trend · 48h</p>
+                <span className="flex items-center gap-1 text-xs"><span className="h-2 w-2 rounded-full bg-primary" /> EU</span>
+                <span className="flex items-center gap-1 text-xs"><span className="h-2 w-2 rounded-full bg-warning" /> US</span>
+                <span className="flex items-center gap-1 text-xs text-base-content/60"><span className="h-0.5 w-3 border-t border-dashed border-primary/60" /> NAQI {data.aqi}</span>
               </div>
               <div className="h-[90px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={sparkline} margin={{ top: 4, right: 6, left: 6, bottom: 0 }}>
                     <defs>
                       <linearGradient id="aqiGradEU" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#a78bfa" stopOpacity={0.35} />
-                        <stop offset="95%" stopColor="#a78bfa" stopOpacity={0} />
+                        <stop offset="5%" stopColor={palette.seriesA} stopOpacity={0.35} />
+                        <stop offset="95%" stopColor={palette.seriesA} stopOpacity={0} />
                       </linearGradient>
                       <linearGradient id="aqiGradUS" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#fbbf24" stopOpacity={0.30} />
-                        <stop offset="95%" stopColor="#fbbf24" stopOpacity={0} />
+                        <stop offset="5%" stopColor={palette.seriesB} stopOpacity={0.30} />
+                        <stop offset="95%" stopColor={palette.seriesB} stopOpacity={0} />
                       </linearGradient>
                     </defs>
                     <XAxis dataKey="ts" type="number" domain={["dataMin","dataMax"]} hide />
@@ -272,15 +329,15 @@ export default function AirQuality() {
                         return (
                           <div className="bg-base-300 border border-base-content/10 rounded-lg px-2 py-1 text-xs shadow">
                             <p className="text-base-content/60">{fmtTimeFromISO(p.time)}</p>
-                            <p className="font-mono font-semibold text-violet-400">EU {p.eu ?? "--"}</p>
-                            <p className="font-mono font-semibold text-amber-400">US {p.us ?? "--"}</p>
+                            <p className="font-mono font-semibold text-primary">EU {p.eu ?? "--"}</p>
+                            <p className="font-mono font-semibold text-warning">US {p.us ?? "--"}</p>
                           </div>
                         );
                       }}
                     />
-                    <ReferenceLine y={data.aqi} stroke="rgba(139,92,246,0.5)" strokeDasharray="6 4" strokeWidth={1} />
-                    <Area type="monotone" dataKey="eu" stroke="#a78bfa" strokeWidth={1.5} fill="url(#aqiGradEU)" dot={false} connectNulls isAnimationActive={false} />
-                    <Area type="monotone" dataKey="us" stroke="#fbbf24" strokeWidth={1.5} fill="url(#aqiGradUS)" dot={false} connectNulls isAnimationActive={false} />
+                    <ReferenceLine y={data.aqi} stroke={palette.seriesA} strokeOpacity={0.5} strokeDasharray="6 4" strokeWidth={1} />
+                    <Area type="monotone" dataKey="eu" stroke={palette.seriesA} strokeWidth={1.5} fill="url(#aqiGradEU)" dot={false} connectNulls isAnimationActive={false} />
+                    <Area type="monotone" dataKey="us" stroke={palette.seriesB} strokeWidth={1.5} fill="url(#aqiGradUS)" dot={false} connectNulls isAnimationActive={false} />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>

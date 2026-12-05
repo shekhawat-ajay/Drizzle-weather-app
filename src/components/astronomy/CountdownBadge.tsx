@@ -59,13 +59,10 @@ export default function CountdownBadge({
 
   return (
     <span
-      className={`badge badge-xs gap-1 shrink-0 ${
+      className={`badge badge-sm gap-1 shrink-0 ${
         result.isFuture ? futureColors : pastColors
       }`}
     >
-      {result.isFuture ? (
-        <span className="inline-block h-1 w-1 animate-pulse rounded-full bg-current" />
-      ) : null}
       {label ? `${label} ` : ""}
       {result.text}
     </span>

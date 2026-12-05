@@ -2,10 +2,10 @@ import { useContext } from "react";
 import { LocationContext } from "@/context/LocationContext";
 import useCurrentWeather from "@/hooks/weather/useCurrentWeather";
 import useHourlyForecast from "@/hooks/weather/useHourlyForecast";
+import useDailyForecast from "@/hooks/weather/useDailyForecast";
 import { weatherImageMap } from "@/utils/maps/weatherImageMap";
 import { uvIndexImageMap } from "@/utils/maps/uvIndexImageMap";
 import { getWindDirection } from "@/utils/maps/getWindDirection";
-import { cn } from "@/utils/cn";
 import { ResultType } from "@/schema/location";
 import { useUnits } from "@/context/UnitsContext";
 import { Eye, Star } from "lucide-react";
@@ -13,6 +13,7 @@ import { convertTemp, convertWindSpeed, speedUnit, tempUnit } from "@/utils/unit
 import { fmtDateLong, fmtTimeFromISO, getNowAsUTC, parseAsUTC } from "@/utils/formatters";
 import ErrorRetry from "@/components/ErrorRetry";
 import useFavorites from "@/hooks/useFavorites";
+import getTodayIndex from "@/utils/weather/getTodayIndex";
 
 export default function CurrentWeather() {
   const { location } = useContext(LocationContext) as unknown as {
@@ -24,6 +25,10 @@ export default function CurrentWeather() {
     location.longitude,
   );
   const { data: hourlyData } = useHourlyForecast(
+    location.latitude,
+    location.longitude,
+  );
+  const { data: dailyData } = useDailyForecast(
     location.latitude,
     location.longitude,
   );
@@ -86,42 +91,43 @@ export default function CurrentWeather() {
   const date = weatherInfo ? fmtDateLong(time!) : "";
   const lastUpdatedTime = weatherInfo ? fmtTimeFromISO(time!) : "";
 
+  const todayIdx = getTodayIndex(
+    dailyData?.daily?.time,
+    location.timezone ?? "UTC",
+  );
+  const todayMax = dailyData?.daily?.apparentTemperatureMax?.[todayIdx];
+  const todayMin = dailyData?.daily?.apparentTemperatureMin?.[todayIdx];
+  const todayRange =
+    todayMax != null && todayMin != null
+      ? `H ${Math.round(convertTemp(todayMax, units) ?? 0)}${tempUnit(units)} · L ${Math.round(convertTemp(todayMin, units) ?? 0)}${tempUnit(units)}`
+      : null;
+
   return (
-    <div
-      className={cn(
-        "relative overflow-hidden rounded-xl px-6 py-5",
-        isDay
-          ? "bg-gradient-to-br from-sky-600 to-sky-400"
-          : "bg-gradient-to-br from-slate-700 to-slate-900",
-      )}
-    >
+    <div className="card relative overflow-hidden border border-base-content/10 bg-base-200">
       {error && (
-        <ErrorRetry
-          message={(error as Error).message || "Failed to load current weather."}
-          onRetry={() => mutate?.()}
-          variant="light"
-        />
+        <div className="card-body p-5 sm:p-6">
+          <ErrorRetry
+            message={(error as Error).message || "Failed to load current weather."}
+            onRetry={() => mutate?.()}
+          />
+        </div>
       )}
       {isLoading ? (
         <div className="absolute inset-0">
           <div className="skeleton h-full w-full"></div>
         </div>
       ) : (
-        <div className="grid items-center gap-6 grid-cols-1 md:grid-cols-12">
+        <div className="card-body grid items-center gap-6 p-5 sm:p-6 md:grid-cols-12">
           {/* Location Info */}
           <div className="col-span-1 md:col-span-4 text-center md:text-left">
-            <p className="text-xs text-white/70">{date}</p>
+            <p className="text-xs text-base-content/60">{date}</p>
             <div className="flex items-center justify-center md:justify-start gap-2 mt-1">
-              <h3 className="text-2xl font-bold text-white">{name}</h3>
+              <h2 className="text-2xl font-semibold tracking-tight text-base-content sm:text-3xl">{name}</h2>
               <button
                 onClick={() => toggle(location)}
                 aria-label={fav ? "Remove from favorites" : "Add to favorites"}
                 title={fav ? "Remove favorite" : "Add favorite"}
-                className={`btn btn-circle btn-sm border backdrop-blur-sm transition-colors ${
-                  fav
-                    ? "bg-amber-400 border-amber-300 text-white shadow-sm"
-                    : "bg-white/15 border-white/20 text-white hover:bg-white/25"
-                }`}
+                className={`btn btn-circle btn-sm btn-ghost ${fav ? "text-primary" : ""}`}
               >
                 <Star
                   size={16}
@@ -131,10 +137,10 @@ export default function CurrentWeather() {
                 />
               </button>
             </div>
-            <p className="text-sm text-white/80">
+            <p className="text-sm text-base-content/70">
               {state}, {country}
             </p>
-            <p className="mt-2 text-xs text-white/60">
+            <p className="mt-2 text-xs text-base-content/60">
               Updated at {lastUpdatedTime}
             </p>
           </div>
@@ -146,71 +152,76 @@ export default function CurrentWeather() {
               src={imageSrc}
               alt={`${imageDescription}`}
             />
-            <p className="mb-2 text-sm text-white/80">{imageDescription}</p>
-            <h2 className="text-4xl sm:text-5xl font-bold text-white">{Math.round(convertTemp(temperature, units) ?? 0)}
-            {tempUnit(units)}</h2>
+            <p className="mb-2 text-sm text-base-content/70">{imageDescription}</p>
+            <p className="text-4xl font-bold text-base-content sm:text-5xl">{Math.round(convertTemp(temperature, units) ?? 0)}
+            {tempUnit(units)}</p>
+            {todayRange ? (
+              <p className="mt-2 font-mono text-xs text-base-content/60 tabular-nums">
+                {todayRange}
+              </p>
+            ) : null}
           </div>
 
-          {/* Stats — increased contrast: bg-white/15 text-white/90 */}
+          {/* Stats */}
           <div className="col-span-1 md:col-span-4">
             <div className="grid grid-cols-3 gap-3">
-              <div className="flex flex-col items-center rounded-lg bg-white/15 px-2 py-3 backdrop-blur-sm">
+              <div className="flex flex-col items-center px-2 py-3">
                 <img
                   className="size-8"
                   src="/thermometer-celsius.svg"
                   alt="feels like"
                 />
-                <p className="mt-1 text-sm font-semibold text-white">
+                <p className="mt-1 text-sm font-semibold text-base-content">
                   {Math.round(convertTemp(apparentTemperature, units) ?? 0)}{tempUnit(units)}
                 </p>
-                <p className="text-xs text-white/80">Feels like</p>
+                <p className="text-xs text-base-content/60">Feels like</p>
               </div>
-              <div className="flex flex-col items-center rounded-lg bg-white/15 px-2 py-3 backdrop-blur-sm">
+              <div className="flex flex-col items-center px-2 py-3">
                 <img className="size-8" src="/humidity.svg" alt="humidity" />
-                <p className="mt-1 text-sm font-semibold text-white">
+                <p className="mt-1 text-sm font-semibold text-base-content">
                   {relativeHumidity}%
                 </p>
-                <p className="text-xs text-white/80">Humidity</p>
+                <p className="text-xs text-base-content/60">Humidity</p>
               </div>
-              <div className="flex flex-col items-center rounded-lg bg-white/15 px-2 py-3 backdrop-blur-sm">
+              <div className="flex flex-col items-center px-2 py-3">
                 <img className="size-8" src="/wind.svg" alt="wind speed" />
-                <p className="mt-1 text-sm font-semibold text-white">
+                <p className="mt-1 text-sm font-semibold text-base-content">
                   {convertWindSpeed(windSpeed, units)}
                 </p>
-                <p className="text-xs text-white/80">{speedUnit(units)}</p>
+                <p className="text-xs text-base-content/60">{speedUnit(units)}</p>
               </div>
-              <div className="flex flex-col items-center rounded-lg bg-white/15 px-2 py-3 backdrop-blur-sm">
+              <div className="flex flex-col items-center px-2 py-3">
                 <img
                   className="size-8"
                   src="/compass.svg"
                   alt="wind direction"
                 />
-                <p className="mt-1 text-sm font-semibold text-white">
+                <p className="mt-1 text-sm font-semibold text-base-content">
                   {getWindDirection(windDirDegrees ?? 0)} {windDirDegrees}°
                 </p>
-                <p className="text-xs text-white/80">Wind Dir.</p>
+                <p className="text-xs text-base-content/60">Wind Dir.</p>
               </div>
-              <div className="flex flex-col items-center justify-between rounded-lg bg-white/15 px-2 py-3 backdrop-blur-sm">
+              <div className="flex flex-col items-center justify-between px-2 py-3">
                 <div className="flex h-8 items-center">
-                  <Eye className="size-7 text-white" strokeWidth={1.5} />
+                  <Eye className="size-7 text-base-content" strokeWidth={1.5} />
                 </div>
                 <div className="text-center mt-1">
-                  <p className="text-sm font-semibold text-white">
+                  <p className="text-sm font-semibold text-base-content">
                     {visibilityText}
                   </p>
-                  <p className="text-xs text-white/80">Visibility</p>
+                  <p className="text-xs text-base-content/60">Visibility</p>
                 </div>
               </div>
-              <div className="flex flex-col items-center rounded-lg bg-white/15 px-2 py-3 backdrop-blur-sm">
+              <div className="flex flex-col items-center px-2 py-3">
                 <img
                   className="size-8"
                   src={setUvIndexImage(uvIndex ?? 0)?.imageSrc}
                   alt="UV Index"
                 />
-                <p className="mt-1 text-sm font-semibold text-white">
+                <p className="mt-1 text-sm font-semibold text-base-content">
                   {uvIndex?.toFixed(1) ?? "--"}
                 </p>
-                <p className="text-xs text-white/80">UV Index</p>
+                <p className="text-xs text-base-content/60">UV Index</p>
               </div>
             </div>
           </div>

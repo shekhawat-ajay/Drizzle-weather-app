@@ -79,7 +79,7 @@ export default function usePushAlerts(latitude: number, longitude: number, timez
     else request();
   }, [enabled, request, disable]);
 
-  // Check alerts when data changes and when enabled — thresholds mirror in-app severe levels
+  // Check alerts when data changes and when enabled · thresholds mirror in-app severe levels
   useEffect(() => {
     if (!enabled || !canNotify()) return;
     if (!daily?.daily) return;
@@ -121,47 +121,47 @@ export default function usePushAlerts(latitude: number, longitude: number, timez
     const SNOW = new Set([71, 73, 75, 77, 85, 86]);
     const ICE = new Set([56, 57, 66, 67]);
 
-    // Rain — in-app severe is 70% (3h) / daily 70 — was 80, now parity at 70
+    // Rain · in-app severe is 70% (3h) / daily 70 · was 80, now parity at 70
     if ((prob >= 70 || maxProb3 >= 70) && shouldNotify(`rain-${todayStr}`, 12)) {
-      showNotification("Heavy rain expected", `Rain chance ${Math.max(prob, maxProb3)}% — bring an umbrella.`, `rain-${todayStr}`);
+      showNotification("Heavy rain expected", `Rain chance ${Math.max(prob, maxProb3)}% · bring an umbrella.`, `rain-${todayStr}`);
       markNotified(`rain-${todayStr}`);
     }
-    // Wind — in-app strong is 40 daily / 30 hourly — was 50, now parity at 40
+    // Wind · in-app strong is 40 daily / 30 hourly · was 50, now parity at 40
     if (wind >= 40 && shouldNotify(`wind-${todayStr}`, 12)) {
       showNotification("Strong wind alert", `Wind up to ${Math.round(wind)} km/h expected today.`, `wind-${todayStr}`);
       markNotified(`wind-${todayStr}`);
     }
-    // Storm — daily or timed future
+    // Storm · daily or timed future
     const stormTime = futureHasCode(STORM, 6);
     if ((STORM.has(code) || stormTime) && shouldNotify(`storm-${todayStr}`, 12)) {
       showNotification(
         "Thunderstorm warning",
-        stormTime ? `Thunderstorm around ${fmtTimeFromISO(stormTime)} — stay safe indoors.` : "Thunderstorm expected today — stay safe indoors.",
+        stormTime ? `Thunderstorm around ${fmtTimeFromISO(stormTime)} · stay safe indoors.` : "Thunderstorm expected today · stay safe indoors.",
         `storm-${todayStr}`,
       );
       markNotified(`storm-${todayStr}`);
     }
-    // Fog — was missing, now parity (dense <800m next 3h)
+    // Fog · was missing, now parity (dense <800m next 3h)
     if (minVis3 < 800 && shouldNotify(`fog-${todayStr}`, 12)) {
-      showNotification("Dense fog", "Visibility under 0.8 km in next 3h — drive careful.", `fog-${todayStr}`);
+      showNotification("Dense fog", "Visibility under 0.8 km in next 3h · drive careful.", `fog-${todayStr}`);
       markNotified(`fog-${todayStr}`);
     }
-    // Snow / ice — was missing
+    // Snow / ice · was missing
     const snowTime = futureHasCode(SNOW, 6);
     const iceTime = futureHasCode(ICE, 6);
     if ((iceTime || ICE.has(code)) && shouldNotify(`ice-${todayStr}`, 12)) {
-      showNotification("Freezing rain", iceTime ? `Ice risk around ${fmtTimeFromISO(iceTime)} — avoid travel.` : "Freezing rain expected — ice risk.", `ice-${todayStr}`);
+      showNotification("Freezing rain", iceTime ? `Ice risk around ${fmtTimeFromISO(iceTime)} · avoid travel.` : "Freezing rain expected · ice risk.", `ice-${todayStr}`);
       markNotified(`ice-${todayStr}`);
     } else if ((snowTime || SNOW.has(code)) && shouldNotify(`snow-${todayStr}`, 12)) {
-      showNotification("Snow expected", snowTime ? `Snow around ${fmtTimeFromISO(snowTime)} — dress warm.` : "Snow expected today.", `snow-${todayStr}`);
+      showNotification("Snow expected", snowTime ? `Snow around ${fmtTimeFromISO(snowTime)} · dress warm.` : "Snow expected today.", `snow-${todayStr}`);
       markNotified(`snow-${todayStr}`);
     }
-    // AQI — was missing, parity at 201+
+    // AQI · was missing, parity at 201+
     if (aqiData && aqiData.aqi >= 201 && shouldNotify(`aqi-${todayStr}`, 12)) {
-      showNotification("Poor air quality", `AQI ${aqiData.aqi} (${aqiData.prominentPollutant}) — limit outdoor.`, `aqi-${todayStr}`);
+      showNotification("Poor air quality", `AQI ${aqiData.aqi} (${aqiData.prominentPollutant}) · limit outdoor.`, `aqi-${todayStr}`);
       markNotified(`aqi-${todayStr}`);
     }
-    // UV — current + future precedence (peak usually 12-3). No stale daily-max ping at night.
+    // UV · current + future precedence (peak usually 12-3). No stale daily-max ping at night.
     const nowUv = current?.current?.uvIndex ?? -1;
     const isDayNow = current?.current?.isDay === 1;
     let futUv = -1, futTime = "";
@@ -176,10 +176,10 @@ export default function usePushAlerts(latitude: number, longitude: number, timez
       }
     }
     if (isDayNow && nowUv >= 8 && shouldNotify(`uv-now-${todayStr}`, 12)) {
-      showNotification("Very high UV now", `UV ${nowUv.toFixed(1)} — limit sun exposure, use sunscreen.`, `uv-now-${todayStr}`);
+      showNotification("Very high UV now", `UV ${nowUv.toFixed(1)} · limit sun exposure, use sunscreen.`, `uv-now-${todayStr}`);
       markNotified(`uv-now-${todayStr}`);
     } else if (isDayNow && futUv >= 8 && futTime && shouldNotify(`uv-ahead-${todayStr}`, 12)) {
-      showNotification("Very high UV coming", `UV ${futUv.toFixed(1)} around ${fmtTimeFromISO(futTime)} — plan shade.`, `uv-ahead-${todayStr}`);
+      showNotification("Very high UV coming", `UV ${futUv.toFixed(1)} around ${fmtTimeFromISO(futTime)} · plan shade.`, `uv-ahead-${todayStr}`);
       markNotified(`uv-ahead-${todayStr}`);
     }
 
@@ -199,7 +199,7 @@ export default function usePushAlerts(latitude: number, longitude: number, timez
       if (hoursAway >= 0 && hoursAway <= 48) {
         const key = `meteor-${shower.name}-${peakDate.toISOString().slice(0, 10)}`;
         if (shouldNotify(key, 24)) {
-          showNotification(`${shower.name} peak tonight!`, `${shower.description} ZHR ${shower.zhr} — look to ${shower.radiant} after dark.`, key);
+          showNotification(`${shower.name} peak tonight!`, `${shower.description} ZHR ${shower.zhr} · look to ${shower.radiant} after dark.`, key);
           markNotified(key);
         }
       }

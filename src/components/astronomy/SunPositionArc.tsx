@@ -8,6 +8,7 @@ import type {
 } from "@/components/astronomy/CelestialPositionArc";
 import type { SunPositionData } from "@/types/astronomy";
 import { fmtTime, fmtDurationMs } from "@/utils/formatters";
+import { arcTone } from "@/features/skymap/skyPalette";
 
 interface SunPositionArcProps {
   sunPosition: SunPositionData;
@@ -17,23 +18,10 @@ interface SunPositionArcProps {
 /* ── Sun theme tokens ── */
 
 const SUN_THEME: CelestialTheme = {
-  bgGradient: "from-[#0a478c] to-[#042859]",
-  footerBorder: "border-primary/15",
-  tooltipBorder: "border-primary/20",
-  tooltipBg: "#041a33",
+  ...arcTone("sun"),
   tooltipDot: "bg-accent",
-  tooltipText: "text-base-content/70",
-  arcStart: "#f59e0b",
-  arcEnd: "#fbbf24",
-  activeDotFill: "#fef3c7",
-  activeDotStroke: "#f59e0b",
-  eventDotFill: "#fbbf24",
-  subLabelColor: "#fbbf24",
-  transitColor: "rgba(251,191,36,0.4)",
   statusAbove: "text-accent font-semibold",
-  statusBelow: "text-base-content/40",
-  footerStatColor: "text-base-content/50",
-  footerStatDim: "text-base-content/40",
+  statusBelow: "text-base-content/60",
 };
 
 export default function SunPositionArc({

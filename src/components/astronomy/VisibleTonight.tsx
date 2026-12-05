@@ -45,10 +45,10 @@ export default function VisibleTonight({ astronomyData, celestialData, timezone 
 
   return (
     <div className="card bg-base-200 border border-base-content/5 p-5">
-      <SectionHeader icon={Eye} label="Visible tonight — naked eye" color="text-primary" />
+      <SectionHeader icon={Eye} label="Visible tonight: naked eye" color="text-primary" />
       {items.length === 0 ? (
-        <p className="text-base-content/50 text-sm">
-          No naked-eye planets tonight — try the Moon &amp; ISS.
+        <p className="text-base-content/60 text-sm">
+          No naked-eye planets tonight. Try the Moon &amp; ISS.
         </p>
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -64,15 +64,15 @@ export default function VisibleTonight({ astronomyData, celestialData, timezone 
                 <CelestialIcon name={status.body} size={18} className="text-primary/80" />
                 <div className="min-w-0">
                   <p className="text-sm font-semibold leading-none">{status.body}</p>
-                  <p className="text-base-content/50 font-mono text-xs">mag {mag.toFixed(1)}</p>
+                  <p className="text-base-content/60 font-mono text-xs">mag {mag.toFixed(1)}</p>
                 </div>
                 <span
-                  className={`ml-auto badge badge-xs shrink-0 ${upNow ? "badge-primary" : "badge-ghost"}`}
+                  className={`ml-auto badge badge-sm shrink-0 ${upNow ? "badge-primary badge-outline" : "badge-ghost"}`}
                 >
                   {upNow ? "Up now" : "Rises soon"}
                 </span>
               </div>
-              <p className="text-base-content/50 mt-2 line-clamp-2 text-xs leading-relaxed">
+              <p className="text-base-content/60 mt-2 line-clamp-2 text-xs leading-relaxed">
                 {status.visibilityNote || status.futureLabel}
               </p>
               <div className="mt-2">
@@ -81,7 +81,7 @@ export default function VisibleTonight({ astronomyData, celestialData, timezone 
                     <CountdownBadge
                       target={status.futureEvent.timestamp}
                       label={status.futureEvent.type === "SET" ? "Sets" : "Rises"}
-                      className="badge-primary"
+                      className="badge-primary badge-outline"
                     />
                   ) : null
                 ) : status.futureEvent?.timestamp ? (

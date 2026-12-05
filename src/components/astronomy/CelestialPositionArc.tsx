@@ -11,44 +11,29 @@ import {
   Tooltip,
 } from "recharts";
 import { fmtTime, fmtAzimuth } from "@/utils/formatters";
+import { alpha, chartPalette } from "@/utils/chartPalette";
 
 /* ── Theme configuration ── */
 
 export interface CelestialTheme {
-  /** Outer card gradient, e.g. "from-[#0a478c] to-[#042859]" */
-  bgGradient: string;
-  /** Border color for the footer divider, e.g. "border-sky-800/30" */
-  footerBorder: string;
-  /** Tooltip border class, e.g. "border-sky-800/50" */
-  tooltipBorder: string;
-  /** Tooltip background hex, e.g. "#041a33" */
-  tooltipBg: string;
-  /** Tooltip indicator dot class, e.g. "bg-amber-400" */
-  tooltipDot: string;
-  /** Tooltip elevation text class, e.g. "text-sky-200" */
-  tooltipText: string;
-  /** Arc gradient: start color (active traveled), e.g. "#f59e0b" */
+  /** Arc gradient: start color (active traveled). */
   arcStart: string;
-  /** Arc gradient: end color (active traveled), e.g. "#fbbf24" */
+  /** Arc gradient: end color (active traveled). */
   arcEnd: string;
-  /** Active dot fill, e.g. "#fef3c7" */
+  /** Active dot fill. */
   activeDotFill: string;
-  /** Active dot stroke, e.g. "#f59e0b" */
+  /** Active dot stroke. */
   activeDotStroke: string;
-  /** Event marker dot fill, e.g. "#fbbf24" */
+  /** Event marker dot fill. */
   eventDotFill: string;
-  /** Sub-label color for durations / "Tomorrow", e.g. "#fbbf24" or "#a78bfa" */
+  /** Sub-label color for durations / "Tomorrow". */
   subLabelColor: string;
-  /** Transit marker color, e.g. "rgba(251,191,36,0.4)" */
-  transitColor: string;
-  /** Status text class when above horizon, e.g. "text-amber-400 font-semibold" */
+  /** Tooltip indicator dot class. */
+  tooltipDot: string;
+  /** Status text class when above horizon. */
   statusAbove: string;
-  /** Status text class when below horizon, e.g. "text-sky-300/60" */
+  /** Status text class when below horizon. */
   statusBelow: string;
-  /** Footer stat text class, e.g. "text-sky-200/50" */
-  footerStatColor: string;
-  /** Footer stat dim text class, e.g. "text-sky-200/40" */
-  footerStatDim: string;
 }
 
 /* ── Event marker descriptor ── */
@@ -143,19 +128,16 @@ function ArcTooltip({
       elev > 0 ? `${elev}° above horizon` : `${Math.abs(elev)}° below horizon`;
     const transitLabel: string | undefined = data.transitLabel;
     return (
-      <div
-        className={`rounded-xl border ${theme.tooltipBorder} p-2.5 text-xs shadow-2xl backdrop-blur-md`}
-        style={{ backgroundColor: `${theme.tooltipBg}e6` }}
-      >
-        <p className="flex items-center gap-1.5 font-semibold text-white">
+      <div className="rounded-lg border border-base-content/10 bg-base-300 p-2.5 text-xs shadow-2xl">
+        <p className="flex items-center gap-1.5 font-semibold text-base-content">
           <span className={`h-2 w-2 rounded-full ${theme.tooltipDot}`}></span>
           {timeStr}
         </p>
-        <p className={`mt-1 ml-3.5 font-medium ${theme.tooltipText}`}>
+        <p className="mt-1 ml-3.5 font-medium text-base-content/70">
           {elevText}
         </p>
         {transitLabel ? (
-          <p className="mt-1 ml-3.5 font-semibold text-white/70">
+          <p className="mt-1 ml-3.5 font-semibold text-base-content/60">
             ✦ {transitLabel}
           </p>
         ) : null}
@@ -184,6 +166,7 @@ export default function CelestialPositionArc({
   const uid = useId().replace(/:/g, "");
   const glowId = `glow_${uid}`;
   const gradId = `grad_${uid}`;
+  const palette = chartPalette();
 
   // Map curve data and inject transit label into the nearest point
   const chartData = useMemo(() => {
@@ -237,10 +220,10 @@ export default function CelestialPositionArc({
 
   return (
     <div
-      className={`flex flex-col overflow-hidden rounded-3xl bg-gradient-to-br ${theme.bgGradient} shadow-lg`}
+      className="card flex flex-col overflow-hidden border border-base-content/10 bg-base-200"
     >
       <div className="flex items-center justify-between px-6 pt-5 pb-2 text-sm font-medium tracking-wide">
-        <span className="text-xs text-white/90 uppercase">{title}</span>
+        <span className="text-xs text-base-content/70 uppercase">{title}</span>
       </div>
 
       <div className="-mt-2 -mb-4 h-64 w-full">
@@ -259,10 +242,10 @@ export default function CelestialPositionArc({
               </filter>
 
               <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stopColor="white" stopOpacity={0.15} />
+                <stop offset="0%" stopColor={palette.text} stopOpacity={0.15} />
                 <stop
                   offset={`${startOffset}%`}
-                  stopColor="white"
+                  stopColor={palette.text}
                   stopOpacity={0.15}
                 />
                 <stop
@@ -270,7 +253,7 @@ export default function CelestialPositionArc({
                   stopColor={
                     current.isAboveHorizon
                       ? theme.arcStart
-                      : "rgba(255,255,255,0.15)"
+                      : alpha(palette.text, 15)
                   }
                   stopOpacity={1}
                 />
@@ -279,16 +262,16 @@ export default function CelestialPositionArc({
                   stopColor={
                     current.isAboveHorizon
                       ? theme.arcEnd
-                      : "rgba(255,255,255,0.15)"
+                      : alpha(palette.text, 15)
                   }
                   stopOpacity={1}
                 />
                 <stop
                   offset={`${activeOffset}%`}
-                  stopColor="white"
+                  stopColor={palette.text}
                   stopOpacity={0.15}
                 />
-                <stop offset="100%" stopColor="white" stopOpacity={0.15} />
+                <stop offset="100%" stopColor={palette.text} stopOpacity={0.15} />
               </linearGradient>
             </defs>
 
@@ -310,7 +293,7 @@ export default function CelestialPositionArc({
                 />
               )}
               cursor={{
-                stroke: "rgba(255,255,255,0.1)",
+                stroke: alpha(palette.text, 10),
                 strokeWidth: 1,
                 strokeDasharray: "4 4",
               }}
@@ -319,13 +302,13 @@ export default function CelestialPositionArc({
             <ReferenceArea
               y1={Number(yDomain[0])}
               y2={0}
-              fill="#020617"
-              fillOpacity={0.5}
+              fill={palette.base100}
+              fillOpacity={0.35}
             />
 
             <ReferenceLine
               y={0}
-              stroke="rgba(255,255,255,0.2)"
+              stroke={alpha(palette.text, 20)}
               strokeWidth={1}
             />
 
@@ -350,7 +333,7 @@ export default function CelestialPositionArc({
               y={0}
               r={5}
               fill={theme.eventDotFill}
-              stroke="#fff"
+              stroke={palette.base100}
               strokeWidth={1.5}
             />
             <ReferenceDot
@@ -360,8 +343,8 @@ export default function CelestialPositionArc({
               label={{
                 position: "bottom",
                 value: startEvent.title,
-                fill: "rgba(255,255,255,0.7)",
-                fontSize: 10,
+                fill: palette.text,
+                fontSize: 11,
                 dy: 20,
               }}
             />
@@ -372,7 +355,7 @@ export default function CelestialPositionArc({
               label={{
                 position: "bottom",
                 value: startEvent.mainLabel,
-                fill: "white",
+                fill: palette.text,
                 fontSize: 13,
                 fontWeight: 600,
                 dy: 34,
@@ -387,7 +370,7 @@ export default function CelestialPositionArc({
                   position: "bottom",
                   value: startEvent.subLabel,
                   fill: theme.subLabelColor,
-                  fontSize: 10,
+                  fontSize: 11,
                   dy: 50,
                 }}
               />
@@ -399,7 +382,7 @@ export default function CelestialPositionArc({
               y={0}
               r={5}
               fill={theme.eventDotFill}
-              stroke="#fff"
+              stroke={palette.base100}
               strokeWidth={1.5}
             />
             <ReferenceDot
@@ -409,8 +392,8 @@ export default function CelestialPositionArc({
               label={{
                 position: "bottom",
                 value: endEvent.title,
-                fill: "rgba(255,255,255,0.7)",
-                fontSize: 10,
+                fill: palette.text,
+                fontSize: 11,
                 dy: 20,
               }}
             />
@@ -421,7 +404,7 @@ export default function CelestialPositionArc({
               label={{
                 position: "bottom",
                 value: endEvent.mainLabel,
-                fill: "white",
+                fill: palette.text,
                 fontSize: 13,
                 fontWeight: 600,
                 dy: 34,
@@ -436,7 +419,7 @@ export default function CelestialPositionArc({
                   position: "bottom",
                   value: endEvent.subLabel,
                   fill: theme.subLabelColor,
-                  fontSize: 10,
+                  fontSize: 11,
                   dy: 50,
                 }}
               />
@@ -449,7 +432,7 @@ export default function CelestialPositionArc({
                 y={transitEvent.altitude}
                 r={5}
                 fill={theme.eventDotFill}
-                stroke="#fff"
+                stroke={palette.base100}
                 strokeWidth={1.5}
               />
             ) : null}
@@ -483,21 +466,21 @@ export default function CelestialPositionArc({
       </div>
 
       <div
-        className={`mt-auto flex flex-wrap items-center justify-between gap-2 border-t ${theme.footerBorder} bg-[#020617]/40 px-6 pt-5 pb-4 text-xs`}
+        className={`mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-base-content/10 bg-base-300 px-6 pt-5 pb-4 text-xs`}
       >
         <span className={status.colorClass}>{status.text}</span>
         <div className="flex flex-wrap gap-x-4 gap-y-1 font-medium">
-          <span className={theme.footerStatColor}>
+          <span className="text-base-content/60">
             Azimuth {Math.round(current.azimuth)}&deg;{" "}
             {fmtAzimuth(current.azimuth)}
           </span>
           {Math.abs(Math.round(peakAltitude)) > 1 ? (
-            <span className={theme.footerStatColor}>
+            <span className="text-base-content/60">
               Peak {Math.round(peakAltitude)}°
             </span>
           ) : null}
           {Math.abs(Math.round(minAltitude)) > 1 ? (
-            <span className={theme.footerStatDim}>
+            <span className="text-base-content/60">
               Low {Math.round(minAltitude)}°
             </span>
           ) : null}

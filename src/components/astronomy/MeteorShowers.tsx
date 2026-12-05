@@ -8,9 +8,9 @@ export default function MeteorShowers() {
   const upcoming = getNextShowers(3);
 
   return (
-    <div className="card bg-base-200 border border-base-content/5 p-5">
-      <SectionHeader icon={Sparkles} label="Meteor Showers — Next Up" color="text-accent" />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <section aria-label="Meteor Showers: Next Up">
+      <SectionHeader icon={Sparkles} label="Meteor Showers: Next Up" color="text-accent" />
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
         {upcoming.map(({ shower, peakDate, active }) => (
           <div
             key={shower.name}
@@ -27,7 +27,7 @@ export default function MeteorShowers() {
               </div>
               <div>
                 <h4 className="text-sm font-semibold leading-none">{shower.name}</h4>
-                <p className="text-base-content/50 text-xs">{shower.parent}</p>
+                <p className="text-base-content/60 text-xs">{shower.parent}</p>
               </div>
             </div>
             <p className="text-base-content/60 text-xs mt-2 line-clamp-2 leading-relaxed">{shower.description}</p>
@@ -35,14 +35,14 @@ export default function MeteorShowers() {
               <div className="flex items-center gap-1.5 text-base-content/70">
                 <Gauge size={12} className="text-accent" />
                 <span>ZHR {shower.zhr}</span>
-                <span className="text-base-content/30">·</span>
+                <span className="text-base-content/60">·</span>
                 <span className="flex items-center gap-1"><Zap size={12} />{shower.velocityKms} km/s</span>
               </div>
               <div className="flex items-center gap-1.5 text-base-content/70">
                 <MapPin size={12} className="text-primary" />
                 <span>Radiant {shower.radiant}</span>
               </div>
-              <p className="text-base-content/40 text-xs">Active {shower.activeStart} → {shower.activeEnd}</p>
+              <p className="text-base-content/60 text-xs">Active {shower.activeStart} → {shower.activeEnd}</p>
               <p className="font-medium text-xs">Peak {fmtShortDate(peakDate)}</p>
             </div>
             <div className="mt-3">
@@ -51,6 +51,6 @@ export default function MeteorShowers() {
           </div>
         ))}
       </div>
-    </div>
+    </section>
   );
 }

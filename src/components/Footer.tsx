@@ -1,18 +1,17 @@
 export default function Footer() {
   return (
     <footer className="border-base-content/10 mt-8 border-t py-6 text-center">
-      <p className="text-base-content/40 text-sm">
-        Made with ❤️ by{" "}
+      <p className="text-base-content/60 text-xs">
+        Made by{" "}
         <a
-          className="text-base-content/60 hover:text-primary transition-colors duration-200"
+          className="text-base-content/60 hover:text-primary transition-colors duration-200 underline-offset-2 hover:underline"
           target="_blank"
+          rel="noreferrer"
           href="https://github.com/shekhawat-ajay"
         >
           Ajay Shekhawat
-        </a>
-      </p>
-      <p className="text-base-content/30 mt-2 text-xs">
-        © 2026 Drizzle. All rights reserved.
+        </a>{" "}
+        · © 2026 Drizzle
       </p>
     </footer>
   );

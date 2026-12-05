@@ -160,7 +160,7 @@ export default function CelestialTable({
       <div className="bg-base-300 hidden overflow-x-auto rounded-xl border border-primary/10 md:block">
         <table className="table-sm table w-full">
           <thead>
-            <tr className="text-base-content/50 border-b border-primary/10 text-xs tracking-wider uppercase">
+            <tr className="text-base-content/60 border-b border-primary/10 text-xs tracking-wider uppercase">
               <th className="pl-5 font-medium">Body</th>
               <th className="font-medium">Status</th>
               <th className="font-medium">Last Event</th>
@@ -177,7 +177,7 @@ export default function CelestialTable({
                   >
                     <ArrowUp size={12} />
                     Elev
-                    <Info className="text-base-content/30 h-3 w-3" />
+                    <Info className="text-base-content/60 h-3 w-3" />
                   </button>
                 </div>
               </th>
@@ -193,7 +193,7 @@ export default function CelestialTable({
                   >
                     <Compass size={12} />
                     Azimuth
-                    <Info className="text-base-content/30 h-3 w-3" />
+                    <Info className="text-base-content/60 h-3 w-3" />
                   </button>
                 </div>
               </th>
@@ -209,7 +209,7 @@ export default function CelestialTable({
                   >
                     <Star size={12} />
                     Mag
-                    <Info className="text-base-content/30 h-3 w-3" />
+                    <Info className="text-base-content/60 h-3 w-3" />
                   </button>
                 </div>
               </th>
@@ -225,7 +225,7 @@ export default function CelestialTable({
                   >
                     <Eye size={12} />
                     Visibility
-                    <Info className="text-base-content/30 h-3 w-3" />
+                    <Info className="text-base-content/60 h-3 w-3" />
                   </button>
                 </div>
               </th>
@@ -262,7 +262,7 @@ export default function CelestialTable({
                         {fmtTime(p.pastTimestamp, timezone)}
                       </span>
                     ) : null}
-                    <span className="text-base-content/40 text-[10px]">
+                    <span className="text-base-content/60 text-xs">
                       {p.pastLabel}
                     </span>
                   </div>
@@ -277,8 +277,7 @@ export default function CelestialTable({
                         {fmtTime(p.futureTimestamp, timezone)}
                       </span>
                     ) : null}
-                    <span className="inline-flex items-center gap-1 text-[10px] font-medium text-primary">
-                      <span className="inline-block h-1 w-1 animate-pulse rounded-full bg-primary" />
+                    <span className="text-xs font-medium text-primary">
                       {p.futureLabel}
                     </span>
                   </div>
@@ -290,13 +289,13 @@ export default function CelestialTable({
                     {p.isAboveHorizon ? (
                        <ArrowUp size={14} className="text-primary" />
                     ) : (
-                       <ArrowDown size={14} className="text-base-content/40" />
+                       <ArrowDown size={14} className="text-base-content/60" />
                     )}
                     <span
                       className={`text-sm font-medium ${
                         p.isAboveHorizon
                           ? "text-primary"
-                          : "text-base-content/50"
+                          : "text-base-content/60"
                       }`}
                     >
                       {p.altitude.toFixed(1)}°
@@ -310,7 +309,7 @@ export default function CelestialTable({
                     <span className="text-base-content text-sm font-medium">
                       {p.azimuth.toFixed(1)}°
                     </span>
-                    <span className="text-base-content/40 text-xs">
+                    <span className="text-base-content/60 text-xs">
                       {fmtAzimuth(p.azimuth)}
                     </span>
                   </div>
@@ -331,12 +330,12 @@ export default function CelestialTable({
                         <SunIcon size={10} className="text-accent" />
                         {p.elongation.toFixed(0)}° from Sun
                       </span>
-                      <span className="text-base-content/40 max-w-[180px] text-[10px] leading-tight">
+                      <span className="text-base-content/60 max-w-[180px] text-xs leading-tight">
                         {p.visibilityNote}
                       </span>
                     </div>
                   ) : (
-                    <span className="text-base-content/40 text-xs">
+                    <span className="text-base-content/60 text-xs">
                       {p.visibilityNote || "—"}
                     </span>
                   )}
@@ -352,7 +351,7 @@ export default function CelestialTable({
         {merged.map((p) => (
           <div
             key={p.name}
-            className="bg-base-300 rounded-xl border border-primary/10 p-4"
+            className="border-b border-primary/10 pb-4 last:border-b-0 last:pb-0"
           >
             {/* Header: name + state */}
             <div className="mb-3 flex items-center justify-between">
@@ -366,24 +365,23 @@ export default function CelestialTable({
             </div>
 
             {/* Past + Future event labels */}
-            <div className="bg-base-300/30 mb-3 space-y-1 rounded-lg border border-primary/5 px-3 py-2">
+            <div className="mb-3 space-y-1 border-l-2 border-primary/20 pl-3">
               <div className="flex items-center gap-2">
-                <span className="text-base-content/40 text-[10px]">
+                <span className="text-base-content/60 text-xs">
                   {p.pastLabel}
                 </span>
                 {p.pastTimestamp ? (
-                  <span className="text-base-content/30 text-[10px]">
+                  <span className="text-base-content/60 text-xs">
                     ({fmtTime(p.pastTimestamp, timezone)})
                   </span>
                 ) : null}
               </div>
               <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1 text-[10px] font-medium text-primary">
-                  <span className="inline-block h-1 w-1 animate-pulse rounded-full bg-primary" />
+                <span className="text-xs font-medium text-primary">
                   {p.futureLabel}
                 </span>
                 {p.futureTimestamp ? (
-                  <span className="text-base-content/30 text-[10px]">
+                  <span className="text-base-content/60 text-xs">
                     ({fmtTime(p.futureTimestamp, timezone)})
                   </span>
                 ) : null}
@@ -394,20 +392,20 @@ export default function CelestialTable({
             <div className="grid grid-cols-2 gap-x-4 gap-y-3">
               {/* Elevation */}
               <div>
-                <p className="text-base-content/40 mb-0.5 text-[10px] font-medium tracking-wider uppercase">
+                <p className="text-base-content/60 mb-0.5 text-xs font-medium tracking-wider uppercase">
                   Elevation
                 </p>
                 <div className="flex items-center gap-1.5">
                   {p.isAboveHorizon ? (
                     <ArrowUp size={14} className="text-primary" />
                   ) : (
-                    <ArrowDown size={14} className="text-base-content/40" />
+                    <ArrowDown size={14} className="text-base-content/60" />
                   )}
                   <span
                     className={`text-sm font-medium ${
                       p.isAboveHorizon
                         ? "text-primary"
-                        : "text-base-content/50"
+                        : "text-base-content/60"
                     }`}
                   >
                     {p.altitude.toFixed(1)}°
@@ -417,14 +415,14 @@ export default function CelestialTable({
 
               {/* Azimuth */}
               <div>
-                <p className="text-base-content/40 mb-0.5 text-[10px] font-medium tracking-wider uppercase">
+                <p className="text-base-content/60 mb-0.5 text-xs font-medium tracking-wider uppercase">
                   Azimuth
                 </p>
                 <div className="flex items-center gap-1.5">
                   <span className="text-base-content text-sm font-medium">
                     {p.azimuth.toFixed(1)}°
                   </span>
-                  <span className="text-base-content/40 text-xs">
+                  <span className="text-base-content/60 text-xs">
                     {fmtAzimuth(p.azimuth)}
                   </span>
                 </div>
@@ -432,7 +430,7 @@ export default function CelestialTable({
 
               {/* Magnitude */}
               <div>
-                <p className="text-base-content/40 mb-0.5 text-[10px] font-medium tracking-wider uppercase">
+                <p className="text-base-content/60 mb-0.5 text-xs font-medium tracking-wider uppercase">
                   Magnitude
                 </p>
                 <div className="flex items-center gap-1.5">
@@ -446,7 +444,7 @@ export default function CelestialTable({
               {/* Elongation */}
               {p.elongation !== null ? (
                 <div>
-                  <p className="text-base-content/40 mb-0.5 text-[10px] font-medium tracking-wider uppercase">
+                  <p className="text-base-content/60 mb-0.5 text-xs font-medium tracking-wider uppercase">
                     Elongation
                   </p>
                   <div className="flex items-center gap-1.5">
@@ -461,7 +459,7 @@ export default function CelestialTable({
 
             {/* Visibility note */}
             {p.visibilityNote ? (
-              <p className="text-base-content/40 mt-3 border-t border-primary/5 pt-2 text-[10px] leading-relaxed">
+              <p className="text-base-content/60 mt-3 border-t border-primary/5 pt-2 text-xs leading-relaxed">
                 {p.visibilityNote}
               </p>
             ) : null}
@@ -477,21 +475,20 @@ export default function CelestialTable({
 function StateBadge({ state }: { state: "ABOVE" | "BELOW" | null }) {
   if (state === "ABOVE") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-primary/12 px-2.5 py-1 text-[10px] font-medium text-primary">
-        <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-primary" />
+      <span className="inline-flex items-center gap-1 rounded-full bg-primary/12 px-2.5 py-1 text-xs font-medium text-primary">
         Above
       </span>
     );
   }
   if (state === "BELOW") {
     return (
-      <span className="bg-base-content/5 text-base-content/40 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-medium">
+      <span className="bg-base-content/5 text-base-content/60 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium">
         Below
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-accent/12 px-2.5 py-1 text-[10px] font-medium text-accent">
+    <span className="inline-flex items-center gap-1 rounded-full bg-accent/12 px-2.5 py-1 text-xs font-medium text-accent">
       Unknown
     </span>
   );

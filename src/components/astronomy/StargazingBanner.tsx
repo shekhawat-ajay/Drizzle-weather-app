@@ -15,7 +15,7 @@ export default function StargazingBanner({ stargazing, isDaytime }: StargazingBa
     }
   };
 
-  const mainColor = isDaytime ? "text-accent" : (stargazing.score >= 60 ? "text-primary" : stargazing.score >= 40 ? "text-accent" : "text-base-content/40");
+  const mainColor = isDaytime ? "text-accent" : (stargazing.score >= 60 ? "text-primary" : stargazing.score >= 40 ? "text-accent" : "text-base-content/60");
   const bgMainColor = isDaytime ? "bg-accent/12 border-accent/20" : (stargazing.score >= 60 ? "bg-primary/12 border-primary/20" : stargazing.score >= 40 ? "bg-accent/12 border-accent/20" : "bg-base-content/5 border-base-content/10");
 
   return (
@@ -42,7 +42,7 @@ export default function StargazingBanner({ stargazing, isDaytime }: StargazingBa
           {stargazing.factors.slice(0, 3).map((factor) => (
             <span
               key={factor.param}
-              className={`badge badge-xs ${factor.impact === "positive" ? "badge-primary" : factor.impact === "negative" ? "badge-accent" : "badge-ghost"}`}
+              className={`badge badge-sm ${factor.impact === "positive" ? "badge-primary" : factor.impact === "negative" ? "badge-accent" : "badge-ghost"}`}
             >
               {impactIcon(factor.impact)}
               {factor.param}

@@ -9,6 +9,7 @@ import { useUnits } from "@/context/UnitsContext";
 import { convertTemp, convertPrecipitation, precipUnit, tempUnit } from "@/utils/unitConversions";
 import { fmtTimeFromISO } from "@/utils/formatters";
 import ErrorRetry from "@/components/ErrorRetry";
+import getTodayIndex from "@/utils/weather/getTodayIndex";
 
 export default function TodaysForecast() {
   const { location } = useContext(LocationContext) as unknown as {
@@ -44,11 +45,7 @@ export default function TodaysForecast() {
     month: "2-digit",
     day: "2-digit",
   }).format(new Date());
-  const todayIdx = (() => {
-    if (!data?.daily?.time) return 1;
-    const idx = data.daily.time.indexOf(todayStr);
-    return idx >= 0 ? idx : 1;
-  })();
+  const todayIdx = getTodayIndex(data?.daily?.time, tz);
 
   // Find min/max cloud cover for today
   const hourly = hourlyData?.hourly;
@@ -102,11 +99,11 @@ export default function TodaysForecast() {
   };
 
   const getUvLevel = (uv: number): { label: string; colorClass: string } => {
-    if (uv < 3) return { label: "Low", colorClass: "text-green-400" };
-    if (uv < 6) return { label: "Moderate", colorClass: "text-yellow-400" };
-    if (uv < 8) return { label: "High", colorClass: "text-orange-400" };
-    if (uv < 11) return { label: "Very High", colorClass: "text-red-400" };
-    return { label: "Extreme", colorClass: "text-fuchsia-400" };
+    if (uv < 3) return { label: "Low", colorClass: "text-uv-low" };
+    if (uv < 6) return { label: "Moderate", colorClass: "text-uv-moderate" };
+    if (uv < 8) return { label: "High", colorClass: "text-uv-high" };
+    if (uv < 11) return { label: "Very High", colorClass: "text-uv-very-high" };
+    return { label: "Extreme", colorClass: "text-uv-extreme" };
   };
 
   const sunriseTime = fmtTimeFromISO(sunrise?.[todayIdx] ?? "");
@@ -118,19 +115,21 @@ export default function TodaysForecast() {
   const windDirection = getWindDirection(windDirectionDegree?.[todayIdx] ?? 0);
 
   return (
-    <div className="border-base-content/5 bg-base-200 relative h-full rounded-xl border p-5">
+    <div className="card relative h-full border border-base-content/10 bg-base-200">
       {error && (
-        <ErrorRetry message={(error as Error).message || "Failed to load today's forecast."} onRetry={() => mutate?.()} />
+        <div className="card-body p-5">
+          <ErrorRetry message={(error as Error).message || "Failed to load today's forecast."} onRetry={() => mutate?.()} />
+        </div>
       )}
 
       {isLoading && (
         <div className="absolute inset-0">
-          <div className="skeleton h-full w-full rounded-xl"></div>
+          <div className="skeleton h-full w-full rounded-box"></div>
         </div>
       )}
 
       {data && (
-        <div>
+        <div className="card-body p-5">
           <div className="mb-4 flex items-baseline justify-between">
             <h3 className="text-base-content text-lg font-semibold">
               Today&apos;s Forecast
@@ -153,7 +152,7 @@ export default function TodaysForecast() {
                   {convertPrecipitation(precipitationSum?.[todayIdx], units)} {precipUnit(units)}
                 </p>
               </div>
-              <p className="text-base-content/50 mt-2 text-xs">Precipitation</p>
+              <p className="text-base-content/60 mt-2 text-xs">Precipitation</p>
             </div>
 
             {/* Rain Probability */}
@@ -168,7 +167,7 @@ export default function TodaysForecast() {
                   {precipitationProbability?.[todayIdx]}%
                 </p>
               </div>
-              <p className="text-base-content/50 mt-2 text-xs">Rain chance</p>
+              <p className="text-base-content/60 mt-2 text-xs">Rain chance</p>
             </div>
 
             {/* UV Index */}
@@ -181,10 +180,10 @@ export default function TodaysForecast() {
               <div className="flex flex-1 flex-col items-center justify-center">
                 <p className="mt-2 font-mono text-sm font-semibold whitespace-nowrap">
                   <span className={uvLevel.colorClass}>{uvIndex?.[todayIdx]?.toFixed(1)}</span>
-                  <span className="text-base-content/40 ml-1">/ 11</span>
+                  <span className="text-base-content/60 ml-1">/ 11</span>
                 </p>
               </div>
-              <p className="text-base-content/50 mt-2 text-xs">UV Index</p>
+              <p className="text-base-content/60 mt-2 text-xs">UV Index</p>
             </div>
 
             {/* Cloud Cover */}
@@ -199,22 +198,22 @@ export default function TodaysForecast() {
                   {cloudCoverDisplay}
                 </p>
               </div>
-              <p className="text-base-content/50 mt-2 text-xs">Cloud Cover</p>
+              <p className="text-base-content/60 mt-2 text-xs">Cloud Cover</p>
             </div>
 
             {/* Sunshine Duration */}
-            <div className="border-base-content/5 bg-base-300 flex h-full flex-col items-center rounded-lg border px-3 py-4 text-center">
+            <div className="border-base-content/5 bg-base-300 flex h-full flex-col items-center rounded-lg border px-3 py-4 text-center max-sm:hidden">
               <img className="size-10" src="/sunshine-duration.svg" alt="sunshine" />
               <div className="flex flex-1 flex-col items-center justify-center">
                 <p className="mt-2 font-mono text-sm font-semibold whitespace-nowrap">
                   {sunshineFormatted}
                 </p>
               </div>
-              <p className="text-base-content/50 mt-2 text-xs">Sunshine</p>
+              <p className="text-base-content/60 mt-2 text-xs">Sunshine</p>
             </div>
 
             {/* Wind Direction */}
-            <div className="border-base-content/5 bg-base-300 flex h-full flex-col items-center rounded-lg border px-3 py-4 text-center">
+            <div className="border-base-content/5 bg-base-300 flex h-full flex-col items-center rounded-lg border px-3 py-4 text-center max-sm:hidden">
               <img
                 className="size-10"
                 src="/compass.svg"
@@ -225,7 +224,7 @@ export default function TodaysForecast() {
                   {windDirection} {windDirectionDegree?.[todayIdx]}°
                 </p>
               </div>
-              <p className="text-base-content/50 mt-2 text-xs">Wind Dir.</p>
+              <p className="text-base-content/60 mt-2 text-xs">Wind Dir.</p>
             </div>
 
             {/* Sunrise */}
@@ -236,7 +235,7 @@ export default function TodaysForecast() {
                   {sunriseTime}
                 </p>
               </div>
-              <p className="text-base-content/50 mt-2 text-xs">Sunrise</p>
+              <p className="text-base-content/60 mt-2 text-xs">Sunrise</p>
             </div>
 
             {/* Sunset */}
@@ -247,7 +246,7 @@ export default function TodaysForecast() {
                   {sunsetTime}
                 </p>
               </div>
-              <p className="text-base-content/50 mt-2 text-xs">Sunset</p>
+              <p className="text-base-content/60 mt-2 text-xs">Sunset</p>
             </div>
           </div>
         </div>

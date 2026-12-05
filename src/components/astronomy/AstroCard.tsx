@@ -97,7 +97,7 @@ function AstroCardInner({
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <p className="text-base-content/50 text-xs font-medium tracking-wider uppercase">
+            <p className="text-base-content/60 text-xs font-medium tracking-wider uppercase">
               {title}
             </p>
             {info ? (
@@ -107,7 +107,7 @@ function AstroCardInner({
                   className="cursor-help"
                   aria-label={`Info about ${title}`}
                 >
-                  <Info className="text-base-content/40 hover:text-base-content/80 h-3.5 w-3.5 transition-colors" />
+                  <Info className="text-base-content/60 hover:text-base-content/80 h-3.5 w-3.5 transition-colors" />
                 </button>
               </div>
             ) : null}
@@ -116,7 +116,7 @@ function AstroCardInner({
             {value}
           </p>
           {sub ? (
-            <p className="text-base-content/40 mt-0.5 text-xs">{sub}</p>
+            <p className="text-base-content/60 mt-0.5 text-xs">{sub}</p>
           ) : null}
           {badge ? <div className="mt-1.5">{badge}</div> : null}
         </div>

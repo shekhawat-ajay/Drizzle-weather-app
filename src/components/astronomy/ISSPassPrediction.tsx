@@ -34,11 +34,11 @@ export default function ISSPassPrediction({ latitude, longitude, timezone, eleva
   if (error) {
     return (
       <div className="card border border-base-content/5 bg-base-200 p-4">
-        <div className="flex items-center gap-2 text-base-content/50">
+        <div className="flex items-center gap-2 text-base-content/60">
           <Satellite size={14} />
           <span className="text-xs font-medium uppercase tracking-wider">Passes — 7 days</span>
         </div>
-        <p className="text-base-content/40 text-sm mt-2">{error}</p>
+        <p className="text-base-content/60 text-sm mt-2">{error}</p>
       </div>
     );
   }
@@ -46,12 +46,12 @@ export default function ISSPassPrediction({ latitude, longitude, timezone, eleva
   if (passes === null) {
     return (
       <div className="card border border-base-content/5 bg-base-200 p-4">
-        <div className="flex items-center gap-2 text-base-content/50">
+        <div className="flex items-center gap-2 text-base-content/60">
           <Clock size={14} />
           <span className="text-xs font-medium uppercase tracking-wider">Passes — 7 days</span>
         </div>
         <div className="skeleton h-16 w-full mt-3" />
-        <p className="text-base-content/30 text-[10px] mt-2">Propagating orbit (SGP4)…</p>
+        <p className="text-base-content/60 text-xs mt-2">Propagating orbit (SGP4)…</p>
       </div>
     );
   }
@@ -59,12 +59,12 @@ export default function ISSPassPrediction({ latitude, longitude, timezone, eleva
   if (passes.length === 0) {
     return (
       <div className="card border border-base-content/5 bg-base-200 p-4">
-        <div className="flex items-center gap-2 text-base-content/50">
+        <div className="flex items-center gap-2 text-base-content/60">
           <Clock size={14} />
           <span className="text-xs font-medium uppercase tracking-wider">Passes — 7 days</span>
         </div>
-        <p className="text-base-content/40 text-sm mt-2">No passes above 10° elevation in the next 7 days.</p>
-        <p className="text-base-content/30 text-xs mt-1">TLE {tleAge}. High-latitude locations see fewer passes.</p>
+        <p className="text-base-content/60 text-sm mt-2">No passes above 10° elevation in the next 7 days.</p>
+        <p className="text-base-content/60 text-xs mt-1">TLE {tleAge}. High-latitude locations see fewer passes.</p>
       </div>
     );
   }
@@ -79,14 +79,14 @@ export default function ISSPassPrediction({ latitude, longitude, timezone, eleva
           <div className="flex flex-wrap items-center gap-2 text-primary">
             <Eye size={14} />
             <span className="text-xs font-semibold uppercase tracking-wider">Next visible pass</span>
-            <span className="badge badge-xs badge-primary">Naked eye</span>
+            <span className="badge badge-sm badge-primary">Naked eye</span>
             <span className="ml-auto">
               <CountdownBadge target={new Date(nextVisible.startMs)} className="badge-primary" />
             </span>
           </div>
           <p className="mt-2 font-mono text-sm font-semibold">
             {fmtTime(new Date(nextVisible.startMs), timezone)} · {fmtShortDate(new Date(nextVisible.startMs))}
-            <span className="text-base-content/50 font-normal"> · {nextVisible.maxElevDeg}° elev · {nextVisible.durationMin} min</span>
+            <span className="text-base-content/60 font-normal"> · {nextVisible.maxElevDeg}° elev · {nextVisible.durationMin} min</span>
           </p>
         </div>
       ) : null}
@@ -95,9 +95,9 @@ export default function ISSPassPrediction({ latitude, longitude, timezone, eleva
           <Eye size={14} />
           <span className="text-xs font-semibold uppercase tracking-wider">Next Pass</span>
           {next.visible ? (
-            <span className="badge badge-xs badge-primary">Visible</span>
+            <span className="badge badge-sm badge-primary">Visible</span>
           ) : (
-            <span className="badge badge-xs">Low / daylight</span>
+            <span className="badge badge-sm">Low / daylight</span>
           )}
           <span className="ml-auto">
             <CountdownBadge
@@ -108,37 +108,37 @@ export default function ISSPassPrediction({ latitude, longitude, timezone, eleva
         </div>
         <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
           <div>
-            <p className="text-base-content/50 text-xs">Rises</p>
+            <p className="text-base-content/60 text-xs">Rises</p>
             <p className="font-mono font-semibold">{fmtTime(new Date(next.startMs), timezone)}</p>
-            <p className="text-base-content/50 text-xs">{fmtShortDate(new Date(next.startMs))}</p>
+            <p className="text-base-content/60 text-xs">{fmtShortDate(new Date(next.startMs))}</p>
           </div>
           <div>
-            <p className="text-base-content/50 text-xs">Ends</p>
+            <p className="text-base-content/60 text-xs">Ends</p>
             <p className="font-mono font-semibold">{fmtTime(new Date(next.endMs), timezone)}</p>
-            <p className="text-base-content/50 text-xs">{fmtShortDate(new Date(next.endMs))}</p>
+            <p className="text-base-content/60 text-xs">{fmtShortDate(new Date(next.endMs))}</p>
           </div>
           <div>
-            <p className="text-base-content/50 text-xs">Max elev</p>
+            <p className="text-base-content/60 text-xs">Max elev</p>
             <p className="font-mono font-semibold">{next.maxElevDeg}°</p>
           </div>
           <div>
-            <p className="text-base-content/50 text-xs">Duration</p>
+            <p className="text-base-content/60 text-xs">Duration</p>
             <p className="font-mono font-semibold">{next.durationMin} min</p>
           </div>
           <div>
-            <p className="text-base-content/50 text-xs">Closest</p>
+            <p className="text-base-content/60 text-xs">Closest</p>
             <p className="font-mono font-semibold">{next.closestKm} km</p>
           </div>
           <div>
-            <p className="text-base-content/50 text-xs">Sky at peak</p>
+            <p className="text-base-content/60 text-xs">Sky at peak</p>
             <p className="text-xs font-medium">{next.observerSunAlt < -12 ? "Night" : next.observerSunAlt < -6 ? "Twilight" : next.observerSunAlt < 0 ? "Dusk" : "Daylight"} ({next.observerSunAlt}°)</p>
           </div>
           <div className="col-span-2">
-            <p className="text-base-content/50 text-xs">ISS sunlight</p>
-            <p className={`text-xs font-medium ${next.issSunlit ? "text-primary" : "text-base-content/40"}`}>{next.issSunlit ? "Sunlit — reflects light" : "In Earth's shadow"}</p>
+            <p className="text-base-content/60 text-xs">ISS sunlight</p>
+            <p className={`text-xs font-medium ${next.issSunlit ? "text-primary" : "text-base-content/60"}`}>{next.issSunlit ? "Sunlit — reflects light" : "In Earth's shadow"}</p>
           </div>
         </div>
-        <p className="text-base-content/40 text-xs mt-2">
+        <p className="text-base-content/60 text-xs mt-2">
           {next.visible
             ? "Look up! Dark sky + sunlit station = naked-eye visible."
             : next.issSunlit
@@ -149,13 +149,13 @@ export default function ISSPassPrediction({ latitude, longitude, timezone, eleva
       </div>
 
       <div className="card border border-base-content/5 bg-base-200 p-4">
-        <p className="text-base-content/50 text-xs font-medium uppercase tracking-wider mb-2">
+        <p className="text-base-content/60 text-xs font-medium uppercase tracking-wider mb-2">
           Passes — 7 days ({visibleCount} visible)
         </p>
         <div className="overflow-x-auto">
           <table className="table table-xs w-full">
             <thead>
-              <tr className="text-base-content/40 text-[10px] uppercase">
+              <tr className="text-base-content/60 text-xs uppercase">
                 <th>#</th><th>Date</th><th>Start</th><th>End</th><th>Elev</th><th>Sky</th><th>ISS</th><th>Dur</th>
               </tr>
             </thead>
@@ -168,14 +168,14 @@ export default function ISSPassPrediction({ latitude, longitude, timezone, eleva
                   <td className="font-mono">{fmtTime(new Date(p.endMs), timezone)}</td>
                   <td>{p.maxElevDeg}°</td>
                   <td>{p.observerSunAlt < -12 ? "Night" : p.observerSunAlt < -6 ? "Twilight" : "Day"}</td>
-                  <td className={p.issSunlit ? "text-primary" : "text-base-content/40"}>{p.issSunlit ? "lit" : "eclipse"}</td>
+                  <td className={p.issSunlit ? "text-primary" : "text-base-content/60"}>{p.issSunlit ? "lit" : "eclipse"}</td>
                   <td>{p.durationMin}m</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <p className="text-base-content/30 text-[10px] mt-2">SGP4 propagation from CelesTrak TLE · elev ≥10° · visible = dark sky + sunlit station.</p>
+        <p className="text-base-content/60 text-xs mt-2">SGP4 propagation from CelesTrak TLE · elev ≥10° · visible = dark sky + sunlit station.</p>
       </div>
     </div>
   );

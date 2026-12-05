@@ -11,6 +11,8 @@ import {
 } from "../display";
 import { drawPhaseDisc } from "../phase";
 import { horizonDim } from "../horizon";
+import { alpha as withAlpha } from "@/utils/chartPalette";
+import { skyPalette } from "../skyPalette";
 import SkyFullscreenButton from "../SkyFullscreenButton";
 import type {
   SkyConstellation,
@@ -304,6 +306,7 @@ function drawPill(
   text: string,
   align: "left" | "center" | "right",
 ) {
+  const sky = skyPalette();
   ctx.font = "600 11px 'JetBrains Mono', monospace";
   const width = ctx.measureText(text).width + 16;
   const height = 20;
@@ -311,12 +314,12 @@ function drawPill(
     align === "center" ? x - width / 2 : align === "right" ? x - width : x;
   const top = y - height / 2;
   roundRectPath(ctx, left, top, width, height, 10);
-  ctx.fillStyle = "rgba(2,6,23,0.62)";
+  ctx.fillStyle = withAlpha(sky.base, 62);
   ctx.fill();
-  ctx.strokeStyle = "rgba(148,163,184,0.25)";
+  ctx.strokeStyle = withAlpha(sky.constellation, 25);
   ctx.lineWidth = 1;
   ctx.stroke();
-  ctx.fillStyle = "rgba(226,232,240,0.9)";
+  ctx.fillStyle = withAlpha(sky.moon, 90);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(text, left + width / 2, top + height / 2 + 0.5);
@@ -328,7 +331,8 @@ function drawRadiantMarker(
   x: number,
   y: number,
 ) {
-  ctx.strokeStyle = "rgba(251,146,60,0.9)";
+  const sky = skyPalette();
+  ctx.strokeStyle = withAlpha(sky.radiant, 90);
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.arc(x, y, 3, 0, Math.PI * 2);
@@ -361,6 +365,7 @@ function drawTooltip(
   width: number,
   height: number,
 ) {
+  const sky = skyPalette();
   ctx.font = "600 11px 'DM Sans', sans-serif";
   const titleWidth = ctx.measureText(hit.name).width;
   ctx.font = "9px 'JetBrains Mono', monospace";
@@ -380,18 +385,18 @@ function drawTooltip(
   top = clamp(top, 6, Math.max(6, height - boxHeight - 6));
 
   roundRectPath(ctx, left, top, boxWidth, boxHeight, 8);
-  ctx.fillStyle = "rgba(15,23,42,0.96)";
+  ctx.fillStyle = withAlpha(sky.base200, 96);
   ctx.fill();
-  ctx.strokeStyle = "rgba(148,163,184,0.3)";
+  ctx.strokeStyle = withAlpha(sky.constellation, 30);
   ctx.lineWidth = 1;
   ctx.stroke();
 
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
-  ctx.fillStyle = "rgba(253,230,138,0.98)";
+  ctx.fillStyle = withAlpha(sky.star, 98);
   ctx.font = "600 11px 'DM Sans', sans-serif";
   ctx.fillText(hit.name, left + padX, top + padY);
-  ctx.fillStyle = "rgba(148,163,184,0.95)";
+  ctx.fillStyle = withAlpha(sky.constellation, 95);
   ctx.font = "9px 'JetBrains Mono', monospace";
   ctx.fillText(hit.detail, left + padX, top + padY + 11 + gap);
 }
@@ -935,6 +940,7 @@ export default function SkyImmersiveView({
       if (!ctx) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
+      const pal = skyPalette();
 
       // Horizon and altitude rings.
       const strokeCircle = (
@@ -969,13 +975,13 @@ export default function SkyImmersiveView({
       };
 
       if (layers.horizon) {
-        strokeCircle(0, "rgba(251,191,36,0.32)", null);
+        strokeCircle(0, withAlpha(pal.planet, 32), null);
 
         // Cardinal marks on the horizon.
         ctx.font = "600 10px 'JetBrains Mono', monospace";
         ctx.textAlign = "center";
         ctx.textBaseline = "bottom";
-        ctx.fillStyle = "rgba(251,191,36,0.72)";
+        ctx.fillStyle = withAlpha(pal.planet, 72);
         for (const [label, az] of [
           ["N", 0],
           ["E", 90],
@@ -988,13 +994,13 @@ export default function SkyImmersiveView({
       }
 
       if (layers.grid) {
-        strokeCircle(30, "rgba(148,163,184,0.12)", [2, 6]);
-        strokeCircle(60, "rgba(148,163,184,0.12)", [2, 6]);
-        strokeCircle(-30, "rgba(148,163,184,0.06)", [2, 6]);
-        strokeCircle(-60, "rgba(148,163,184,0.06)", [2, 6]);
+        strokeCircle(30, withAlpha(pal.constellation, 12), [2, 6]);
+        strokeCircle(60, withAlpha(pal.constellation, 12), [2, 6]);
+        strokeCircle(-30, withAlpha(pal.constellation, 6), [2, 6]);
+        strokeCircle(-60, withAlpha(pal.constellation, 6), [2, 6]);
 
         // Azimuth great circles through the zenith every 45°.
-        ctx.strokeStyle = "rgba(148,163,184,0.09)";
+        ctx.strokeStyle = withAlpha(pal.constellation, 9);
         ctx.lineWidth = 1;
         ctx.setLineDash([2, 6]);
         for (let az = 0; az < 360; az += 45) {
@@ -1021,7 +1027,7 @@ export default function SkyImmersiveView({
         }
 
         // Continue the spokes below the horizon at a fainter weight.
-        ctx.strokeStyle = "rgba(148,163,184,0.045)";
+        ctx.strokeStyle = withAlpha(pal.constellation, 4.5);
         for (let az = 0; az < 360; az += 45) {
           let previous: { x: number; y: number } | null = null;
           for (let alt = 0; alt >= -90; alt -= 3) {
@@ -1060,10 +1066,10 @@ export default function SkyImmersiveView({
             continue;
           }
           if (previous) {
-            ctx.strokeStyle =
-              !previous.up && position[2] < 0
-                ? "rgba(56,189,248,0.12)"
-                : "rgba(56,189,248,0.32)";
+            ctx.strokeStyle = withAlpha(
+              pal.ecliptic,
+              !previous.up && position[2] < 0 ? 12 : 32,
+            );
             ctx.beginPath();
             ctx.moveTo(previous.x, previous.y);
             ctx.lineTo(point.x, point.y);
@@ -1097,7 +1103,7 @@ export default function SkyImmersiveView({
               x: point.x + 7,
               y: point.y - 5,
               font: "10px 'DM Sans', sans-serif",
-              color: "rgba(253,230,138,0.92)",
+              color: withAlpha(pal.star, 92),
               priority: 78 - star.mag * 8,
               align: "left",
               baseline: "middle",
@@ -1128,7 +1134,7 @@ export default function SkyImmersiveView({
               x: point.x + 7,
               y: point.y + 4,
               font: "9px 'JetBrains Mono', monospace",
-              color: "rgba(167,139,250,0.85)",
+              color: withAlpha(pal.dso, 85),
               priority: isMessier ? 46 : 40,
               align: "left",
               baseline: "middle",
@@ -1159,13 +1165,13 @@ export default function SkyImmersiveView({
               angle,
               body.kind === "moon"
                 ? {
-                    dark: "rgba(30,41,59,0.95)",
-                    light: "rgba(226,232,240,0.98)",
-                    outline: "rgba(148,163,184,0.35)",
+                    dark: withAlpha(pal.base300, 95),
+                    light: withAlpha(pal.moon, 98),
+                    outline: withAlpha(pal.constellation, 35),
                   }
                 : {
-                    dark: "rgba(30,41,59,0.92)",
-                    light: "rgba(251,191,36,1)",
+                    dark: withAlpha(pal.base300, 92),
+                    light: pal.planet,
                   },
             );
           }
@@ -1190,7 +1196,7 @@ export default function SkyImmersiveView({
               x: point.x + 12,
               y: point.y + 1,
               font: "600 11px 'DM Sans', sans-serif",
-              color: "rgba(251,191,36,0.96)",
+              color: withAlpha(pal.planet, 96),
               priority: body.kind === "planet" ? 96 : 100,
               align: "left",
               baseline: "middle",
@@ -1221,7 +1227,7 @@ export default function SkyImmersiveView({
               x: point.x + 11,
               y: point.y - 4,
               font: "10px 'DM Sans', sans-serif",
-              color: "rgba(251,146,60,0.9)",
+              color: withAlpha(pal.radiant, 90),
               priority: 60,
               align: "left",
               baseline: "middle",
@@ -1240,7 +1246,7 @@ export default function SkyImmersiveView({
             x: point.x,
             y: point.y - 8,
             font: "10px 'DM Sans', sans-serif",
-            color: "rgba(148,163,184,0.72)",
+            color: withAlpha(pal.constellation, 72),
             priority: 32,
             align: "center",
             baseline: "bottom",
@@ -1263,7 +1269,7 @@ export default function SkyImmersiveView({
         ctx.textBaseline = label.baseline;
         ctx.lineJoin = "round";
         ctx.lineWidth = 3;
-        ctx.strokeStyle = "rgba(2,6,23,0.88)";
+        ctx.strokeStyle = withAlpha(pal.base, 88);
         ctx.strokeText(label.text, label.x, label.y);
         ctx.fillStyle = label.color;
         ctx.fillText(label.text, label.x, label.y);
@@ -1277,7 +1283,7 @@ export default function SkyImmersiveView({
       if (activeSelection) {
         const selected = hits.find((hit) => hit.id === activeSelection);
         if (selected) {
-          ctx.strokeStyle = "rgba(251,191,36,0.9)";
+          ctx.strokeStyle = withAlpha(pal.planet, 90);
           ctx.lineWidth = 1.5;
           ctx.beginPath();
           ctx.arc(
@@ -1327,9 +1333,9 @@ export default function SkyImmersiveView({
             ctx.lineTo(-6, 8);
             ctx.lineTo(-6, -8);
             ctx.closePath();
-            ctx.fillStyle = "rgba(251,191,36,0.95)";
+            ctx.fillStyle = withAlpha(pal.planet, 95);
             ctx.fill();
-            ctx.strokeStyle = "rgba(2,6,23,0.85)";
+            ctx.strokeStyle = withAlpha(pal.base, 85);
             ctx.lineWidth = 1;
             ctx.stroke();
             ctx.restore();
@@ -1338,7 +1344,7 @@ export default function SkyImmersiveView({
       }
 
       // Crosshair and HUD.
-      ctx.strokeStyle = "rgba(251,191,36,0.5)";
+      ctx.strokeStyle = withAlpha(pal.planet, 50);
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.arc(width / 2, height / 2, 7, 0, Math.PI * 2);
@@ -1580,7 +1586,7 @@ export default function SkyImmersiveView({
     <div className={fullscreen ? "h-full" : undefined}>
       <div
         ref={wrapRef}
-        className={`relative w-full touch-none overflow-hidden border-amber-200/10 bg-slate-950 select-none ${
+        className={`relative w-full touch-none overflow-hidden border-base-content/10 bg-base-100 select-none ${
           fullscreen ? "h-full rounded-none border-0" : "rounded-xl border"
         }`}
         style={
@@ -1641,11 +1647,11 @@ export default function SkyImmersiveView({
         />
 
         <div className="pointer-events-none absolute top-12 left-3 flex max-w-[60%] flex-col gap-1">
-          <span className="w-fit rounded-full bg-slate-950/65 px-2.5 py-1 text-[10px] font-medium tracking-wide text-slate-300/90 backdrop-blur">
+          <span className="w-fit rounded-full bg-base-100/65 px-2.5 py-1 text-xs font-medium tracking-wide text-base-content/90 backdrop-blur">
             {sensorStatusText}
           </span>
           {webglError && (
-            <span className="w-fit rounded-full bg-amber-950/80 px-2.5 py-1 text-[10px] font-medium text-amber-200 backdrop-blur">
+            <span className="w-fit rounded-full bg-warning/15 px-2.5 py-1 text-xs font-medium text-warning backdrop-blur">
               WebGL2 unavailable — labels only
             </span>
           )}
@@ -1668,10 +1674,10 @@ export default function SkyImmersiveView({
               orientation.status === "insecure" ||
               orientation.status === "requesting"
             }
-            className={`pointer-events-auto inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-medium backdrop-blur transition-colors active:scale-95 disabled:opacity-40 ${
+            className={`pointer-events-auto inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium backdrop-blur transition-colors active:scale-95 disabled:opacity-40 ${
               compassOn
-                ? "border-amber-300/60 bg-amber-300/10 text-amber-200"
-                : "border-slate-700/80 bg-slate-900/80 text-slate-200 hover:bg-slate-800"
+                ? "border-accent/60 bg-accent/10 text-accent"
+                : "border-base-content/20 bg-base-200/80 text-base-content hover:bg-base-300"
             }`}
           >
             <Compass className="h-3.5 w-3.5" />
@@ -1688,7 +1694,7 @@ export default function SkyImmersiveView({
             type="button"
             onClick={() => zoom(1.2)}
             aria-label="Zoom out"
-            className="pointer-events-auto inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-700/80 bg-slate-900/80 text-slate-200 backdrop-blur transition-colors hover:bg-slate-800 active:scale-95"
+            className="pointer-events-auto inline-flex h-7 w-7 items-center justify-center rounded-full border border-base-content/20 bg-base-200/80 text-base-content backdrop-blur transition-colors hover:bg-base-300 active:scale-95"
           >
             <ZoomOut className="h-3.5 w-3.5" />
           </button>
@@ -1696,7 +1702,7 @@ export default function SkyImmersiveView({
             type="button"
             onClick={() => zoom(0.8)}
             aria-label="Zoom in"
-            className="pointer-events-auto inline-flex h-7 w-7 items-center justify-center rounded-full border border-slate-700/80 bg-slate-900/80 text-slate-200 backdrop-blur transition-colors hover:bg-slate-800 active:scale-95"
+            className="pointer-events-auto inline-flex h-7 w-7 items-center justify-center rounded-full border border-base-content/20 bg-base-200/80 text-base-content backdrop-blur transition-colors hover:bg-base-300 active:scale-95"
           >
             <ZoomIn className="h-3.5 w-3.5" />
           </button>
@@ -1705,7 +1711,7 @@ export default function SkyImmersiveView({
             type="button"
             onClick={reset}
             aria-label="Reset view"
-            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-slate-700/80 bg-slate-900/80 px-3 py-1.5 text-[11px] font-medium text-slate-200 backdrop-blur transition-colors hover:bg-slate-800 active:scale-95"
+            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-base-content/20 bg-base-200/80 px-3 py-1.5 text-xs font-medium text-base-content backdrop-blur transition-colors hover:bg-base-300 active:scale-95"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Reset
@@ -1721,7 +1727,7 @@ export default function SkyImmersiveView({
       </div>
 
       {!fullscreen && (
-        <p className="text-base-content/40 mt-2 text-center text-[11px] leading-relaxed">
+        <p className="text-base-content/60 mt-2 text-center text-xs leading-relaxed">
           Point your phone at the sky and tap <strong>Use compass</strong> to
           follow the device. Drag to look around, pinch or scroll to zoom, and
           tap a dot to identify it.

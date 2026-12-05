@@ -73,24 +73,26 @@ export default function WeeklyForecast() {
   };
 
   return (
-    <div className="border-base-content/5 bg-base-200 relative rounded-xl border p-5">
+    <div className="card relative border border-base-content/10 bg-base-200">
       {error && (
-        <ErrorRetry message={(error as Error).message || "Failed to load weekly forecast."} onRetry={() => mutate?.()} />
+        <div className="card-body p-5">
+          <ErrorRetry message={(error as Error).message || "Failed to load weekly forecast."} onRetry={() => mutate?.()} />
+        </div>
       )}
 
       {isLoading && (
         <div className="absolute inset-0">
-          <div className="skeleton h-full w-full rounded-xl"></div>
+          <div className="skeleton h-full w-full rounded-box"></div>
         </div>
       )}
 
       {data && (
-        <div>
+        <div className="card-body p-5">
           <div className="mb-4 flex items-center justify-between">
             <h3 className="text-base-content text-lg font-semibold">
               14-Day Forecast
             </h3>
-            <span className="text-base-content/30 hidden sm:inline text-xs">← scroll →</span>
+            <span className="text-base-content/60 hidden sm:inline text-xs">← scroll →</span>
           </div>
 
           <div className="scrollbar-thin flex snap-x snap-mandatory gap-3 overflow-x-auto pb-4 pt-2 px-2 scroll-pb-2"
@@ -107,7 +109,7 @@ export default function WeeklyForecast() {
                   "bg-primary/10 border-primary/40 ring-1 ring-primary/30 shadow-md z-10 opacity-100";
               } else if (dayLabel === "Yesterday") {
                 focusClasses =
-                  "bg-transparent border-base-content/10 border-dashed opacity-40 grayscale-[0.8]";
+                  "bg-base-300/40 border-base-content/5 border-dashed text-base-content/60";
               } else if (dayLabel === "Tomorrow") {
                 focusClasses = "bg-base-300 border-base-content/10 opacity-100";
               } else {
@@ -122,7 +124,7 @@ export default function WeeklyForecast() {
                     focusClasses
                   )}
                 >
-                  <p className="text-base-content/50 text-xs">
+                  <p className="text-base-content/60 text-xs">
                     {fmtDateShortFromISO(date)}
                   </p>
                   <p
@@ -166,7 +168,7 @@ export default function WeeklyForecast() {
                     <span className="font-mono text-xs">
                       {precipitationProbability?.[index]}%
                     </span>
-                    <span className="text-base-content/40 text-xs">Rain</span>
+                    <span className="text-base-content/60 text-xs">Rain</span>
                   </div>
                   {(precipitationSum?.[index] ?? 0) > 0 && (
                     <div className="mt-0.5 flex items-center gap-1">

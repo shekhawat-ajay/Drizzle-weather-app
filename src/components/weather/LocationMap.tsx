@@ -76,15 +76,13 @@ export default function LocationMap() {
   const tile = TILE_LAYERS[activeTile];
 
   return (
-    <div className="bg-base-200 overflow-hidden rounded-xl">
-      <div className="flex items-center gap-2 px-5 pt-4 pb-2">
+    <div className="card overflow-hidden border border-base-content/10 bg-base-200">
+      <div className="card-body gap-0 p-5">
         <h3 className="text-base-content text-lg font-semibold tracking-tight">
           Location
         </h3>
-      </div>
-      <div className="px-3 pb-3">
         <div
-          className="relative overflow-hidden rounded-lg"
+          className="relative mt-3 overflow-hidden rounded-lg"
           style={{ height: 350 }}
         >
           <MapContainer
@@ -107,7 +105,7 @@ export default function LocationMap() {
               <Popup>
                 <span className="font-semibold">{name}</span>
                 {state && `, ${state}`}
-                {country && ` — ${country}`}
+                {country && `, ${country}`}
               </Popup>
             </Marker>
           </MapContainer>
@@ -116,7 +114,7 @@ export default function LocationMap() {
           <div className="absolute top-2 left-2 z-[400]">
             <button
               onClick={() => setShowPicker((v) => !v)}
-              className="btn btn-sm shadow-lg backdrop-blur-sm"
+              className="btn btn-sm min-h-11 border-base-content/20 bg-base-200 shadow-lg"
             >
               <Layers className="size-3.5" />
               {activeTile}

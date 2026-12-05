@@ -11,8 +11,32 @@
   --animate-fade-in: fade-in 0.2s var(--ease-out-strong) both;
   --animate-twinkle: twinkle 3s ease-in-out infinite;
   --animate-float: float 6s ease-in-out infinite;
-  --animate-pulse-soft: pulse-soft 2s ease-in-out infinite;
   --animate-orbit: orbit 20s linear infinite;
+
+  /* ─── Data-encoding tokens ───
+     Stars, planets, AQI bands and UV levels are data, not UI chrome, so they
+     stay identical in both themes. Every value clears 4.5:1 on base-100. */
+  --color-sky-star: oklch(94% 0.12 95);
+  --color-sky-planet: oklch(83% 0.16 80);
+  --color-sky-moon: oklch(91% 0.02 250);
+  --color-sky-dso: oklch(76% 0.15 295);
+  --color-sky-radiant: oklch(76% 0.16 55);
+  --color-sky-constellation: oklch(74% 0.03 250);
+  --color-sky-ecliptic: oklch(76% 0.13 230);
+
+  --color-aqi-good: oklch(74% 0.15 155);
+  --color-aqi-fair: oklch(80% 0.15 120);
+  --color-aqi-moderate: oklch(83% 0.15 95);
+  --color-aqi-poor: oklch(76% 0.16 60);
+  --color-aqi-very-poor: oklch(70% 0.19 28);
+  --color-aqi-severe: oklch(68% 0.21 20);
+  --color-aqi-hazardous: oklch(72% 0.17 330);
+
+  --color-uv-low: oklch(74% 0.15 155);
+  --color-uv-moderate: oklch(83% 0.15 95);
+  --color-uv-high: oklch(76% 0.16 60);
+  --color-uv-very-high: oklch(70% 0.19 28);
+  --color-uv-extreme: oklch(72% 0.17 330);
 }
 
 @keyframes fade-in {
@@ -56,16 +80,6 @@
   }
 }
 
-@keyframes pulse-soft {
-  0%,
-  100% {
-    opacity: 0.6;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
 @keyframes orbit {
   from {
     transform: rotate(0deg) translateX(40px) rotate(0deg);
@@ -80,7 +94,7 @@
   .animate-fade-in {
     animation: fade-in-flat 0.2s ease both;
   }
-  /* Decorative movement loops off; opacity loops (twinkle, pulse-soft) stay */
+  /* Decorative movement loops off; opacity loops (twinkle) stay */
   .animate-float,
   .animate-orbit {
     animation: none;
@@ -93,6 +107,20 @@
   }
 }
 
+@layer base {
+  /* Avoid single-word last lines in paragraphs and ragged headings.
+     Supported in Chrome/Safari; ignored harmlessly elsewhere. */
+  p {
+    text-wrap: pretty;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
+}
+
 /* ─── Sky view fullscreen (native Fullscreen API) ─── */
 .sky-fullscreen:-webkit-full-screen {
   position: fixed;
@@ -101,7 +129,7 @@
   height: 100vh;
   margin: 0;
   padding: 0;
-  background: #020617;
+  background: var(--color-base-100);
 }
 
 .sky-fullscreen:fullscreen {
@@ -112,11 +140,11 @@
   height: 100dvh;
   margin: 0;
   padding: 0;
-  background: #020617;
+  background: var(--color-base-100);
 }
 
 .sky-fullscreen:fullscreen::backdrop {
-  background: #020617;
+  background: var(--color-base-100);
 }
 
 /* Largest square that fits the viewport, used by the top-down chart in
@@ -152,7 +180,7 @@ body.sky-fullscreen-fallback .animate-fade-in {
   --color-base-300: oklch(23% 0.022 264);
   --color-base-content: oklch(93% 0.005 250);
   --color-primary: oklch(62% 0.19 260);
-  --color-primary-content: oklch(97% 0.01 255);
+  --color-primary-content: oklch(18% 0.02 260);
   --color-secondary: oklch(55% 0.04 260);
   --color-secondary-content: oklch(95% 0.01 260);
   --color-accent: oklch(65% 0.18 250);
@@ -186,8 +214,8 @@ body.sky-fullscreen-fallback .animate-fade-in {
   --color-base-200: oklch(16% 0.038 285);
   --color-base-300: oklch(22% 0.032 285);
   --color-base-content: oklch(93% 0.01 285);
-  --color-primary: oklch(66% 0.19 285);
-  --color-primary-content: oklch(98% 0.01 285);
+  --color-primary: oklch(70% 0.18 285);
+  --color-primary-content: oklch(20% 0.03 285);
   --color-secondary: oklch(58% 0.08 285);
   --color-secondary-content: oklch(96% 0.01 285);
   --color-accent: oklch(77% 0.16 75);
@@ -200,9 +228,17 @@ body.sky-fullscreen-fallback .animate-fade-in {
   --color-warning-content: oklch(18% 0.02 75);
 }
 
+/* daisyUI keeps a noise-texture URL on buttons and badges even when
+   --noise is 0. It never paints, but contrast checks read it as a foreign
+   background. Drop the image so the real surface color is measured. */
+.btn,
+.badge {
+  background-image: none;
+}
+
 /* ─── Theme transition ─── */
 [data-app-theme] {
   transition:
-    background-color 0.5s ease,
-    color 0.3s ease;
+    background-color 0.2s ease,
+    color 0.15s ease;
 }

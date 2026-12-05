@@ -58,7 +58,7 @@ export default function SkyControls({
   return (
     <section
       aria-label="Sky display controls"
-      className="border-base-content/10 bg-base-300/50 mb-3 rounded-xl border p-3"
+      className="mb-3 border-b border-base-content/10 pb-3"
     >
       <div className="flex flex-wrap items-center justify-center gap-1.5">
         {LAYER_TOGGLES.map(({ key, label }) => {
@@ -69,10 +69,10 @@ export default function SkyControls({
               type="button"
               aria-pressed={active}
               onClick={() => onToggleLayer(key)}
-              className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors active:scale-95 ${
+              className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors active:scale-95 ${
                 active
                   ? "border-primary/40 bg-primary/15 text-primary"
-                  : "border-base-content/10 text-base-content/45 hover:text-base-content"
+                  : "border-base-content/10 text-base-content/60 hover:text-base-content"
               }`}
             >
               {label}
@@ -83,13 +83,13 @@ export default function SkyControls({
 
       <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="flex shrink-0 items-baseline gap-2 sm:w-48">
-          <span className="text-base-content/80 font-mono text-[11px]">
+          <span className="text-base-content/80 font-mono text-xs">
             {dateText} · {timeText}
           </span>
           <span
-            className={`rounded-full px-1.5 py-0.5 font-mono text-[9px] ${
+            className={`rounded-full px-1.5 py-0.5 font-mono text-xs ${
               offsetMinutes === 0
-                ? "bg-base-content/10 text-base-content/50"
+                ? "bg-base-content/10 text-base-content/60"
                 : "bg-primary/15 text-primary"
             }`}
           >
@@ -117,7 +117,7 @@ export default function SkyControls({
             type="button"
             aria-pressed={playing}
             onClick={() => onPlayingChange(!playing)}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-medium transition-colors active:scale-95 ${
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors active:scale-95 ${
               playing
                 ? "border-primary/50 bg-primary/15 text-primary"
                 : "border-base-content/10 text-base-content/60 hover:text-base-content"
@@ -133,7 +133,7 @@ export default function SkyControls({
           <button
             type="button"
             onClick={onResetTime}
-            className="border-base-content/10 text-base-content/60 hover:text-base-content inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-medium transition-colors active:scale-95"
+            className="border-base-content/10 text-base-content/60 hover:text-base-content inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors active:scale-95"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Now
@@ -146,9 +146,9 @@ export default function SkyControls({
           type="button"
           aria-pressed={nightMode}
           onClick={() => onNightModeChange(!nightMode)}
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-medium transition-colors active:scale-95 ${
+          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors active:scale-95 ${
             nightMode
-              ? "border-red-400/40 bg-red-400/10 text-red-300"
+              ? "border-error/40 bg-error/10 text-error"
               : "border-base-content/10 text-base-content/60 hover:text-base-content"
           }`}
         >
@@ -156,7 +156,7 @@ export default function SkyControls({
           Night mode
         </button>
 
-        <label className="text-base-content/50 flex items-center gap-2 text-[10px]">
+        <label className="text-base-content/60 flex items-center gap-2 text-xs">
           Dim
           <input
             type="range"
@@ -168,12 +168,12 @@ export default function SkyControls({
             aria-label="Sky brightness"
             className="range range-xs range-primary w-24"
           />
-          <span className="text-base-content/70 w-7 font-mono text-[10px]">
+          <span className="text-base-content/70 w-7 font-mono text-xs">
             {Math.round(dim * 100)}%
           </span>
         </label>
 
-        <span className="text-base-content/35 font-mono text-[9px]">
+        <span className="text-base-content/60 font-mono text-xs">
           ±7 days · 5 min steps · play = 15 min per tick
         </span>
       </div>

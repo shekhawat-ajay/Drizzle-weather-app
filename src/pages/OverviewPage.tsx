@@ -69,13 +69,13 @@ export default function OverviewPage() {
 
       {/* Upcoming — consolidated: Season + Solar & Lunar eclipses */}
       <div className="col-span-12">
-        <div className="card bg-base-200 border border-base-content/5 p-5">
+        <section aria-label="Upcoming">
           <SectionHeader
             icon={CalendarDays}
             label="Upcoming"
             color="text-primary"
           />
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
             <AstroCard
               icon={CalendarDays}
               title="Next Season"
@@ -97,7 +97,7 @@ export default function OverviewPage() {
             {nextSolar ? (
               <AstroCard
                 icon={Eclipse}
-                title={`Solar — ${nextSolar.type}`}
+                title={`Solar: ${nextSolar.type}`}
                 value={nextSolar.peak.toLocaleDateString("en-US", {
                   month: "short",
                   day: "numeric",
@@ -114,13 +114,13 @@ export default function OverviewPage() {
               />
             ) : (
               <div className="card border border-base-content/5 bg-base-300 p-5 items-center justify-center">
-                <p className="text-base-content/40 text-sm">No upcoming solar eclipse</p>
+                <p className="text-base-content/60 text-sm">No upcoming solar eclipse</p>
               </div>
             )}
             {nextLunar ? (
               <AstroCard
                 icon={Eclipse}
-                title={`Lunar — ${nextLunar.type}`}
+                title={`Lunar: ${nextLunar.type}`}
                 value={nextLunar.peak.toLocaleDateString("en-US", {
                   month: "short",
                   day: "numeric",
@@ -137,11 +137,11 @@ export default function OverviewPage() {
               />
             ) : (
               <div className="card border border-base-content/5 bg-base-300 p-5 items-center justify-center">
-                <p className="text-base-content/40 text-sm">No upcoming lunar eclipse</p>
+                <p className="text-base-content/60 text-sm">No upcoming lunar eclipse</p>
               </div>
             )}
           </div>
-        </div>
+        </section>
       </div>
 
       {/* Planetary Events Timeline */}

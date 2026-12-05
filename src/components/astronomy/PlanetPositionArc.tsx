@@ -11,6 +11,7 @@ import type {
 import type { CelestialStatus } from "@/types/celestial";
 import type { PlanetData } from "@/types/astronomy";
 import { fmtTime, fmtDurationMs } from "@/utils/formatters";
+import { arcTone, skyPalette } from "@/features/skymap/skyPalette";
 
 const PLANET_BODY_MAP: Record<string, Body> = {
   Mercury: Body.Mercury,
@@ -23,28 +24,17 @@ const PLANET_BODY_MAP: Record<string, Body> = {
 };
 
 const PLANET_THEME: CelestialTheme = {
-  bgGradient: "from-[#1e1b4b] to-[#0f172a]",
-  footerBorder: "border-primary/15",
-  tooltipBorder: "border-primary/20",
-  tooltipBg: "#0f172a",
+  ...arcTone("planet"),
   tooltipDot: "bg-primary",
-  tooltipText: "text-base-content/70",
-  arcStart: "#8b5cf6",
-  arcEnd: "#a78bfa",
-  activeDotFill: "#c4b5fd",
-  activeDotStroke: "#8b5cf6",
-  eventDotFill: "#6366f1",
-  subLabelColor: "#a78bfa",
-  transitColor: "rgba(139,92,246,0.4)",
   statusAbove: "text-primary font-semibold",
-  statusBelow: "text-base-content/40",
-  footerStatColor: "text-base-content/50",
-  footerStatDim: "text-base-content/40",
+  statusBelow: "text-base-content/60",
 };
 
 function planetIconDataUrl(planet: string): string {
   const letter = planet.charAt(0).toUpperCase();
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'><circle cx='14' cy='14' r='12' fill='%238b5cf6' stroke='white' stroke-width='1.5'/><text x='14' y='18' text-anchor='middle' font-size='12' font-family='sans-serif' font-weight='700' fill='white'>${letter}</text></svg>`;
+  const color = encodeURIComponent(skyPalette().dso);
+  const stroke = encodeURIComponent(skyPalette().text);
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'><circle cx='14' cy='14' r='12' fill='${color}' stroke='${stroke}' stroke-width='1.5'/><text x='14' y='18' text-anchor='middle' font-size='12' font-family='sans-serif' font-weight='700' fill='${stroke}'>${letter}</text></svg>`;
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 

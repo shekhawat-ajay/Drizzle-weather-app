@@ -55,7 +55,7 @@ export default function TonightStrip({ astronomyData, timezone }: TonightStripPr
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SectionHeader icon={Clock} label="Tonight at a glance" color="text-primary" />
         {nextFuture?.time ? (
-          <CountdownBadge target={nextFuture.time} label={nextFuture.label} className="badge-primary" />
+          <CountdownBadge target={nextFuture.time} label={nextFuture.label} className="badge-primary badge-outline" />
         ) : null}
       </div>
       <div className="scrollbar-thin flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2">
@@ -83,10 +83,7 @@ export default function TonightStrip({ astronomyData, timezone }: TonightStripPr
               </span>
               <p className="mt-1.5 text-xs font-medium">{e.label}</p>
               <p className="font-mono text-sm font-semibold">{fmtTime(e.time, timezone)}</p>
-              {e.hint ? <p className="text-base-content/40 text-[10px]">{e.hint}</p> : null}
-              {isNext ? (
-                <span className="mt-1 inline-block h-1 w-1 animate-pulse rounded-full bg-primary" />
-              ) : null}
+              {e.hint ? <p className="text-base-content/60 text-xs">{e.hint}</p> : null}
             </div>
           );
         })}

@@ -168,7 +168,7 @@ export default function TwilightTable({
                         style={{ zIndex: 50 }}
                         data-tip={r.tooltip}
                       >
-                        <Info className="w-3.5 h-3.5 text-base-content/40 hover:text-base-content/80 cursor-help transition-colors" />
+                        <Info className="w-3.5 h-3.5 text-base-content/60 hover:text-base-content/80 cursor-help transition-colors" />
                       </div>
                     </div>
                   </td>

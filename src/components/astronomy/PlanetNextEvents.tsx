@@ -106,9 +106,9 @@ export default function PlanetNextEvents({ planetName }: { planetName: string })
   if (!body || events.length === 0) return null;
 
   return (
-    <div className="card bg-base-200 border border-base-content/5 p-5">
+    <section aria-label={`Next events — ${planetName}`}>
       <SectionHeader icon={Orbit} label={`Next events — ${planetName}`} color="text-primary" />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
         {events.map((ev) => (
           <div key={`${ev.kind}-${ev.date.toISOString()}`} className="card border border-base-content/5 bg-base-300 p-4">
             <div className="flex items-center gap-2">
@@ -117,11 +117,11 @@ export default function PlanetNextEvents({ planetName }: { planetName: string })
               </span>
               <div className="min-w-0">
                 <p className="text-sm font-semibold leading-none">{ev.kind}</p>
-                <p className="text-base-content/50 text-xs">{fmtShortDate(ev.date)}</p>
+                <p className="text-base-content/60 text-xs">{fmtShortDate(ev.date)}</p>
               </div>
-              <span className={`ml-auto badge badge-xs shrink-0 ${kindBadge(ev.kind)}`}>{ev.viewing}</span>
+              <span className={`ml-auto badge badge-sm shrink-0 ${kindBadge(ev.kind)}`}>{ev.viewing}</span>
             </div>
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-base-content/60">
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-base-content/60">
               <span className="inline-flex items-center gap-1"><Sun size={10} className="text-accent" />{ev.elongation.toFixed(0)}°</span>
               {ev.magnitude != null ? (
                 <span className="inline-flex items-center gap-1"><Star size={10} />mag {ev.magnitude.toFixed(1)}</span>
@@ -134,6 +134,6 @@ export default function PlanetNextEvents({ planetName }: { planetName: string })
           </div>
         ))}
       </div>
-    </div>
+    </section>
   );
 }

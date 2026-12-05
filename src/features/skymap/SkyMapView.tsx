@@ -14,6 +14,8 @@ import {
 } from "./display";
 import { drawPhaseDisc } from "./phase";
 import { horizonDim } from "./horizon";
+import { alpha as withAlpha } from "@/utils/chartPalette";
+import { skyPalette } from "./skyPalette";
 import SkyFullscreenButton from "./SkyFullscreenButton";
 import type {
   SkyConstellation,
@@ -111,7 +113,7 @@ function prepareCanvas(
 
 /** Small "radiating" marker for a meteor-shower radiant. */
 function drawRadiant(ctx: CanvasRenderingContext2D, x: number, y: number) {
-  ctx.strokeStyle = "rgba(251,146,60,0.9)";
+  ctx.strokeStyle = withAlpha(skyPalette().radiant, 90);
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.arc(x, y, 3, 0, Math.PI * 2);
@@ -238,6 +240,7 @@ export default function SkyMapView({
     if (!canvas || size === 0) return;
     const ctx = prepareCanvas(canvas, size);
     if (!ctx) return;
+    const sky = skyPalette();
 
     const cx = size / 2;
     const cy = size / 2;
@@ -261,15 +264,15 @@ export default function SkyMapView({
 
     // Soft centre glow so the eye reads the zenith.
     const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
-    glow.addColorStop(0, "rgba(30,41,59,0.5)");
-    glow.addColorStop(1, "rgba(2,6,23,0)");
+    glow.addColorStop(0, withAlpha(sky.base300, 50));
+    glow.addColorStop(1, withAlpha(sky.base, 0));
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, size, size);
 
     if (layers.grid) {
       // Altitude rings at 30° and 60° above the horizon.
       ctx.setLineDash([2, 5]);
-      ctx.strokeStyle = "rgba(148,163,184,0.14)";
+      ctx.strokeStyle = withAlpha(sky.constellation, 14);
       ctx.lineWidth = 1;
       for (const alt of [30, 60]) {
         const rr = ((90 - alt) / 90) * R;
@@ -278,7 +281,7 @@ export default function SkyMapView({
         ctx.stroke();
       }
       // Fainter rings below the horizon.
-      ctx.strokeStyle = "rgba(148,163,184,0.07)";
+      ctx.strokeStyle = withAlpha(sky.constellation, 7);
       for (const alt of [-30, -60]) {
         const rr = R + Math.sqrt(-alt / 90) * UNDER;
         ctx.beginPath();
@@ -296,7 +299,7 @@ export default function SkyMapView({
       ctx.setLineDash([]);
 
       // Zenith tick.
-      ctx.strokeStyle = "rgba(148,163,184,0.24)";
+      ctx.strokeStyle = withAlpha(sky.constellation, 24);
       ctx.beginPath();
       ctx.moveTo(cx - 4, cy);
       ctx.lineTo(cx + 4, cy);
@@ -307,7 +310,7 @@ export default function SkyMapView({
 
     if (layers.horizon) {
       // Horizon.
-      ctx.strokeStyle = "rgba(251,191,36,0.35)";
+      ctx.strokeStyle = withAlpha(sky.planet, 35);
       ctx.beginPath();
       ctx.arc(cx, cy, R, 0, Math.PI * 2);
       ctx.stroke();
@@ -316,7 +319,7 @@ export default function SkyMapView({
       ctx.font = "11px 'JetBrains Mono', monospace";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillStyle = "rgba(251,191,36,0.7)";
+      ctx.fillStyle = withAlpha(sky.planet, 70);
       const cardinals: Array<[string, number]> = [
         ["N", 0],
         ["E", 90],
@@ -342,9 +345,7 @@ export default function SkyMapView({
         const b = eclipticPoints[i + 1];
         if (!a || !b) continue;
         const below = a.alt < 0 && b.alt < 0;
-        ctx.strokeStyle = below
-          ? "rgba(56,189,248,0.12)"
-          : "rgba(56,189,248,0.32)";
+        ctx.strokeStyle = withAlpha(sky.ecliptic, below ? 12 : 32);
         const [x1, y1] = project(a.alt, a.az);
         const [x2, y2] = project(b.alt, b.az);
         ctx.beginPath();
@@ -365,9 +366,7 @@ export default function SkyMapView({
             const b = stroke[i + 1];
             if (!a || !b) continue;
             const below = a.alt < 0 && b.alt < 0;
-            ctx.strokeStyle = below
-              ? "rgba(148,163,184,0.13)"
-              : "rgba(148,163,184,0.4)";
+            ctx.strokeStyle = withAlpha(sky.constellation, below ? 13 : 40);
             const [x1, y1] = project(a.alt, a.az);
             const [x2, y2] = project(b.alt, b.az);
             ctx.beginPath();
@@ -402,7 +401,7 @@ export default function SkyMapView({
         const alpha =
           (p.s.mag <= 2 ? 0.95 : p.s.mag <= 3 ? 0.8 : 0.6) *
           horizonDim(p.alt);
-        ctx.fillStyle = `rgba(253,230,138,${alpha})`;
+        ctx.fillStyle = withAlpha(sky.star, alpha * 100);
         ctx.beginPath();
         ctx.arc(x, y, sizePx, 0, Math.PI * 2);
         ctx.fill();
@@ -423,7 +422,7 @@ export default function SkyMapView({
             x: x + 6,
             y: y - 4,
             font: "10px 'DM Sans', sans-serif",
-            color: "rgba(253,230,138,0.9)",
+            color: withAlpha(sky.star, 90),
             priority: 72 - p.s.mag * 6,
             align: "left",
             baseline: "middle",
@@ -436,9 +435,7 @@ export default function SkyMapView({
     if (layers.dso) {
       for (const p of dsoPoints) {
         const [x, y] = project(p.alt, p.az);
-        ctx.strokeStyle = `rgba(167,139,250,${(
-          0.85 * horizonDim(p.alt)
-        ).toFixed(3)})`;
+        ctx.strokeStyle = withAlpha(sky.dso, 85 * horizonDim(p.alt));
         ctx.lineWidth = 1;
         const s = 3;
         ctx.beginPath();
@@ -469,7 +466,7 @@ export default function SkyMapView({
             x: x + 6,
             y: y + 3,
             font: "9px 'JetBrains Mono', monospace",
-            color: "rgba(167,139,250,0.8)",
+            color: withAlpha(sky.dso, 80),
             priority: isMessier ? 44 : 38,
             align: "left",
             baseline: "middle",
@@ -492,8 +489,8 @@ export default function SkyMapView({
           p.phaseFraction,
           sunAngleFor(p.alt, p.az),
           {
-            dark: "rgba(30,41,59,0.92)",
-            light: "rgba(251,191,36,1)",
+            dark: withAlpha(sky.base300, 92),
+            light: sky.planet,
           },
         );
         ctx.globalAlpha = 1;
@@ -513,7 +510,7 @@ export default function SkyMapView({
             x: x + 8,
             y: y + 1,
             font: "600 11px 'DM Sans', sans-serif",
-            color: "rgba(251,191,36,0.95)",
+            color: withAlpha(sky.planet, 95),
             priority: 95,
             align: "left",
             baseline: "middle",
@@ -526,7 +523,7 @@ export default function SkyMapView({
     if (layers.solarSystem && sun) {
       const [x, y] = project(sun.alt, sun.az);
       ctx.globalAlpha = horizonDim(sun.alt);
-      ctx.fillStyle = "rgba(251,191,36,0.95)";
+      ctx.fillStyle = withAlpha(sky.planet, 95);
       ctx.beginPath();
       ctx.arc(x, y, 7, 0, Math.PI * 2);
       ctx.fill();
@@ -546,7 +543,7 @@ export default function SkyMapView({
           x: x + 11,
           y: y + 1,
           font: "600 11px 'DM Sans', sans-serif",
-          color: "rgba(251,191,36,0.95)",
+          color: withAlpha(sky.planet, 95),
           priority: 100,
           align: "left",
           baseline: "middle",
@@ -566,9 +563,9 @@ export default function SkyMapView({
         moon.phaseFraction,
         sunAngleFor(moon.alt, moon.az),
         {
-          dark: "rgba(30,41,59,0.95)",
-          light: "rgba(226,232,240,0.98)",
-          outline: "rgba(148,163,184,0.35)",
+          dark: withAlpha(sky.base300, 95),
+          light: withAlpha(sky.moon, 98),
+          outline: withAlpha(sky.constellation, 35),
         },
       );
       ctx.globalAlpha = 1;
@@ -589,7 +586,7 @@ export default function SkyMapView({
           x: x + 9,
           y: y + 1,
           font: "600 11px 'DM Sans', sans-serif",
-          color: "rgba(226,232,240,0.95)",
+          color: withAlpha(sky.moon, 95),
           priority: 99,
           align: "left",
           baseline: "middle",
@@ -619,7 +616,7 @@ export default function SkyMapView({
             x: x + 10,
             y: y - 4,
             font: "10px 'DM Sans', sans-serif",
-            color: "rgba(251,146,60,0.9)",
+            color: withAlpha(sky.radiant, 90),
             priority: 58,
             align: "left",
             baseline: "middle",
@@ -638,7 +635,7 @@ export default function SkyMapView({
           x,
           y: y - 7,
           font: "10px 'DM Sans', sans-serif",
-          color: "rgba(148,163,184,0.72)",
+          color: withAlpha(sky.constellation, 72),
           priority: 50,
           align: "center",
           baseline: "bottom",
@@ -706,7 +703,7 @@ export default function SkyMapView({
       ctx.textBaseline = l.baseline;
       ctx.lineJoin = "round";
       ctx.lineWidth = 3;
-      ctx.strokeStyle = "rgba(2,6,23,0.9)";
+      ctx.strokeStyle = withAlpha(sky.base, 90);
       ctx.strokeText(l.text, spot[0], spot[1]);
       ctx.fillStyle = l.color;
       ctx.fillText(l.text, spot[0], spot[1]);
@@ -733,11 +730,12 @@ export default function SkyMapView({
     if (!canvas || size === 0) return;
     const ctx = prepareCanvas(canvas, size);
     if (!ctx) return;
+    const sky = skyPalette();
 
     const drawRing = (id: string): HitTarget | null => {
       const target = hitRef.current.find((t) => t.id === id);
       if (!target) return null;
-      ctx.strokeStyle = "rgba(251,191,36,0.9)";
+      ctx.strokeStyle = withAlpha(sky.planet, 90);
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.arc(target.x, target.y, Math.max(target.r + 2, 8), 0, Math.PI * 2);
@@ -773,19 +771,19 @@ export default function SkyMapView({
     by = Math.max(4, Math.min(by, size - bh - 4));
 
     roundRect(ctx, bx, by, bw, bh, 7);
-    ctx.fillStyle = "rgba(15,23,42,0.96)";
+    ctx.fillStyle = withAlpha(sky.base200, 96);
     ctx.fill();
-    ctx.strokeStyle = "rgba(148,163,184,0.3)";
+    ctx.strokeStyle = withAlpha(sky.constellation, 30);
     ctx.lineWidth = 1;
     ctx.stroke();
 
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
-    ctx.fillStyle = "rgba(253,230,138,0.98)";
+    ctx.fillStyle = withAlpha(sky.star, 98);
     ctx.font = "600 11px 'DM Sans', sans-serif";
     ctx.fillText(title, bx + padX, by + padY);
     if (sub) {
-      ctx.fillStyle = "rgba(148,163,184,0.95)";
+      ctx.fillStyle = withAlpha(sky.constellation, 95);
       ctx.font = "9px 'JetBrains Mono', monospace";
       ctx.fillText(sub, bx + padX, by + padY + 11 + gap);
     }
@@ -824,7 +822,7 @@ export default function SkyMapView({
       >
         <div
           ref={wrapRef}
-          className={`relative aspect-square w-full cursor-grab touch-none border-amber-200/10 bg-slate-950 active:cursor-grabbing ${
+          className={`relative aspect-square w-full cursor-grab touch-none border-base-content/10 bg-base-100 active:cursor-grabbing ${
             fullscreen ? "rounded-none border-0" : "rounded-xl border"
           }`}
           role="img"
@@ -887,7 +885,7 @@ export default function SkyMapView({
         )}
       </div>
       {!fullscreen && (
-        <p className="text-base-content/40 mt-2 text-center text-[11px]">
+        <p className="text-base-content/60 mt-2 text-center text-xs">
           {points.length} stars · {figures.length} constellations ·{" "}
           {dsoPoints.length} deep-sky objects · {planets.length} planets ·{" "}
           {showerPoints.length} meteor radiants · below-horizon objects dimmed

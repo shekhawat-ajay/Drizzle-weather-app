@@ -26,7 +26,7 @@ function getScoreColor(score: number): string {
   if (score >= 60) return "text-primary";
   if (score >= 40) return "text-accent";
   if (score >= 20) return "text-accent";
-  return "text-base-content/40";
+  return "text-base-content/60";
 }
 
 /** Local YYYY-MM-DD in tz for a UTC-ms timestamp */
@@ -151,7 +151,7 @@ export default function SevenNightOutlook() {
 
   return (
     <div className="card bg-base-200 border border-base-content/5 p-5">
-      <SectionHeader icon={CalendarDays} label="7-night outlook — best score" color="text-primary" />
+      <SectionHeader icon={CalendarDays} label="7-night outlook: best score" color="text-primary" />
       <div className="scrollbar-thin flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2">
         {nights.map((n) => {
           const isBest = n.nightKey === bestNight.nightKey;
@@ -164,25 +164,25 @@ export default function SevenNightOutlook() {
                   : "bg-base-300 border-base-content/10"
               }`}
             >
-              <p className="text-base-content/50 text-[10px] uppercase tracking-wider">{n.weekday}</p>
+              <p className="text-base-content/60 text-xs uppercase tracking-wider">{n.weekday}</p>
               <p className="text-xs font-medium">{n.displayDate}</p>
               <p className={`mt-1 font-mono text-xl font-bold ${getScoreColor(n.score)}`}>
                 {n.score}
               </p>
-              <p className="text-base-content/50 text-[10px]">{n.label}</p>
+              <p className="text-base-content/60 text-xs">{n.label}</p>
               <p className="mt-1 font-mono text-xs">{fmtTimeFromISO(n.bestTime)}</p>
-              <div className="mt-1.5 flex items-center gap-2 text-[10px] text-base-content/50">
+              <div className="mt-1.5 flex items-center gap-2 text-xs text-base-content/60">
                 <span className="inline-flex items-center gap-0.5"><Cloud size={10} />{n.cloud}%</span>
                 <span className="inline-flex items-center gap-0.5"><Moon size={10} />{n.moonPct}%</span>
               </div>
               {isBest ? (
-                <span className="mt-1.5 badge badge-xs badge-primary gap-1"><Star size={8} />Best</span>
+                <span className="mt-1.5 badge badge-sm badge-primary gap-1"><Star size={8} />Best</span>
               ) : null}
             </div>
           );
         })}
       </div>
-      <p className="text-base-content/30 mt-1 text-[10px]">Best dark-hour score per night · cloud + moon at that hour.</p>
+      <p className="text-base-content/60 mt-1 text-xs">Best dark-hour score per night · cloud + moon at that hour.</p>
     </div>
   );
 }

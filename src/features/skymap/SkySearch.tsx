@@ -83,7 +83,7 @@ export default function SkySearch({
       }}
     >
       <label className="input input-sm flex w-full items-center gap-2">
-        <Search className="text-base-content/40 h-4 w-4 shrink-0" />
+        <Search className="text-base-content/60 h-4 w-4 shrink-0" />
         <input
           type="search"
           value={query}
@@ -96,7 +96,7 @@ export default function SkySearch({
           aria-controls="sky-search-results"
           aria-autocomplete="list"
           role="combobox"
-          className="grow bg-transparent text-sm outline-none placeholder:text-base-content/30"
+          className="grow bg-transparent text-sm outline-none placeholder:text-base-content/60"
         />
         {query && (
           <button
@@ -106,7 +106,7 @@ export default function SkySearch({
               setQuery("");
               setOpen(false);
             }}
-            className="text-base-content/40 hover:text-base-content rounded-full p-0.5"
+            className="text-base-content/60 hover:text-base-content rounded-full p-0.5"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -120,7 +120,7 @@ export default function SkySearch({
           className="border-base-content/10 bg-base-300 absolute top-full z-[60] mt-1 max-h-72 w-full overflow-y-auto rounded-lg border shadow-xl"
         >
           {results.length === 0 ? (
-            <li className="text-base-content/50 px-3 py-3 text-xs">
+            <li className="text-base-content/60 px-3 py-3 text-xs">
               No catalog object matches “{query.trim()}”.
             </li>
           ) : (
@@ -146,12 +146,12 @@ export default function SkySearch({
                         {entry.primary}
                       </span>
                       {showMatched && (
-                        <span className="text-base-content/45 block truncate text-[10px]">
+                        <span className="text-base-content/60 block truncate text-xs">
                           {matched}
                         </span>
                       )}
                     </span>
-                    <span className="text-base-content/40 shrink-0 font-mono text-[9px] uppercase tracking-wider">
+                    <span className="text-base-content/60 shrink-0 font-mono text-xs uppercase tracking-wider">
                       {KIND_LABEL[entry.kind]}
                     </span>
                   </button>

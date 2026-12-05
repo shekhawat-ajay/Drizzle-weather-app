@@ -14,8 +14,8 @@ export default function PushAlertsToggle() {
     <button
       onClick={toggle}
       disabled={!("Notification" in window) || permission === "denied"}
-      title={permission === "denied" ? "Notifications blocked — allow in browser settings" : enabled ? "Disable push alerts for severe weather, ISS and meteors" : "Enable push alerts for severe weather, ISS and meteors"}
-      className={`btn btn-sm ${enabled ? "btn-primary" : "btn-ghost"}`}
+      title={permission === "denied" ? "Notifications blocked · allow in browser settings" : enabled ? "Disable push alerts for severe weather, ISS and meteors" : "Enable push alerts for severe weather, ISS and meteors"}
+      className={`btn btn-sm btn-ghost min-h-11 ${enabled ? "text-primary" : ""}`}
       aria-pressed={enabled}
     >
       {enabled ? <Bell size={14} /> : <BellOff size={14} />}

@@ -279,7 +279,7 @@ export default function SkyMapPage() {
             label="Sky Map — live sky"
             color="text-primary"
           />
-          <p className="text-base-content/50 mb-4 text-xs">
+          <p className="text-base-content/60 mb-4 text-xs">
             {loading
               ? "Loading catalog…"
               : error
@@ -288,7 +288,7 @@ export default function SkyMapPage() {
           </p>
           <div className="mb-3 flex justify-center">
             <div
-              className="border-base-content/10 bg-base-300 inline-flex rounded-full border p-0.5 text-[11px] font-medium"
+              className="border-base-content/10 bg-base-300 inline-flex rounded-full border p-0.5 text-xs font-medium"
               role="group"
               aria-label="Sky map view"
             >
@@ -350,7 +350,7 @@ export default function SkyMapPage() {
               ref={skyViewRef}
               className={`sky-fullscreen ${
                 fullscreen.fallback
-                  ? "fixed inset-0 z-[100] flex flex-col bg-slate-950"
+                  ? "fixed inset-0 z-[100] flex flex-col bg-base-100"
                   : "relative"
               }`}
             >
@@ -409,38 +409,38 @@ export default function SkyMapPage() {
               )}
             </div>
           )}
-          <div className="text-base-content/50 mt-4 flex flex-wrap justify-center gap-x-4 gap-y-2 text-[11px]">
+          <div className="text-base-content/60 mt-4 flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs">
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-amber-200" />
+              <span className="h-1.5 w-1.5 rounded-full bg-sky-star" />
               Stars — size = brightness
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-amber-200/35" />
+              <span className="h-1.5 w-1.5 rounded-full bg-sky-star/40" />
               Below horizon — dimmed
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-px w-4 bg-slate-400/60" />
+              <span className="h-px w-4 bg-sky-constellation" />
               Constellation
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-1.5 w-1.5 rotate-45 border border-violet-400/80" />
+              <span className="inline-block h-1.5 w-1.5 rotate-45 border border-sky-dso" />
               Deep-sky object
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-amber-400" />
+              <span className="h-2 w-2 rounded-full bg-sky-planet" />
               Planet
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="font-mono text-[11px] text-orange-400">✶</span>
+              <span className="font-mono text-xs text-sky-radiant">✶</span>
               Meteor radiant
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-px w-4 border-t border-dashed border-sky-400/70" />
+              <span className="h-px w-4 border-t border-dashed border-sky-ecliptic" />
               Ecliptic
             </span>
           </div>
           {viewMode === "top-down" && (
-            <p className="text-base-content/40 mt-3 text-center text-[11px] leading-relaxed">
+            <p className="text-base-content/60 mt-3 text-center text-xs leading-relaxed">
               Centre is straight up (zenith); the ring is the horizon, and the
               faint band outside it is below the horizon. Drag or use ← → to
               rotate the sky. Hover or tap any dot to identify it.

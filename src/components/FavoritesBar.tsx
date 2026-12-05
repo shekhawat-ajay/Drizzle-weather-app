@@ -20,17 +20,17 @@ export default function FavoritesBar() {
 
   return (
     <div className="flex flex-wrap items-center justify-center gap-2 py-2 mb-3 text-center">
-      <span className="text-base-content/40 text-xs font-medium uppercase tracking-wider flex items-center gap-1">
+      <span className="text-base-content/60 text-xs font-medium uppercase tracking-wider flex items-center gap-1">
         <Star size={12} /> Favorites
       </span>
       {favs.map((f) => (
         <span
           key={f.id}
-          className="badge gap-1 py-3 pl-3"
+          className="badge gap-0 py-0 pl-3 pr-0"
         >
           <button
             onClick={() => handleSelect(f)}
-            className="hover:text-primary text-base-content/70"
+            className="hover:text-primary text-base-content/70 min-h-11 px-1"
           >
             {f.name}
             {f.admin1 ? `, ${f.admin1}` : ""}
@@ -38,16 +38,16 @@ export default function FavoritesBar() {
           <button
             onClick={() => remove(f.id)}
             aria-label={`Remove ${f.name}`}
-            className="rounded-full p-1 hover:bg-base-300 text-base-content/40 hover:text-base-content/80"
+            className="rounded-full min-h-11 min-w-11 p-1 hover:bg-base-300 text-base-content/60 hover:text-base-content/80"
           >
-            <X size={10} />
+            <X size={12} />
           </button>
         </span>
       ))}
       {favs.length >= 2 && theme === "weather" ? (
         <Link
           to={`/compare?ids=${favs.slice(0, 2).map((f) => f.id).join(",")}`}
-          className="badge badge-primary gap-1"
+          className="badge badge-primary gap-1 min-h-11 px-3"
         >
           <GitCompare size={12} /> Compare
         </Link>

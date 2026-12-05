@@ -185,10 +185,10 @@ export default function SearchBox() {
       <form onSubmit={handleSearch} className="flex w-full justify-center">
         <label className="input w-full max-w-lg">
           {isLoading ? (
-            <span className="loading loading-spinner loading-sm text-base-content/40"></span>
+            <span className="loading loading-spinner loading-sm text-base-content/60"></span>
           ) : (
             <svg
-              className="text-base-content/40 h-4 w-4"
+              className="text-base-content/60 h-4 w-4"
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 24 24"
             >
@@ -216,7 +216,7 @@ export default function SearchBox() {
             aria-controls="search-results"
             aria-autocomplete="list"
             role="combobox"
-            className="grow bg-transparent text-sm outline-none placeholder:text-base-content/30"
+            className="grow bg-transparent text-sm outline-none placeholder:text-base-content/70"
           />
         </label>
       </form>
@@ -243,12 +243,12 @@ export default function SearchBox() {
                 className="hover:bg-base-200 focus:bg-base-200 focus:outline-none cursor-pointer transition-colors duration-150"
               >
                 <div className="flex items-center gap-3 px-4 py-3">
-                  <MapPin className="text-base-content/40 size-4" />
+                  <MapPin className="text-base-content/60 size-4" />
                   <div>
                     <p className="text-base-content text-sm font-medium">
                       {location.name}
                     </p>
-                    <p className="text-base-content/50 text-xs">
+                    <p className="text-base-content/60 text-xs">
                       {location.admin1}, {location.country}
                     </p>
                   </div>
@@ -271,8 +271,8 @@ export default function SearchBox() {
       results.length === 0 ? (
         <div className="border-base-content/10 bg-base-300 absolute top-full z-[1001] mt-2 w-full max-w-lg rounded-lg border shadow-xl">
           <div className="flex items-center gap-3 p-4">
-            <MapPinOff className="text-base-content/40 size-4 shrink-0" />
-            <p className="text-base-content/50 text-sm">
+            <MapPinOff className="text-base-content/60 size-4 shrink-0" />
+            <p className="text-base-content/60 text-sm">
               No cities found for &ldquo;{debouncedQuery}&rdquo;
             </p>
           </div>
@@ -281,13 +281,13 @@ export default function SearchBox() {
       {showDropdown && inputQuery.trim().length < 2 && !isLoading && results.length === 0 && recents.length > 0 ? (
         <div className="border-base-content/10 bg-base-300 absolute top-full z-[1001] mt-2 w-full max-w-lg rounded-lg border shadow-xl p-3">
           <div className="flex items-center justify-between mb-2">
-            <p className="text-base-content/40 text-xs font-medium uppercase tracking-wider">Recent</p>
+            <p className="text-base-content/60 text-xs font-medium uppercase tracking-wider">Recent</p>
             <button
               onClick={() => {
                 try { localStorage.removeItem(RECENTS_KEY); } catch { /* ignore */ }
                 setRecents([]);
               }}
-              className="btn btn-ghost btn-xs"
+              className="btn btn-ghost btn-sm min-h-11"
             >
               Clear
             </button>
@@ -297,7 +297,7 @@ export default function SearchBox() {
               <button
                 key={r.id}
                 onClick={() => handleSelectLocation(r)}
-                className="badge badge-outline gap-1.5"
+                className="badge badge-outline gap-1.5 min-h-11 px-3"
               >
                 <MapPin className="size-3 opacity-60" />
                 {r.name}{r.admin1 ? `, ${r.admin1}` : ""}

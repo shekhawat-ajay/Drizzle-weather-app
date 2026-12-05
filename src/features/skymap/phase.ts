@@ -2,9 +2,9 @@
 
 export interface PhaseDiscStyle {
   /** Colour of the unlit part of the disc. */
-  dark?: string;
+  dark: string;
   /** Colour of the sunlit part of the disc. */
-  light?: string;
+  light: string;
   /** Optional outline colour. */
   outline?: string;
   outlineWidth?: number;
@@ -30,7 +30,7 @@ export function drawPhaseDisc(
   radius: number,
   fraction: number,
   sunAngleRad: number,
-  style: PhaseDiscStyle = {},
+  style: PhaseDiscStyle,
 ): void {
   const lit = Math.max(0, Math.min(1, fraction));
   const semiAxis = terminatorSemiAxis(radius, lit);
@@ -41,7 +41,7 @@ export function drawPhaseDisc(
   // Unlit sphere.
   ctx.beginPath();
   ctx.arc(0, 0, radius, 0, Math.PI * 2);
-  ctx.fillStyle = style.dark ?? "rgba(30,41,59,0.95)";
+  ctx.fillStyle = style.dark;
   ctx.fill();
 
   ctx.rotate(sunAngleRad);
@@ -75,7 +75,7 @@ export function drawPhaseDisc(
     );
   }
   ctx.closePath();
-  ctx.fillStyle = style.light ?? "rgba(226,232,240,0.98)";
+  ctx.fillStyle = style.light;
   ctx.fill();
 
   if (style.outline) {

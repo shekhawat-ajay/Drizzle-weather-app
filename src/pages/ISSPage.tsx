@@ -24,6 +24,7 @@ import SectionHeader from "@/components/astronomy/SectionHeader";
 import AstroCard from "@/components/astronomy/AstroCard";
 import ISSPassPrediction from "@/components/astronomy/ISSPassPrediction";
 import useISS, { useISSTrajectory } from "@/hooks/useISS";
+import { chartPalette } from "@/utils/chartPalette";
 import { useOutletContext } from "react-router";
 import type { AstronomyOutletContext } from "@/pages/AstronomyPage";
 
@@ -109,12 +110,12 @@ function LoadingOverlay() {
 /* ── Live Signal Badge ── */
 function LiveBadge() {
   return (
-    <div className="absolute top-4 right-4 z-10 flex items-center gap-2 rounded-full bg-base-100/80 px-3 py-1.5 backdrop-blur-md border border-white/10">
+    <div className="absolute top-4 right-4 z-10 flex items-center gap-2 rounded-full border border-base-content/10 bg-base-100/80 px-3 py-1.5 backdrop-blur-md">
       <span className="relative flex h-2 w-2">
         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
         <span className="relative inline-flex rounded-full h-2 w-2 bg-primary" />
       </span>
-      <span className="text-[10px] font-bold text-base-content/70 uppercase tracking-tighter">Live Telemetry</span>
+      <span className="text-xs font-bold text-base-content/70 uppercase tracking-tighter">Live Telemetry</span>
     </div>
   );
 }
@@ -196,7 +197,7 @@ export default function ISSPage() {
               key={seg[0] ? `${seg[0][0]}-${seg[0][1]}` : idx}
               positions={seg}
               pathOptions={{
-                color: "#7c3aed", // Darker teal (teal-600)
+                color: chartPalette().primary,
                 weight: 3,
                 opacity: 0.8,
               }}

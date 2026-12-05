@@ -15,7 +15,7 @@ export function StarField() {
       {stars.map((s) => (
         <span
           key={s.id}
-          className="animate-twinkle absolute rounded-full bg-white"
+          className="animate-twinkle absolute rounded-full bg-base-content"
           style={{
             top: s.top,
             left: s.left,
@@ -32,22 +32,20 @@ export function StarField() {
 
 export default function AstroHero() {
   return (
-    <div className="hero relative overflow-hidden rounded-xl border border-base-content/5 bg-gradient-to-br from-primary/15 via-base-200 to-base-200 px-6 py-8">
+    <div className="hero relative overflow-hidden rounded-box border border-base-content/10 bg-base-200 px-6 py-8">
       <StarField />
-      <div className="pointer-events-none absolute -top-16 -right-16 h-48 w-48 rounded-full bg-primary/10 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-16 -left-16 h-48 w-48 rounded-full bg-accent/8 blur-3xl" />
 
       <div className="hero-content relative z-10 flex-col text-center">
-        <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-primary/15 ring-1 ring-primary/20">
-          <Telescope className="h-7 w-7 text-primary" />
+        <div className="flex items-center justify-center gap-2.5">
+          <Telescope className="h-7 w-7 shrink-0 text-primary" aria-hidden="true" />
+          <h2
+            className="text-2xl font-bold tracking-tight text-primary sm:text-3xl"
+            style={{ fontFamily: "'Outfit', sans-serif" }}
+          >
+            Astronomy
+          </h2>
         </div>
-        <h2
-          className="mt-4 text-2xl font-bold tracking-tight text-primary sm:text-3xl"
-          style={{ fontFamily: "'Outfit', sans-serif" }}
-        >
-          Astronomy
-        </h2>
-        <p className="mt-1.5 max-w-md text-xs sm:text-sm text-base-content/60">
+        <p className="mt-1.5 max-w-md text-xs sm:text-sm text-base-content/70">
           Real-time celestial calculations for your location — sun, moon & planets.
         </p>
       </div>

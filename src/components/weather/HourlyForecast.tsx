@@ -19,6 +19,7 @@ import {
 } from "recharts";
 
 import type { WeatherCard, SunEvent } from "@/types/forecast";
+import { chartPalette } from "@/utils/chartPalette";
 
 // ── Custom label for sun reference lines ────────────────────────
 
@@ -34,6 +35,7 @@ function SunLabel({
   const x = viewBox?.x ?? 0;
   const iconHref = kind === "sunrise" ? "/sunrise.svg" : "/sunset.svg";
   const label = kind === "sunrise" ? "Sunrise" : "Sunset";
+  const palette = chartPalette();
 
   return (
     <g>
@@ -42,13 +44,13 @@ function SunLabel({
         x={x}
         y={26}
         textAnchor="middle"
-        fontSize={9}
+        fontSize={11}
         fontFamily="monospace"
-        fill="#fbbf24"
+        fill={palette.accent}
       >
         {timeLabel}
       </text>
-      <text x={x} y={36} textAnchor="middle" fontSize={8} fill="#9ca3af">
+      <text x={x} y={36} textAnchor="middle" fontSize={11} fill={palette.textMuted}>
         {label}
       </text>
     </g>
@@ -63,6 +65,7 @@ export default function HourlyForecast() {
   };
   const { units } = useUnits();
   const tz = location.timezone ?? "UTC";
+  const palette = chartPalette();
   const { data, isLoading, error, mutate } = useHourlyForecast(
     location.latitude,
     location.longitude,
@@ -236,25 +239,32 @@ export default function HourlyForecast() {
   // ── Render ──────────────────────────────────────────────────
 
   return (
-    <div className="border-base-content/5 bg-base-200 relative rounded-xl border p-5">
+    <div className="card relative border border-base-content/10 bg-base-200">
       {error && (
-        <ErrorRetry message={(error as Error).message || "Failed to load hourly forecast."} onRetry={() => mutate?.()} />
+        <div className="card-body p-5">
+          <ErrorRetry message={(error as Error).message || "Failed to load hourly forecast."} onRetry={() => mutate?.()} />
+        </div>
       )}
 
       {isLoading && (
         <div className="absolute inset-0">
-          <div className="skeleton h-full w-full rounded-xl"></div>
+          <div className="skeleton h-full w-full rounded-box"></div>
         </div>
       )}
 
       {data && minutely15 && (
-        <div>
-          <h3 className="text-base-content mb-4 text-lg font-semibold">
-            Hourly Forecast{" "}
-            <span className="text-base-content/50 text-sm font-normal">
-              (Next 24-Hours)
+        <div className="card-body p-5">
+          <div className="mb-4 flex items-baseline justify-between gap-3">
+            <h3 className="text-base-content text-lg font-semibold">
+              Hourly Forecast{" "}
+              <span className="text-base-content/60 text-sm font-normal">
+                (Next 24-Hours)
+              </span>
+            </h3>
+            <span className="text-base-content/60 hidden shrink-0 text-xs sm:inline">
+              ← scroll →
             </span>
-          </h3>
+          </div>
 
           {/* ── Temperature chart with sunrise/sunset ───── */}
           {displayChartData.length > 0 && (
@@ -277,8 +287,8 @@ export default function HourlyForecast() {
                       x2="0"
                       y2="1"
                     >
-                      <stop offset="5%" stopColor="#38bdf8" stopOpacity={0.4} />
-                      <stop offset="95%" stopColor="#38bdf8" stopOpacity={0} />
+                      <stop offset="5%" stopColor={palette.primary} stopOpacity={0.4} />
+                      <stop offset="95%" stopColor={palette.primary} stopOpacity={0} />
                     </linearGradient>
                   </defs>
                   <XAxis
@@ -317,7 +327,7 @@ export default function HourlyForecast() {
                             {Math.round(d.displayTemp)}{tempUnit(units)}
                           </p>
                           {weatherDesc && (
-                            <p className="text-base-content/50 text-xs">
+                            <p className="text-base-content/60 text-xs">
                               {weatherDesc}
                             </p>
                           )}
@@ -336,7 +346,7 @@ export default function HourlyForecast() {
                       );
                     }}
                     cursor={{
-                      stroke: "#38bdf8",
+                      stroke: palette.primary,
                       strokeWidth: 1,
                       strokeDasharray: "4 4",
                     }}
@@ -347,7 +357,7 @@ export default function HourlyForecast() {
                     <ReferenceLine
                       key={`${ev.kind}-${ev.ts}`}
                       x={ev.ts}
-                      stroke="#fbbf24"
+                      stroke={palette.accent}
                       strokeWidth={1}
                       strokeDasharray="4 4"
                       label={
@@ -362,7 +372,7 @@ export default function HourlyForecast() {
                   <Area
                     type="monotone"
                     dataKey="displayTemp"
-                    stroke="#38bdf8"
+                    stroke={palette.primary}
                     strokeWidth={2}
                     fill="url(#tempGradient)"
                     dot={(props: {
@@ -384,8 +394,8 @@ export default function HourlyForecast() {
                             cx={cx}
                             cy={cy}
                             r={4}
-                            fill="#f97316"
-                            stroke="#fff"
+                            fill={palette.warning}
+                            stroke={palette.text}
                             strokeWidth={2}
                           />
                         );
@@ -397,8 +407,8 @@ export default function HourlyForecast() {
                             cx={cx}
                             cy={cy}
                             r={4}
-                            fill="#22d3ee"
-                            stroke="#fff"
+                            fill={palette.info}
+                            stroke={palette.text}
                             strokeWidth={2}
                           />
                         );
@@ -407,8 +417,8 @@ export default function HourlyForecast() {
                     }}
                     activeDot={{
                       r: 4,
-                      fill: "#38bdf8",
-                      stroke: "#0c4a6e",
+                      fill: palette.primary,
+                      stroke: palette.base300,
                       strokeWidth: 2,
                     }}
                     isAnimationActive={false}
@@ -419,7 +429,7 @@ export default function HourlyForecast() {
           )}
 
           {/* ── Scrollable weather cards ────────────────── */}
-          <div className="scrollbar-thin flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2">
+          <div className="scrollbar-thin -mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2">
             {cards.map((card) => {
               const weather = getWeatherImage(card.weatherCode, card.isDay);
               return (
@@ -427,7 +437,7 @@ export default function HourlyForecast() {
                   key={card.time}
                   className="border-base-content/5 bg-base-300 hover:bg-base-200 flex min-w-[110px] flex-shrink-0 snap-start flex-col items-center rounded-lg border px-3 py-4 transition-colors duration-150"
                 >
-                  <p className="text-base-content/50 text-xs font-medium">
+                  <p className="text-base-content/60 text-xs font-medium">
                     {fmtTimeFromISO(card.time)}
                   </p>
                   <img

@@ -46,7 +46,7 @@ export default function PlanetPage() {
 
   if (!celestial || !positional) {
     return (
-      <div className="p-4 text-center text-base-content/50">
+      <div className="p-4 text-center text-base-content/60">
         Data unavailable for {planetName}.
       </div>
     );
@@ -57,7 +57,7 @@ export default function PlanetPage() {
   return (
     <div className="grid grid-cols-12 gap-4">
       <div className="col-span-12">
-        <div className="card bg-base-200 border border-base-content/5 p-5">
+        <section aria-label={`${planetName} Overview`}>
           <SectionHeader
             icon={PlanetIcon}
             label={`${planetName} Overview`}
@@ -141,7 +141,7 @@ export default function PlanetPage() {
               elevationM={elevationM ?? 0}
             />
           </div>
-        </div>
+        </section>
       </div>
       <div className="col-span-12">
         <PlanetNextEvents planetName={planetName} />

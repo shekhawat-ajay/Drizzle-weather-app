@@ -8,6 +8,7 @@ import type {
 } from "@/components/astronomy/CelestialPositionArc";
 import type { MoonPositionData } from "@/types/astronomy";
 import { fmtTime, fmtDurationMs } from "@/utils/formatters";
+import { arcTone } from "@/features/skymap/skyPalette";
 
 interface MoonPositionArcProps {
   moonPosition: MoonPositionData;
@@ -18,23 +19,10 @@ interface MoonPositionArcProps {
 /* ── Moon theme tokens ── */
 
 const MOON_THEME: CelestialTheme = {
-  bgGradient: "from-[#1e1b4b] to-[#0f172a]",
-  footerBorder: "border-primary/15",
-  tooltipBorder: "border-primary/20",
-  tooltipBg: "#0f172a",
+  ...arcTone("moon"),
   tooltipDot: "bg-primary",
-  tooltipText: "text-base-content/70",
-  arcStart: "#8b5cf6",
-  arcEnd: "#a78bfa",
-  activeDotFill: "#c4b5fd",
-  activeDotStroke: "#8b5cf6",
-  eventDotFill: "#6366f1",
-  subLabelColor: "#a78bfa",
-  transitColor: "rgba(139,92,246,0.4)",
   statusAbove: "text-primary font-semibold",
-  statusBelow: "text-base-content/40",
-  footerStatColor: "text-base-content/50",
-  footerStatDim: "text-base-content/40",
+  statusBelow: "text-base-content/60",
 };
 
 export default function MoonPositionArc({

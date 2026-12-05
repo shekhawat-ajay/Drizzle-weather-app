@@ -28,7 +28,7 @@ export default function SunPage() {
   return (
     <div className="grid grid-cols-12 gap-4">
       <div className="col-span-12">
-        <div className="card bg-base-200 border border-base-content/5 p-5">
+        <section aria-label="Sun">
           <SectionHeader icon={Sun} label="Sun" color="text-accent" />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <AstroCard
@@ -92,23 +92,21 @@ export default function SunPage() {
               timezone={tz}
             />
           </div>
-        </div>
+        </section>
       </div>
 
       <div className="col-span-12">
-        <div className="card bg-base-200 border border-base-content/5 p-5">
-          <TwilightTable
-            sun={sun}
-            sunPosition={sunPosition}
-            nextRiseSet={nextRiseSet}
-            timezone={tz}
-          />
-        </div>
+        <TwilightTable
+          sun={sun}
+          sunPosition={sunPosition}
+          nextRiseSet={nextRiseSet}
+          timezone={tz}
+        />
       </div>
 
       {astronomyData.upcomingEclipses.filter(e => e.kind === "solar").length > 0 ? (
         <div className="col-span-12">
-          <div className="card bg-base-200 border border-base-content/5 p-5">
+          <section aria-label="Upcoming Solar Eclipses">
             <SectionHeader icon={Eclipse} label="Upcoming Solar Eclipses" color="text-accent" />
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 mt-3">
               {astronomyData.upcomingEclipses.filter(e => e.kind === "solar").slice(0, 2).map((eclipse, i) => (
@@ -118,7 +116,7 @@ export default function SunPage() {
                       <div className="bg-accent/12 p-2 rounded-lg text-accent">
                         <Eclipse size={16} />
                       </div>
-                      <p className="text-base-content/50 text-xs font-medium tracking-wider uppercase">
+                      <p className="text-base-content/60 text-xs font-medium tracking-wider uppercase">
                         {i === 0 ? "Next Eclipse" : "Later Eclipse"}
                       </p>
                     </div>
@@ -129,7 +127,7 @@ export default function SunPage() {
                   <p className="text-base-content text-xl font-semibold capitalize flex items-center gap-2">
                     {eclipse.type}
                   </p>
-                  <p className="text-base-content/40 text-xs">
+                  <p className="text-base-content/60 text-xs">
                     {fmtShortDate(eclipse.peak)}
                   </p>
                   <div className="mt-1">
@@ -138,7 +136,7 @@ export default function SunPage() {
                 </div>
               ))}
             </div>
-          </div>
+          </section>
         </div>
       ) : null}
 

@@ -1,4 +1,4 @@
-import { use, useEffect, useState, lazy, Suspense, useMemo } from "react";
+import { use, useEffect, useState, Suspense, useMemo, type ComponentType } from "react";
 import { Routes, Route, Navigate } from "react-router";
 import { ThemeProvider, useAppTheme } from "@/context/ThemeContext";
 import { UnitsProvider, useUnits } from "@/context/UnitsContext";
@@ -12,16 +12,62 @@ import { ResultType } from "@/schema/location";
 import { LocationContext } from "@/context/LocationContext";
 import { FavoritesProvider } from "@/context/FavoritesContext";
 
-const WeatherPage = lazy(() => import("@/pages/WeatherPage.tsx"));
-const AstronomyPage = lazy(() => import("@/pages/AstronomyPage.tsx"));
-const OverviewPage = lazy(() => import("@/pages/OverviewPage.tsx"));
-const SkyMapPage = lazy(() => import("@/pages/SkyMapPage.tsx"));
-const SunPage = lazy(() => import("@/pages/SunPage.tsx"));
-const MoonPage = lazy(() => import("@/pages/MoonPage.tsx"));
-const PlanetPage = lazy(() => import("@/pages/PlanetPage.tsx"));
-const ISSPage = lazy(() => import("@/pages/ISSPage.tsx"));
-const NotFoundPage = lazy(() => import("@/pages/NotFoundPage.tsx"));
-const ComparePage = lazy(() => import("@/pages/ComparePage.tsx"));
+type PageModule = { default: ComponentType };
+
+const PAGE_LOADERS = {
+  weather: () => import("@/pages/WeatherPage.tsx"),
+  compare: () => import("@/pages/ComparePage.tsx"),
+  astronomy: () => import("@/pages/AstronomyPage.tsx"),
+  overview: () => import("@/pages/OverviewPage.tsx"),
+  skymap: () => import("@/pages/SkyMapPage.tsx"),
+  sun: () => import("@/pages/SunPage.tsx"),
+  moon: () => import("@/pages/MoonPage.tsx"),
+  planet: () => import("@/pages/PlanetPage.tsx"),
+  iss: () => import("@/pages/ISSPage.tsx"),
+  notFound: () => import("@/pages/NotFoundPage.tsx"),
+} satisfies Record<string, () => Promise<PageModule>>;
+
+type PageName = keyof typeof PAGE_LOADERS;
+
+const pageCache = new Map<PageName, Promise<PageModule>>();
+const resolvedPages = new Map<PageName, ComponentType>();
+
+function loadPage(name: PageName): Promise<PageModule> {
+  let promise = pageCache.get(name);
+  if (!promise) {
+    promise = PAGE_LOADERS[name]().then((module) => {
+      resolvedPages.set(name, module.default);
+      return module;
+    });
+    pageCache.set(name, promise);
+  }
+  return promise;
+}
+
+/**
+ * Async route element that resolves its module in an effect rather than
+ * suspending. React 19.0 + StrictMode can drop the retry for a lazy route
+ * whose module resolves while the boundary is committing, leaving the
+ * Suspense fallback on screen forever. Loading in an effect avoids that race
+ * while keeping per-route code splitting.
+ */
+function AsyncRoute({ name }: { name: PageName }) {
+  const [Component, setComponent] = useState<ComponentType | null>(
+    () => resolvedPages.get(name) ?? null,
+  );
+
+  useEffect(() => {
+    let alive = true;
+    loadPage(name).then((module) => {
+      if (alive) setComponent(() => module.default);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [name]);
+
+  return Component ? <Component /> : <PageFallback />;
+}
 
 function PageFallback() {
   return (
@@ -48,12 +94,12 @@ function UnitsToggle({ hidden }: { hidden?: boolean }) {
 
   return (
     <label
-      className="bg-base-200 border-base-content/10 flex items-center gap-1.5 rounded-lg border px-2.5 py-2 cursor-pointer select-none"
+      className="bg-base-200 border-base-content/10 flex min-h-11 items-center gap-1.5 rounded-lg border px-2.5 py-2 cursor-pointer select-none"
       title="Toggle °C/°F — also switches wind (km/h/mph) and precip (mm/in)"
     >
       <span
-        className={`text-[11px] font-medium transition-colors duration-200 ${
-          !isImperial ? "text-primary" : "text-base-content/40"
+        className={`text-xs font-medium transition-colors duration-200 ${
+          !isImperial ? "text-primary" : "text-base-content/60"
         }`}
       >
         °C
@@ -66,8 +112,8 @@ function UnitsToggle({ hidden }: { hidden?: boolean }) {
         aria-label="Toggle temperature units (also switches wind and precipitation units)"
       />
       <span
-        className={`text-[11px] font-medium transition-colors duration-200 ${
-          isImperial ? "text-primary" : "text-base-content/40"
+        className={`text-xs font-medium transition-colors duration-200 ${
+          isImperial ? "text-primary" : "text-base-content/60"
         }`}
       >
         °F
@@ -86,7 +132,7 @@ function LocationClock({ timezone }: { timezone: string }) {
   }, [timezone]);
 
   return (
-    <div className="bg-base-200 border-base-content/10 flex items-center rounded-lg border px-2.5 py-2">
+    <div className="bg-base-200 border-base-content/10 flex min-h-11 items-center rounded-lg border px-2.5 py-2">
       <span className="text-base-content/70 font-mono text-xs tabular-nums">
         {time}
       </span>
@@ -176,19 +222,19 @@ function App() {
               <ErrorBoundary>
                 <Suspense fallback={<PageFallback />}>
                   <Routes>
-                    <Route path="/" element={<WeatherPage />} />
-                    <Route path="/compare" element={<ComparePage />} />
-                    <Route path="/astronomy" element={<AstronomyPage />}>
+                    <Route path="/" element={<AsyncRoute name="weather" />} />
+                    <Route path="/compare" element={<AsyncRoute name="compare" />} />
+                    <Route path="/astronomy" element={<AsyncRoute name="astronomy" />}>
                       <Route index element={<Navigate to="overview" replace />} />
-                      <Route path="overview" element={<OverviewPage />} />
-                      <Route path="skymap" element={<SkyMapPage />} />
-                      <Route path="sun" element={<SunPage />} />
-                      <Route path="moon" element={<MoonPage />} />
-                      <Route path="iss" element={<ISSPage />} />
-                      <Route path=":planet" element={<PlanetPage />} />
+                      <Route path="overview" element={<AsyncRoute name="overview" />} />
+                      <Route path="skymap" element={<AsyncRoute name="skymap" />} />
+                      <Route path="sun" element={<AsyncRoute name="sun" />} />
+                      <Route path="moon" element={<AsyncRoute name="moon" />} />
+                      <Route path="iss" element={<AsyncRoute name="iss" />} />
+                      <Route path=":planet" element={<AsyncRoute name="planet" />} />
                     </Route>
-                    <Route path="/404" element={<NotFoundPage />} />
-                    <Route path="*" element={<NotFoundPage />} />
+                    <Route path="/404" element={<AsyncRoute name="notFound" />} />
+                    <Route path="*" element={<AsyncRoute name="notFound" />} />
                   </Routes>
                 </Suspense>
               </ErrorBoundary>
