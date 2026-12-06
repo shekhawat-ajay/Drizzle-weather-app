@@ -113,12 +113,6 @@ function kindTint(kind: EventKind): string {
   return "bg-base-content/5 border-base-content/10";
 }
 
-function kindRule(kind: EventKind): string {
-  if (kind === "Opposition") return "border-l-primary/50";
-  if (kind === "Max Elongation") return "border-l-accent/50";
-  return "border-l-base-content/20";
-}
-
 function kindIcon(kind: EventKind): string {
   if (kind === "Opposition") return "text-primary";
   if (kind === "Max Elongation") return "text-accent";
@@ -127,21 +121,23 @@ function kindIcon(kind: EventKind): string {
 
 function TimelineSkeleton() {
   return (
-    <div className="card bg-base-200 border border-base-content/5 p-5">
-      <SectionHeader icon={Orbit} label="Planetary Events: Next 12 Months" color="text-primary" />
-      <div className="mt-3 space-y-3" aria-hidden="true">
-        {Array.from({ length: 4 }, (_, i) => (
-          <div key={i} className="flex items-center gap-3">
-            <div className="h-8 w-8 shrink-0 rounded-full skeleton" />
-            <div className="flex-1 space-y-2">
-              <div className="h-3 w-1/3 rounded skeleton" />
-              <div className="h-3 w-2/3 rounded skeleton" />
+    <section className="card border border-base-content/10 bg-base-200">
+      <div className="card-body gap-3 p-5">
+        <SectionHeader icon={Orbit} label="Planetary events: next 12 months" color="text-primary" />
+        <div className="space-y-3" aria-hidden="true">
+          {Array.from({ length: 4 }, (_, i) => (
+            <div key={i} className="flex items-center gap-3">
+              <div className="h-8 w-8 shrink-0 rounded-full skeleton" />
+              <div className="flex-1 space-y-2">
+                <div className="h-3 w-1/3 rounded skeleton" />
+                <div className="h-3 w-2/3 rounded skeleton" />
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
+        <span className="sr-only">Loading planetary events…</span>
       </div>
-      <span className="sr-only">Loading planetary events…</span>
-    </div>
+    </section>
   );
 }
 
@@ -167,44 +163,46 @@ export default function PlanetaryEventsTimeline() {
   if (events.length === 0) return null;
 
   return (
-    <div className="card bg-base-200 border border-base-content/5 p-5">
-      <SectionHeader icon={Orbit} label="Planetary Events: Next 12 Months" color="text-primary" />
-      <ul className="timeline timeline-vertical timeline-compact timeline-snap-icon">
-        {events.map((ev) => (
-          <li key={`${ev.planet}-${ev.kind}-${ev.date.toISOString()}`}>
-            <hr />
-            <div className="timeline-start flex min-w-0 flex-col items-end gap-1">
-              <span className="text-xs font-medium whitespace-nowrap flex items-center gap-1">
-                <CalendarDays size={12} /> {fmtShortDate(ev.date)}
-              </span>
-            </div>
-            <div className="timeline-middle">
-              <span className={`flex h-8 w-8 items-center justify-center rounded-full border ${kindTint(ev.kind)} ${kindIcon(ev.kind)}`}>
-                <CelestialIcon name={ev.planet} size={14} />
-              </span>
-            </div>
-            <div className={`timeline-end mb-4 min-w-0 border-l-2 pl-3 text-left ${kindRule(ev.kind)}`}>
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                <span className="font-semibold text-[13px] sm:text-sm">{ev.planet}</span>
-                <span className={`badge badge-sm max-w-full whitespace-normal text-center leading-tight ${ev.kind === "Opposition" ? "badge-primary" : ev.kind === "Max Elongation" ? "badge-accent" : "badge-ghost"}`}>{ev.kind}</span>
-                <span className="inline-flex items-center gap-1 text-xs text-base-content/80"><Sun size={10} /> {ev.elongation.toFixed(0)}°</span>
-                {ev.magnitude != null ? (
-                  <span className="inline-flex items-center gap-1 text-xs text-base-content/80"><Star size={10} /> mag {ev.magnitude.toFixed(1)}</span>
-                ) : null}
-                <span className="ml-auto shrink-0"><CountdownBadge target={ev.date} className="badge-ghost" /></span>
+    <section className="card border border-base-content/10 bg-base-200">
+      <div className="card-body gap-3 p-5">
+        <SectionHeader icon={Orbit} label="Planetary events: next 12 months" color="text-primary" />
+        <ul className="timeline timeline-vertical timeline-compact timeline-snap-icon">
+          {events.map((ev) => (
+            <li key={`${ev.planet}-${ev.kind}-${ev.date.toISOString()}`}>
+              <hr />
+              <div className="timeline-start flex min-w-0 flex-col items-end gap-1">
+                <span className="text-xs font-medium whitespace-nowrap flex items-center gap-1">
+                  <CalendarDays size={12} /> {fmtShortDate(ev.date)}
+                </span>
               </div>
-              <p className="text-xs leading-relaxed text-base-content/90 mt-1.5">{ev.description}</p>
-              <p className="mt-1">
-                <span className="badge badge-ghost gap-1 max-w-full whitespace-nowrap overflow-hidden text-ellipsis text-xs sm:text-xs"><Eye size={10} className="shrink-0" /> {ev.viewing}</span>
-              </p>
-            </div>
-            <hr />
-          </li>
-        ))}
-      </ul>
-      <p className="mt-2 flex items-center gap-1 text-xs text-base-content/60">
-        <Info size={10} /> Elongation = Sun-Earth-Planet angle; Opposition ~180° best, Conjunction ~0° hidden.
-      </p>
-    </div>
+              <div className="timeline-middle">
+                <span className={`flex h-8 w-8 items-center justify-center rounded-full border ${kindTint(ev.kind)} ${kindIcon(ev.kind)}`}>
+                  <CelestialIcon name={ev.planet} size={14} />
+                </span>
+              </div>
+              <div className="timeline-end mb-4 min-w-0 text-left">
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                  <span className="font-semibold text-sm">{ev.planet}</span>
+                  <span className={`badge badge-sm max-w-full whitespace-normal text-center leading-tight ${ev.kind === "Opposition" ? "badge-primary" : ev.kind === "Max Elongation" ? "badge-accent" : "badge-ghost"}`}>{ev.kind}</span>
+                  <span className="inline-flex items-center gap-1 text-xs text-base-content/70"><Sun size={10} /> {ev.elongation.toFixed(0)}°</span>
+                  {ev.magnitude != null ? (
+                    <span className="inline-flex items-center gap-1 text-xs text-base-content/70"><Star size={10} /> mag {ev.magnitude.toFixed(1)}</span>
+                  ) : null}
+                  <span className="ml-auto shrink-0"><CountdownBadge target={ev.date} className="badge-ghost" /></span>
+                </div>
+                <p className="text-xs leading-relaxed text-base-content/70 mt-1.5">{ev.description}</p>
+                <p className="mt-1">
+                  <span className="badge badge-ghost gap-1 max-w-full whitespace-nowrap overflow-hidden text-ellipsis text-xs"><Eye size={10} className="shrink-0" /> {ev.viewing}</span>
+                </p>
+              </div>
+              <hr />
+            </li>
+          ))}
+        </ul>
+        <p className="flex items-center gap-1 text-xs text-base-content/60">
+          <Info size={10} /> Elongation = Sun-Earth-Planet angle; Opposition ~180° best, Conjunction ~0° hidden.
+        </p>
+      </div>
+    </section>
   );
 }

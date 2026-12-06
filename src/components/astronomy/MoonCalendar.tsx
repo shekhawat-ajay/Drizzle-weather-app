@@ -125,7 +125,7 @@ export default function MoonCalendar() {
         {days.map((d) => (
           <div
             key={d.date}
-            title={`${d.phaseName} — ${Math.round(d.illumination)}% illuminated`}
+            title={`${d.phaseName}, ${Math.round(d.illumination)}% illuminated`}
             className={cn(
               "flex min-w-0 flex-col items-center overflow-hidden rounded-lg border px-1 py-2 transition-colors",
               d.isToday

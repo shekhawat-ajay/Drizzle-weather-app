@@ -886,16 +886,16 @@ export function computeStargazingIndex(params: StargazingParams): StargazingResu
       return {
         score: 0,
         label: "Daytime",
-        description: "Sun is still up — stargazing not possible",
+        description: "Sun is still up, so stargazing is not possible",
         factors: [{ param: "Daylight", impact: "negative", detail: `Sun ${sunAlt.toFixed(1)}° above horizon` }],
       };
     }
     if (sunAlt > -6) {
       score -= 45;
-      factors.push({ param: "Twilight", impact: "negative", detail: `Civil twilight (sun ${sunAlt.toFixed(1)}°) — sky too bright` });
+      factors.push({ param: "Twilight", impact: "negative", detail: `Civil twilight (sun ${sunAlt.toFixed(1)}°): sky too bright` });
     } else if (sunAlt > -12) {
       score -= 15;
-      factors.push({ param: "Twilight", impact: "negative", detail: `Nautical twilight (sun ${sunAlt.toFixed(1)}°) — horizon glow` });
+      factors.push({ param: "Twilight", impact: "negative", detail: `Nautical twilight (sun ${sunAlt.toFixed(1)}°): horizon glow` });
     } else if (sunAlt > -18) {
       score -= 5;
       factors.push({ param: "Twilight", impact: "neutral", detail: `Astronomical twilight (sun ${sunAlt.toFixed(1)}°)` });
@@ -906,7 +906,7 @@ export function computeStargazingIndex(params: StargazingParams): StargazingResu
     return {
       score: 0,
       label: "Daytime",
-      description: "Sun is still up — stargazing not possible",
+        description: "Sun is still up, so stargazing is not possible",
       factors: [{ param: "Daylight", impact: "negative", detail: "Sun above horizon" }],
     };
   }
@@ -940,7 +940,7 @@ export function computeStargazingIndex(params: StargazingParams): StargazingResu
   const moonNote =
     moonAlt != null && moonAlt <= 0 ? " (below horizon)" : moonAlt != null ? ` (${moonAlt.toFixed(0)}° up)` : "";
   if (!moonUp) {
-    factors.push({ param: "Moon", impact: "positive", detail: `Moon below horizon${moonNote} — no moonlight` });
+    factors.push({ param: "Moon", impact: "positive", detail: `Moon below horizon${moonNote}: no moonlight` });
   } else if (params.moonIllumination > 0.8) {
     const p = Math.round(20 * moonScale);
     score -= p;
@@ -961,7 +961,7 @@ export function computeStargazingIndex(params: StargazingParams): StargazingResu
   if (params.humidity > 80) {
     const penalty = (params.humidity - 80) * 0.5;
     score -= penalty;
-    factors.push({ param: "Humidity", impact: "negative", detail: `${params.humidity}% — haze likely` });
+    factors.push({ param: "Humidity", impact: "negative", detail: `${params.humidity}% humidity: haze likely` });
   }
 
   // ── Pressure bonus / penalty ──
@@ -977,7 +977,7 @@ export function computeStargazingIndex(params: StargazingParams): StargazingResu
   if (params.wind > 25) {
     const penalty = (params.wind - 25) * 0.3;
     score -= penalty;
-    factors.push({ param: "Wind", impact: "negative", detail: `${Math.round(params.wind)} km/h — turbulence` });
+    factors.push({ param: "Wind", impact: "negative", detail: `${Math.round(params.wind)} km/h: turbulence` });
   }
 
   // ── Visibility bonus / penalty ──

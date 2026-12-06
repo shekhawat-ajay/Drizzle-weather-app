@@ -114,35 +114,35 @@ function determineHorizonState(
 function assessVisibility(bodyName: string, elongationDeg: number): string {
   // Uranus and Neptune — always telescope only
   if (bodyName === "Uranus" || bodyName === "Neptune") {
-    return "Not visible to naked eye — telescope required";
+    return "Not visible to naked eye: telescope required";
   }
 
   // Too close to Sun — universal cutoff
   if (elongationDeg < 5) {
-    return "Too close to the Sun — not observable";
+    return "Too close to the Sun: not observable";
   }
 
   // Inner planets: Mercury, Venus
   if (bodyName === "Mercury" || bodyName === "Venus") {
     if (elongationDeg < 10)
-      return "Very close to Sun — extremely difficult to observe";
+      return "Very close to Sun: extremely difficult to observe";
     if (elongationDeg < 18)
-      return "Low elongation — briefly visible near horizon at dawn/dusk";
+      return "Low elongation: briefly visible near horizon at dawn/dusk";
     if (bodyName === "Mercury" && elongationDeg >= 18)
-      return "Near max elongation — best window for Mercury";
+      return "Near max elongation: best window for Mercury";
     if (bodyName === "Venus" && elongationDeg >= 30)
-      return "Excellent visibility — prominent evening/morning star";
-    return "Moderate elongation — visible near dawn or dusk";
+      return "Excellent visibility: prominent evening/morning star";
+    return "Moderate elongation: visible near dawn or dusk";
   }
 
   // Outer planets: Mars, Jupiter, Saturn
   if (elongationDeg > 120)
-    return "Near opposition — excellent all-night visibility";
+    return "Near opposition: excellent all-night visibility";
   if (elongationDeg > 60) return "Good visibility for several hours";
   if (elongationDeg > 20)
-    return "Moderate visibility — limited observation window";
+    return "Moderate visibility: limited observation window";
 
-  return "Low elongation — difficult, close to Sun's glare";
+  return "Low elongation: difficult, close to Sun's glare";
 }
 
 /* ─── Core: Build Status for One Body (Spec Section 9) ─── */
@@ -258,7 +258,7 @@ export function getAllCelestialStatus(
         pastLabel: `No recent ${entry.name} set/rise found`,
         futureLabel: `No upcoming ${entry.name} rise/set within ${maxDays} days`,
         elongation: null,
-        visibilityNote: "Circumpolar or extended period — expand search window",
+        visibilityNote: "Circumpolar or extended period: expand search window",
       });
     }
   }

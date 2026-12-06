@@ -67,9 +67,9 @@ export default function SunPage() {
                   ? `${fmtTime(sun.civilDawn, tz)} – ${fmtTime(sun.sunrise, tz)}`
                   : "--"
               }
-              sub="Civil dawn to sunrise — soft blue light for photos"
+              sub="Civil dawn to sunrise: soft blue light for photos"
               badge={<CountdownBadge target={sun.civilDawn} label="Starts" />}
-              info="Blue hour is the period when the sun is 0–6° below the horizon. The sky turns deep blue — ideal for city and landscape photography."
+              info="Blue hour is the period when the sun is 0–6° below the horizon. The sky turns deep blue, ideal for city and landscape photography."
               accent="primary"
             />
             <AstroCard
@@ -80,7 +80,7 @@ export default function SunPage() {
                   ? `${fmtTime(sun.sunset, tz)} – ${fmtTime(sun.civilDusk, tz)}`
                   : "--"
               }
-              sub="Sunset to civil dusk — soft blue light for photos"
+              sub="Sunset to civil dusk: soft blue light for photos"
               badge={<CountdownBadge target={sun.sunset} label="Starts" />}
               info="Evening blue hour runs from sunset to civil dusk. Pair with golden hour (6° sun) just before for warm-to-blue transition shots."
               accent="primary"

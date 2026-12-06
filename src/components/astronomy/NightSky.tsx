@@ -8,7 +8,7 @@ import {
   Tooltip,
   CartesianGrid,
 } from "recharts";
-import { Star, Cloud, Clock, Info } from "lucide-react";
+import { Star, Cloud, Clock, Info, ExternalLink } from "lucide-react";
 import { LocationContext } from "@/context/LocationContext";
 import { ResultType } from "@/schema/location";
 import { useOutletContext } from "react-router";
@@ -18,7 +18,6 @@ import { getNowAsUTC, parseAsUTC, fmtTimeFromISO, fmtTime, fmtDateShortFromISO }
 import { computeStargazingIndex } from "@/utils/astronomy";
 import type { StargazingParams } from "@/utils/astronomy";
 import CountdownBadge from "@/components/astronomy/CountdownBadge";
-import useStargazingIndex from "@/hooks/astronomy/useStargazingIndex";
 import SectionHeader from "@/components/astronomy/SectionHeader";
 import AstroCard from "@/components/astronomy/AstroCard";
 import type { AstronomyOutletContext } from "@/pages/AstronomyPage";
@@ -42,14 +41,10 @@ function getCloudLabel(cover: number): string {
   return "Overcast";
 }
 
-// ── Factor color helper ────────────────────────────────────────
-
 // ── Score color ────────────────────────────────────────────────
 
 function getScoreColor(score: number): string {
-  if (score >= 80) return "text-primary";
   if (score >= 60) return "text-primary";
-  if (score >= 40) return "text-accent";
   if (score >= 20) return "text-accent";
   return "text-base-content/60";
 }
@@ -122,8 +117,6 @@ export default function NightSky() {
   const utcOffsetMs = (data?.utcOffsetSeconds ?? 0) * 1000;
 
   const moonIllumination = astronomyData.moon.illuminationFraction;
-  const liveSunAlt = astronomyData.sunPosition.altitude;
-  const liveMoonAlt = astronomyData.moonPosition.altitude;
   const sunUpNow = astronomyData.sunPosition.isAboveHorizon;
 
   const { chartPoints, cards, bestWindow } = useMemo(() => {
@@ -147,7 +140,7 @@ export default function NightSky() {
     }
 
     // Per-hour sun/moon altitude (cheap: 24 × 4 calls).
-    // ms is pretend-UTC wall-clock — convert to true UTC for the engine.
+    // ms is pretend-UTC wall-clock - convert to true UTC for the engine.
     const sunMoonAlt = (ms: number): { sunAlt: number; moonAlt: number } => {
       try {
         const d = new Date(ms - utcOffsetMs);
@@ -204,7 +197,7 @@ export default function NightSky() {
       }
     }
 
-    // Best viewing window — highest score in true darkness, else any night hour
+    // Best viewing window - highest score in true darkness, else any night hour
     const dark = points.filter((p) => p.sunAlt <= -12);
     const night = points.filter((p) => p.sunAlt < 0);
     const pool = dark.length > 0 ? dark : night;
@@ -220,25 +213,18 @@ export default function NightSky() {
     };
   }, [hourly, minutely15, tz, moonIllumination, location.latitude, location.longitude, utcOffsetMs, elevM]);
 
-  // Single source of truth for "right now" — same hook the Overview banner uses
-  const currentResult = useStargazingIndex(
-    location.latitude,
-    location.longitude,
-    tz,
-    moonIllumination,
-    liveSunAlt,
-    liveMoonAlt,
-    sunUpNow,
-  );
-
   if (!hourly) {
     return (
-      <div>
-        <SectionHeader icon={Star} label="Night Sky" color="text-primary" />
-        <div className="border-base-content/5 bg-base-200 rounded-xl border p-5 text-center">
-          <p className="text-base-content/60 text-sm">Night-sky data unavailable. Hourly forecast failed to load.</p>
+      <section aria-label="Night sky">
+        <SectionHeader icon={Star} label="Night sky" color="text-primary" />
+        <div className="card border border-base-content/10 bg-base-200">
+          <div className="card-body p-5 text-center">
+            <p className="text-base-content/60 text-sm">
+              Night-sky data unavailable. Hourly forecast failed to load.
+            </p>
+          </div>
         </div>
-      </div>
+      </section>
     );
   }
   if (chartPoints.length === 0) return null;
@@ -267,36 +253,12 @@ export default function NightSky() {
   const startsAtIsDusk = startsAt != null && startsAt === dusk;
 
   return (
-    <div>
-      <SectionHeader icon={Star} label="Night Sky" color="text-primary" />
+    <section aria-label="Night sky">
+      <SectionHeader icon={Star} label="Night sky" color="text-primary" />
 
       <div className="space-y-4">
-        {/* ── Summary Cards ── */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          {/* Stargazing Index — same formula as the Overview banner */}
-          <div className="bg-base-200 rounded-xl p-4 flex flex-col gap-1 border border-primary/10">
-            <div className="flex items-center gap-2 text-primary">
-              <Star className="h-4 w-4 shrink-0" />
-              <span className="text-xs font-semibold uppercase tracking-widest">
-                Stargazing Index
-              </span>
-            </div>
-            <p className={`text-2xl font-bold mt-1 ${getScoreColor(currentResult?.score ?? 0)}`}>
-              {currentResult?.score ?? 0}
-              <span className="text-sm font-medium ml-1.5">/100</span>
-            </p>
-            <progress
-              className="progress progress-primary mt-1.5 w-full"
-              value={currentResult?.score ?? 0}
-              max={100}
-              aria-label={`Stargazing score ${currentResult?.score ?? 0} out of 100`}
-            />
-            <p className="text-xs text-base-content/60 mt-0.5">
-              {currentResult?.label}: {currentResult?.description}
-            </p>
-          </div>
-
-          {/* Cloud Cover */}
+        {/* ── Summary ── */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <AstroCard
             icon={Cloud}
             title="Cloud Cover"
@@ -305,70 +267,52 @@ export default function NightSky() {
             accent="primary"
           />
 
-          {/* Best Viewing Window / Sunset Info */}
-          <div className="bg-base-200 rounded-xl p-4 flex flex-col gap-1 border border-primary/10">
-            <div className="flex items-center gap-2 text-primary">
-              <Clock className="h-4 w-4 shrink-0" />
-              <span className="text-xs font-semibold uppercase tracking-widest">
-                {isDaytime ? "Starts At" : "Best Window"}
-              </span>
-            </div>
-            {isDaytime ? (
-              <>
-                <p className="text-2xl font-bold mt-1">
-                  {startsAt ? fmtTime(startsAt, tz) : "--"}
-                </p>
-                <p className="text-xs text-base-content/60">
-                  {startsAtIsDusk
-                    ? "Astronomical dusk: true darkness"
-                    : startsAt
-                      ? "Sunset: dark skies after astronomical dusk"
-                      : "Sun does not set today"}
-                </p>
-                {startsAt ? (
-                  <div className="mt-1">
-                    <CountdownBadge target={startsAt} className="badge-primary badge-outline" />
-                  </div>
-                ) : null}
-              </>
-            ) : bestWindow ? (
-              <>
-                <p className="text-2xl font-bold mt-1">
-                  {fmtTimeFromISO(bestWindow.time)}
-                </p>
-                <p className="text-xs text-base-content/60">
-                  {fmtDateShortFromISO(bestWindow.time)} · Score {bestWindow.score}/100 ({bestWindow.label})
-                </p>
-              </>
-            ) : (
-              <p className="text-base-content/60 text-sm mt-1">No clear window</p>
-            )}
-          </div>
+          {isDaytime ? (
+            <AstroCard
+              icon={Clock}
+              title="Starts At"
+              value={startsAt ? fmtTime(startsAt, tz) : "--"}
+              sub={
+                startsAtIsDusk
+                  ? "Astronomical dusk: true darkness"
+                  : startsAt
+                    ? "Sunset: dark skies after astronomical dusk"
+                    : "Sun does not set today"
+              }
+              badge={
+                startsAt ? (
+                  <CountdownBadge target={startsAt} className="badge-primary badge-outline" />
+                ) : undefined
+              }
+              accent="primary"
+            />
+          ) : bestWindow ? (
+            <AstroCard
+              icon={Clock}
+              title="Best Window"
+              value={fmtTimeFromISO(bestWindow.time)}
+              sub={`${fmtDateShortFromISO(bestWindow.time)} · Score ${bestWindow.score}/100 (${bestWindow.label})`}
+              accent="primary"
+            />
+          ) : (
+            <AstroCard
+              icon={Clock}
+              title="Best Window"
+              value="--"
+              sub="No clear window tonight"
+              accent="muted"
+            />
+          )}
         </div>
 
-        {/* ── Contributing Factors ── */}
-        {currentResult && currentResult.factors.length > 0 ? (
-          <div className="flex flex-wrap gap-2">
-            {currentResult.factors.map((f) => (
-              <span
-                key={f.param}
-                className={`badge badge-sm ${f.impact === "positive" ? "badge-primary" : f.impact === "negative" ? "badge-accent" : "badge-ghost"}`}
-              >
-                {f.impact === "positive" ? "✓" : f.impact === "negative" ? "✕" : "–"}{" "}
-                {f.param}: {f.detail}
-              </span>
-            ))}
-          </div>
-        ) : null}
-
         {/* ── How the score is calculated ── */}
-        <details className="collapse collapse-arrow border border-base-content/5 bg-base-200 text-xs">
+        <details className="collapse collapse-arrow border border-base-content/10 bg-base-200 text-xs">
           <summary className="collapse-title flex items-center gap-1.5 font-medium">
             <Info size={12} /> How is the stargazing score calculated?
           </summary>
           <div className="collapse-content">
             <div className="grid gap-4 sm:grid-cols-2">
-              <ul className="space-y-1 text-base-content/60 leading-relaxed list-disc pl-4">
+              <ul className="space-y-1 text-base-content/70 leading-relaxed list-disc pl-4">
                 <li>Starts at 100. Daylight (sun above horizon) forces 0; twilight penalizes −45 civil, −15 nautical, −5 astronomical.</li>
                 <li>Clouds: weighted low×50% + mid×30% + high×20%, times 0.40 (up to −40).</li>
                 <li>Moonlight scaled by moon altitude: a full moon below the horizon costs 0; overhead bright moon costs −20.</li>
@@ -391,110 +335,125 @@ export default function NightSky() {
                     </li>
                   ))}
                 </ul>
-                <p className="text-xs text-base-content/60 mt-2">The Overview banner uses this same score.</p>
+                <p className="text-base-content/60 mt-2">The page header uses this same score.</p>
               </div>
             </div>
           </div>
         </details>
 
         {/* ── 24h Cloud Cover Chart ── */}
-        <div className="border-base-content/5 bg-base-200 rounded-xl border p-5">
-          <h3 className="text-base-content mb-4 text-lg font-semibold">
-            Cloud Cover{" "}
-            <span className="text-base-content/60 text-sm font-normal">
-              (Next 24-Hours)
-            </span>
-          </h3>
-          <p className="text-xs text-base-content/60 -mt-2 mb-2">★ = stargazing score for that hour (0–100, higher is better)</p>
+        <div className="card border border-base-content/10 bg-base-200">
+          <div className="card-body gap-4 p-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h4 className="text-base-content text-base font-semibold">
+                Cloud Cover{" "}
+                <span className="text-base-content/60 text-sm font-normal">
+                  (Next 24-Hours)
+                </span>
+              </h4>
+              <p className="text-base-content/60 text-xs">
+                Star = stargazing score for that hour (0–100, higher is better)
+              </p>
+            </div>
 
-          <div className="mb-4 h-[120px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart
-                data={chartPoints}
-                margin={{ top: 8, right: 10, left: 10, bottom: 0 }}
-              >
-                <defs>
-                  <linearGradient
-                    id="cloudGrad"
-                    x1="0"
-                    y1="0"
-                    x2="0"
-                    y2="1"
-                  >
-                    <stop offset="5%" stopColor={palette.primary} stopOpacity={0.4} />
-                    <stop offset="95%" stopColor={palette.primary} stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid
-                  vertical={false}
-                  stroke={alpha(palette.text, 8)}
-                />
-                <XAxis
-                  dataKey="ts"
-                  type="number"
-                  domain={["dataMin", "dataMax"]}
-                  hide
-                />
-                <YAxis domain={[0, 100]} hide />
-                <Tooltip
-                  content={(props) => (
-                    <CloudTooltip
-                      active={props.active ?? false}
-                      payload={
-                        (props.payload as { payload: HourPoint }[] | undefined) ?? []
-                      }
-                    />
-                  )}
-                  cursor={{
-                    stroke: palette.primary,
-                    strokeWidth: 1,
-                    strokeDasharray: "4 4",
-                  }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="cloudCover"
-                  stroke={palette.primary}
-                  strokeWidth={2}
-                  fill="url(#cloudGrad)"
-                  dot={false}
-                  activeDot={{
-                    r: 4,
-                    fill: palette.primary,
-                    stroke: palette.base100,
-                    strokeWidth: 2,
-                  }}
-                  isAnimationActive={false}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
+            <div className="h-[120px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart
+                  data={chartPoints}
+                  margin={{ top: 8, right: 10, left: 10, bottom: 0 }}
+                >
+                  <defs>
+                    <linearGradient
+                      id="cloudGrad"
+                      x1="0"
+                      y1="0"
+                      x2="0"
+                      y2="1"
+                    >
+                      <stop offset="5%" stopColor={palette.primary} stopOpacity={0.4} />
+                      <stop offset="95%" stopColor={palette.primary} stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid
+                    vertical={false}
+                    stroke={alpha(palette.text, 8)}
+                  />
+                  <XAxis
+                    dataKey="ts"
+                    type="number"
+                    domain={["dataMin", "dataMax"]}
+                    hide
+                  />
+                  <YAxis domain={[0, 100]} hide />
+                  <Tooltip
+                    content={(props) => (
+                      <CloudTooltip
+                        active={props.active ?? false}
+                        payload={
+                          (props.payload as { payload: HourPoint }[] | undefined) ?? []
+                        }
+                      />
+                    )}
+                    cursor={{
+                      stroke: palette.primary,
+                      strokeWidth: 1,
+                      strokeDasharray: "4 4",
+                    }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="cloudCover"
+                    stroke={palette.primary}
+                    strokeWidth={2}
+                    fill="url(#cloudGrad)"
+                    dot={false}
+                    activeDot={{
+                      r: 4,
+                      fill: palette.primary,
+                      stroke: palette.base100,
+                      strokeWidth: 2,
+                    }}
+                    isAnimationActive={false}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
 
-          {/* ── Scrollable hourly cards ── */}
-          <div className="scrollbar-thin flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2">
-            {cards.map((card) => (
-              <div
-                key={card.time}
-                className="border-base-content/5 bg-base-300 hover:bg-base-200 flex min-w-[100px] flex-shrink-0 snap-start flex-col items-center rounded-lg border px-3 py-4 transition-colors duration-150"
-              >
-                <p className="text-base-content/60 text-xs font-medium">
-                  {fmtTimeFromISO(card.time)}
-                </p>
-                <img
-                  className="my-2 size-8"
-                  src={getCloudSvg(card.cloudCover, card.isDay)}
-                  alt={getCloudLabel(card.cloudCover)}
-                />
-                <p className="font-mono text-sm font-semibold">
-                  {card.cloudCover}%
-                </p>
-                <p className="text-xs text-base-content/60">cloud</p>
-                <div className={`flex items-center gap-0.5 mt-1.5 text-xs font-bold ${getScoreColor(card.score)}`}>
-                  <Star className="size-2.5" />
-                  <span>{card.score}</span>
+            {/* ── Scrollable hourly cards ── */}
+            <div
+              className="carousel -mx-5 gap-3 px-5 pb-1"
+              role="region"
+              tabIndex={0}
+              aria-label="Hourly cloud cover and stargazing score"
+            >
+              {cards.map((card) => (
+                <div
+                  key={card.time}
+                  className="carousel-item flex w-[100px] flex-col items-center rounded-lg border border-base-content/10 bg-base-300 px-3 py-4"
+                >
+                  <p className="text-base-content/60 text-xs font-medium">
+                    {fmtTimeFromISO(card.time)}
+                  </p>
+                  <img
+                    className="my-2 size-8"
+                    src={getCloudSvg(card.cloudCover, card.isDay)}
+                    alt={getCloudLabel(card.cloudCover)}
+                  />
+                  <p className="font-mono text-sm font-semibold">
+                    {card.cloudCover}%
+                  </p>
+                  <p className="text-xs text-base-content/60">cloud</p>
+                  <div className={`flex items-center gap-0.5 mt-1.5 text-xs font-bold ${getScoreColor(card.score)}`}>
+                    <Star className="size-2.5" />
+                    <span>{card.score}</span>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
+
+            <p className="text-base-content/50 text-xs">
+              Swipe to see the next 24 hours.
+            </p>
           </div>
         </div>
 
@@ -503,27 +462,30 @@ export default function NightSky() {
           href={`https://www.lightpollutionmap.info/#zoom=9&lat=${location.latitude}&lon=${location.longitude}&state=eyJiYXNlbWFwIjoiTGF5ZXJCaW5nUm9hZCIsIm92ZXJsYXkiOiJ3YTIwMTUiLCJmZWF0dXJlcyI6W10sIm92ZXJsYXljb2xvciI6ZmFsc2UsIm92ZXJsYXlvcGFjaXR5Ijo2MCwiZmVhdHVyZXNvcGFjaXR5Ijo2MH0=`}
           target="_blank"
           rel="noopener noreferrer"
-          className="group block border-base-content/5 bg-base-200 hover:bg-base-300 rounded-xl border p-5 transition-colors duration-200 cursor-pointer"
+          className="card group block border border-base-content/10 bg-base-200 transition-colors duration-200 hover:bg-base-300"
         >
-          <div className="flex items-center justify-between mb-2">
-            <h3 className="text-base-content text-lg font-semibold">
-              Light Pollution{" "}
-              <span className="text-base-content/60 text-sm font-normal">
-                (Bortle Scale)
+          <div className="card-body gap-2 p-5">
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="text-base-content text-base font-semibold">
+                Light Pollution{" "}
+                <span className="text-base-content/60 text-sm font-normal">
+                  (Bortle Scale)
+                </span>
+              </h4>
+              <span className="text-primary inline-flex items-center gap-1 text-xs font-medium">
+                Open map
+                <ExternalLink size={12} aria-hidden="true" />
               </span>
-            </h3>
-            <span className="text-xs text-primary opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-              Open map ↗
-            </span>
+            </div>
+            <p className="text-sm text-base-content/70">
+              View the interactive light pollution map for{" "}
+              <span className="text-base-content font-medium">{location.name}</span>.
+              Darker areas on the Bortle scale indicate ideal stargazing locations
+              with minimal artificial sky glow.
+            </p>
           </div>
-          <p className="text-sm text-base-content/60">
-            View the interactive light pollution map for{" "}
-            <span className="text-base-content/70 font-medium">{location.name}</span>.
-            Darker areas on the Bortle scale indicate ideal stargazing locations
-            with minimal artificial sky glow.
-          </p>
         </a>
       </div>
-    </div>
+    </section>
   );
 }

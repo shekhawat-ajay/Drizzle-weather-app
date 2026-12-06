@@ -30,18 +30,18 @@ const BODY_BY_NAME: Record<string, Body> = {
 function describeEvent(planet: string, kind: EventKind, elongation: number): { description: string; viewing: string } {
   if (kind === "Opposition") {
     return {
-      description: `${planet} opposite the Sun — rises at sunset, visible all night high in the sky.`,
+      description: `${planet} opposite the Sun: rises at sunset, visible all night high in the sky.`,
       viewing: elongation > 170 ? "Excellent" : "Good",
     };
   }
   if (kind === "Max Elongation") {
     return {
-      description: `${planet} farthest from the Sun — best chance low near horizon at dawn/dusk.`,
+      description: `${planet} farthest from the Sun: best chance low near horizon at dawn/dusk.`,
       viewing: elongation >= 30 ? "Prominent" : elongation >= 18 ? "Best window" : "Low",
     };
   }
   return {
-    description: `${planet} behind the Sun — not observable.`,
+    description: `${planet} behind the Sun: not observable.`,
     viewing: "Not visible",
   };
 }
@@ -106,8 +106,8 @@ export default function PlanetNextEvents({ planetName }: { planetName: string })
   if (!body || events.length === 0) return null;
 
   return (
-    <section aria-label={`Next events — ${planetName}`}>
-      <SectionHeader icon={Orbit} label={`Next events — ${planetName}`} color="text-primary" />
+    <section aria-label={`Next events: ${planetName}`}>
+      <SectionHeader icon={Orbit} label={`Next events: ${planetName}`} color="text-primary" />
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
         {events.map((ev) => (
           <div key={`${ev.kind}-${ev.date.toISOString()}`} className="card border border-base-content/5 bg-base-300 p-4">

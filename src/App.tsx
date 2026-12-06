@@ -95,7 +95,7 @@ function UnitsToggle({ hidden }: { hidden?: boolean }) {
   return (
     <label
       className="bg-base-200 border-base-content/10 flex min-h-11 items-center gap-1.5 rounded-lg border px-2.5 py-2 cursor-pointer select-none"
-      title="Toggle °C/°F — also switches wind (km/h/mph) and precip (mm/in)"
+      title="Toggle °C/°F, also switches wind (km/h/mph) and precip (mm/in)"
     >
       <span
         className={`text-xs font-medium transition-colors duration-200 ${

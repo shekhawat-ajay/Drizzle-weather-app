@@ -276,7 +276,7 @@ export default function SkyMapPage() {
         <div className="card border-base-content/5 bg-base-200 border p-5">
           <SectionHeader
             icon={Telescope}
-            label="Sky Map — live sky"
+            label="Sky Map: live sky"
             color="text-primary"
           />
           <p className="text-base-content/60 mb-4 text-xs">
@@ -412,11 +412,11 @@ export default function SkyMapPage() {
           <div className="text-base-content/60 mt-4 flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-1.5 w-1.5 rounded-full bg-sky-star" />
-              Stars — size = brightness
+              Stars: size = brightness
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-1.5 w-1.5 rounded-full bg-sky-star/40" />
-              Below horizon — dimmed
+              Below horizon: dimmed
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-px w-4 bg-sky-constellation" />

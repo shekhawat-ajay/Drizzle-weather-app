@@ -389,14 +389,14 @@ export function resolveSkyObject(
         ? "Never rises"
         : riseAt
           ? formatEventTime(riseAt, context.now)
-          : "—",
+          : "--",
     setLabel: circumpolar
       ? "Never sets"
       : neverRises
-        ? "—"
+        ? "--"
         : setAt
           ? formatEventTime(setAt, context.now)
-          : "—",
+          : "--",
     circumpolar,
     neverRises,
   };

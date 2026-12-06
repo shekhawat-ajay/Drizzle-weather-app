@@ -20,7 +20,7 @@ export default function ISSPassPrediction({ latitude, longitude, timezone, eleva
         setTleAge(tleAge);
       })
       .catch(() => {
-        if (!cancelled) setError("Prediction failed — TLE unavailable. Check connection.");
+        if (!cancelled) setError("Prediction failed: TLE unavailable. Check connection.");
       });
     return () => {
       cancelled = true;
@@ -36,7 +36,7 @@ export default function ISSPassPrediction({ latitude, longitude, timezone, eleva
       <div className="card border border-base-content/5 bg-base-200 p-4">
         <div className="flex items-center gap-2 text-base-content/60">
           <Satellite size={14} />
-          <span className="text-xs font-medium uppercase tracking-wider">Passes — 7 days</span>
+          <span className="text-xs font-medium uppercase tracking-wider">Passes: 7 days</span>
         </div>
         <p className="text-base-content/60 text-sm mt-2">{error}</p>
       </div>
@@ -48,7 +48,7 @@ export default function ISSPassPrediction({ latitude, longitude, timezone, eleva
       <div className="card border border-base-content/5 bg-base-200 p-4">
         <div className="flex items-center gap-2 text-base-content/60">
           <Clock size={14} />
-          <span className="text-xs font-medium uppercase tracking-wider">Passes — 7 days</span>
+          <span className="text-xs font-medium uppercase tracking-wider">Passes: 7 days</span>
         </div>
         <div className="skeleton h-16 w-full mt-3" />
         <p className="text-base-content/60 text-xs mt-2">Propagating orbit (SGP4)…</p>
@@ -61,7 +61,7 @@ export default function ISSPassPrediction({ latitude, longitude, timezone, eleva
       <div className="card border border-base-content/5 bg-base-200 p-4">
         <div className="flex items-center gap-2 text-base-content/60">
           <Clock size={14} />
-          <span className="text-xs font-medium uppercase tracking-wider">Passes — 7 days</span>
+          <span className="text-xs font-medium uppercase tracking-wider">Passes: 7 days</span>
         </div>
         <p className="text-base-content/60 text-sm mt-2">No passes above 10° elevation in the next 7 days.</p>
         <p className="text-base-content/60 text-xs mt-1">TLE {tleAge}. High-latitude locations see fewer passes.</p>
@@ -135,22 +135,22 @@ export default function ISSPassPrediction({ latitude, longitude, timezone, eleva
           </div>
           <div className="col-span-2">
             <p className="text-base-content/60 text-xs">ISS sunlight</p>
-            <p className={`text-xs font-medium ${next.issSunlit ? "text-primary" : "text-base-content/60"}`}>{next.issSunlit ? "Sunlit — reflects light" : "In Earth's shadow"}</p>
+            <p className={`text-xs font-medium ${next.issSunlit ? "text-primary" : "text-base-content/60"}`}>{next.issSunlit ? "Sunlit, reflects light" : "In Earth's shadow"}</p>
           </div>
         </div>
         <p className="text-base-content/60 text-xs mt-2">
           {next.visible
             ? "Look up! Dark sky + sunlit station = naked-eye visible."
             : next.issSunlit
-              ? "Station sunlit but your sky is bright — try a night pass below."
-              : "Station in Earth's shadow for this pass — not visible."}{" "}
+              ? "Station sunlit but your sky is bright. Try a night pass below."
+              : "Station in Earth's shadow for this pass, so it is not visible."}{" "}
           TLE {tleAge}.
         </p>
       </div>
 
       <div className="card border border-base-content/5 bg-base-200 p-4">
         <p className="text-base-content/60 text-xs font-medium uppercase tracking-wider mb-2">
-          Passes — 7 days ({visibleCount} visible)
+          Passes: 7 days ({visibleCount} visible)
         </p>
         <div className="overflow-x-auto">
           <table className="table table-xs w-full">

@@ -24,7 +24,6 @@ interface NightBest {
 
 function getScoreColor(score: number): string {
   if (score >= 60) return "text-primary";
-  if (score >= 40) return "text-accent";
   if (score >= 20) return "text-accent";
   return "text-base-content/60";
 }
@@ -41,7 +40,7 @@ function localHour(ms: number, tz: string): number {
 }
 
 /**
- * 7-night outlook — per-night best stargazing score in darkness.
+ * 7-night outlook - per-night best stargazing score in darkness.
  * Like WeeklyForecast for astro: aggregates hourly + sun/moon alt + cloud.
  * Uses existing hourly (14d) + minutely15 vis/precip where available.
  */
@@ -79,7 +78,7 @@ export default function SevenNightOutlook() {
       const ms = parseAsUTC(hourly.time[i]!).getTime();
       if (ms < nowMs || ms > endMs) continue;
 
-      // sun/moon alt at this hour — ms is wall-clock pretend-UTC, engine needs true UTC
+      // sun/moon alt at this hour - ms is wall-clock pretend-UTC, engine needs true UTC
       let sunAlt = -90, moonAlt = -90, moonIllum = 0;
       try {
         const d = new Date(ms - utcOffsetMs);
@@ -150,39 +149,54 @@ export default function SevenNightOutlook() {
   const bestNight = nights.reduce((a, b) => (b.score > a.score ? b : a), nights[0]!);
 
   return (
-    <div className="card bg-base-200 border border-base-content/5 p-5">
-      <SectionHeader icon={CalendarDays} label="7-night outlook: best score" color="text-primary" />
-      <div className="scrollbar-thin flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2">
-        {nights.map((n) => {
-          const isBest = n.nightKey === bestNight.nightKey;
-          return (
-            <div
-              key={n.nightKey}
-              className={`flex min-w-[132px] flex-shrink-0 snap-start flex-col items-center rounded-lg border px-3 py-3 text-center transition-colors ${
-                isBest
-                  ? "bg-primary/10 border-primary/40 ring-1 ring-primary/30"
-                  : "bg-base-300 border-base-content/10"
-              }`}
-            >
-              <p className="text-base-content/60 text-xs uppercase tracking-wider">{n.weekday}</p>
-              <p className="text-xs font-medium">{n.displayDate}</p>
-              <p className={`mt-1 font-mono text-xl font-bold ${getScoreColor(n.score)}`}>
-                {n.score}
-              </p>
-              <p className="text-base-content/60 text-xs">{n.label}</p>
-              <p className="mt-1 font-mono text-xs">{fmtTimeFromISO(n.bestTime)}</p>
-              <div className="mt-1.5 flex items-center gap-2 text-xs text-base-content/60">
-                <span className="inline-flex items-center gap-0.5"><Cloud size={10} />{n.cloud}%</span>
-                <span className="inline-flex items-center gap-0.5"><Moon size={10} />{n.moonPct}%</span>
+    <section className="card border border-base-content/10 bg-base-200">
+      <div className="card-body gap-3 p-5">
+        <SectionHeader
+          icon={CalendarDays}
+          label="7-night outlook: best score"
+          color="text-primary"
+        />
+
+        <div
+          className="carousel -mx-5 gap-3 px-5 pb-1"
+          role="region"
+          tabIndex={0}
+          aria-label="Best stargazing score for each of the next seven nights"
+        >
+          {nights.map((n) => {
+            const isBest = n.nightKey === bestNight.nightKey;
+            return (
+              <div
+                key={n.nightKey}
+                className={`carousel-item flex w-[132px] flex-col items-center rounded-lg border px-3 py-3 text-center ${
+                  isBest
+                    ? "border-primary/40 bg-primary/10"
+                    : "border-base-content/10 bg-base-300"
+                }`}
+              >
+                <p className="text-base-content/60 text-xs">{n.weekday}</p>
+                <p className="text-base-content text-xs font-medium">{n.displayDate}</p>
+                <p className={`mt-1 font-mono text-xl font-bold ${getScoreColor(n.score)}`}>
+                  {n.score}
+                </p>
+                <p className="text-base-content/60 text-xs">{n.label}</p>
+                <p className="text-base-content mt-1 font-mono text-xs">{fmtTimeFromISO(n.bestTime)}</p>
+                <div className="text-base-content/60 mt-1.5 flex items-center gap-2 text-xs">
+                  <span className="inline-flex items-center gap-0.5"><Cloud size={10} />{n.cloud}%</span>
+                  <span className="inline-flex items-center gap-0.5"><Moon size={10} />{n.moonPct}%</span>
+                </div>
+                {isBest ? (
+                  <span className="badge badge-sm badge-primary mt-1.5 gap-1"><Star size={8} />Best</span>
+                ) : null}
               </div>
-              {isBest ? (
-                <span className="mt-1.5 badge badge-sm badge-primary gap-1"><Star size={8} />Best</span>
-              ) : null}
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
+
+        <p className="text-base-content/50 text-xs">
+          Swipe for the full week. Best dark-hour score per night, with cloud and moon at that hour.
+        </p>
       </div>
-      <p className="text-base-content/60 mt-1 text-xs">Best dark-hour score per night · cloud + moon at that hour.</p>
-    </div>
+    </section>
   );
 }

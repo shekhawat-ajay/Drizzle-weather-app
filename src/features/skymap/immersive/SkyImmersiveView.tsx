@@ -1652,7 +1652,7 @@ export default function SkyImmersiveView({
           </span>
           {webglError && (
             <span className="w-fit rounded-full bg-warning/15 px-2.5 py-1 text-xs font-medium text-warning backdrop-blur">
-              WebGL2 unavailable — labels only
+              WebGL2 unavailable: labels only
             </span>
           )}
         </div>

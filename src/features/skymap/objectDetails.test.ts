@@ -138,7 +138,7 @@ describe("resolveSkyObject", () => {
     expect(details.aboveHorizon).toBe(false);
     expect(details.neverRises).toBe(true);
     expect(details.riseLabel).toBe("Never rises");
-    expect(details.setLabel).toBe("—");
+    expect(details.setLabel).toBe("--");
   });
 
   it("lists designations for a named star", () => {
@@ -147,7 +147,7 @@ describe("resolveSkyObject", () => {
     expect(details.rows.find((row) => row.label === "Also")?.value).toContain(
       "Alpha Canis Majoris",
     );
-    expect(details.riseLabel).not.toBe("—");
+    expect(details.riseLabel).not.toBe("--");
   });
 
   it("describes a planet from its current altitude", () => {

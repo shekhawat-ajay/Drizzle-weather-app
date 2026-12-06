@@ -157,7 +157,7 @@ export default function CelestialTable({
   return (
     <>
       {/* ── Desktop: Table (hidden on mobile) ── */}
-      <div className="bg-base-300 hidden overflow-x-auto rounded-xl border border-primary/10 md:block">
+      <div className="hidden overflow-x-auto md:block">
         <table className="table-sm table w-full">
           <thead>
             <tr className="text-base-content/60 border-b border-primary/10 text-xs tracking-wider uppercase">
@@ -330,13 +330,13 @@ export default function CelestialTable({
                         <SunIcon size={10} className="text-accent" />
                         {p.elongation.toFixed(0)}° from Sun
                       </span>
-                      <span className="text-base-content/60 max-w-[180px] text-xs leading-tight">
+                      <span className="text-base-content/60 max-w-[180px] text-xs leading-relaxed">
                         {p.visibilityNote}
                       </span>
                     </div>
                   ) : (
                     <span className="text-base-content/60 text-xs">
-                      {p.visibilityNote || "—"}
+                      {p.visibilityNote || "--"}
                     </span>
                   )}
                 </td>
@@ -346,15 +346,12 @@ export default function CelestialTable({
         </table>
       </div>
 
-      {/* ── Mobile: Card list (hidden on desktop) ── */}
-      <div className="flex flex-col gap-3 md:hidden">
+      {/* ── Mobile: compact definition list (hidden on desktop) ── */}
+      <div className="divide-y divide-base-content/10 md:hidden">
         {merged.map((p) => (
-          <div
-            key={p.name}
-            className="border-b border-primary/10 pb-4 last:border-b-0 last:pb-0"
-          >
+          <div key={p.name} className="py-4 first:pt-0 last:pb-0">
             {/* Header: name + state */}
-            <div className="mb-3 flex items-center justify-between">
+            <div className="mb-3 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <CelestialIcon name={p.name} className="text-primary/80" size={18} />
                 <span className="text-base-content text-base font-semibold">
@@ -364,105 +361,78 @@ export default function CelestialTable({
               <StateBadge state={p.state} />
             </div>
 
-            {/* Past + Future event labels */}
-            <div className="mb-3 space-y-1 border-l-2 border-primary/20 pl-3">
-              <div className="flex items-center gap-2">
-                <span className="text-base-content/60 text-xs">
-                  {p.pastLabel}
-                </span>
+            <dl className="grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-2 text-xs">
+              <dt className="text-base-content/60">Last event</dt>
+              <dd className="text-base-content/70">
                 {p.pastTimestamp ? (
-                  <span className="text-base-content/60 text-xs">
-                    ({fmtTime(p.pastTimestamp, timezone)})
-                  </span>
-                ) : null}
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-medium text-primary">
-                  {p.futureLabel}
-                </span>
-                {p.futureTimestamp ? (
-                  <span className="text-base-content/60 text-xs">
-                    ({fmtTime(p.futureTimestamp, timezone)})
-                  </span>
-                ) : null}
-              </div>
-            </div>
-
-            {/* Data grid */}
-            <div className="grid grid-cols-2 gap-x-4 gap-y-3">
-              {/* Elevation */}
-              <div>
-                <p className="text-base-content/60 mb-0.5 text-xs font-medium tracking-wider uppercase">
-                  Elevation
-                </p>
-                <div className="flex items-center gap-1.5">
-                  {p.isAboveHorizon ? (
-                    <ArrowUp size={14} className="text-primary" />
-                  ) : (
-                    <ArrowDown size={14} className="text-base-content/60" />
-                  )}
-                  <span
-                    className={`text-sm font-medium ${
-                      p.isAboveHorizon
-                        ? "text-primary"
-                        : "text-base-content/60"
-                    }`}
-                  >
-                    {p.altitude.toFixed(1)}°
-                  </span>
-                </div>
-              </div>
-
-              {/* Azimuth */}
-              <div>
-                <p className="text-base-content/60 mb-0.5 text-xs font-medium tracking-wider uppercase">
-                  Azimuth
-                </p>
-                <div className="flex items-center gap-1.5">
-                  <span className="text-base-content text-sm font-medium">
-                    {p.azimuth.toFixed(1)}°
-                  </span>
-                  <span className="text-base-content/60 text-xs">
-                    {fmtAzimuth(p.azimuth)}
-                  </span>
-                </div>
-              </div>
-
-              {/* Magnitude */}
-              <div>
-                <p className="text-base-content/60 mb-0.5 text-xs font-medium tracking-wider uppercase">
-                  Magnitude
-                </p>
-                <div className="flex items-center gap-1.5">
-                  <Star size={14} className="text-accent" />
-                  <span className="text-base-content text-sm font-medium">
-                    {p.magnitude.toFixed(1)}
-                  </span>
-                </div>
-              </div>
-
-              {/* Elongation */}
-              {p.elongation !== null ? (
-                <div>
-                  <p className="text-base-content/60 mb-0.5 text-xs font-medium tracking-wider uppercase">
-                    Elongation
-                  </p>
-                  <div className="flex items-center gap-1.5">
-                    <SunIcon size={14} className="text-accent" />
-                    <span className="text-base-content text-sm font-medium">
-                      {p.elongation.toFixed(0)}°
+                  <span className="inline-flex flex-wrap items-baseline gap-x-1.5">
+                    <span>
+                      {p.pastType === "RISE" ? "↑" : "↓"}{" "}
+                      {fmtTime(p.pastTimestamp, timezone)}
                     </span>
-                  </div>
-                </div>
-              ) : null}
-            </div>
+                    <span className="text-base-content/60">{p.pastLabel}</span>
+                  </span>
+                ) : (
+                  <span className="text-base-content/60">{p.pastLabel || "--"}</span>
+                )}
+              </dd>
 
-            {/* Visibility note */}
-            {p.visibilityNote ? (
-              <p className="text-base-content/60 mt-3 border-t border-primary/5 pt-2 text-xs leading-relaxed">
-                {p.visibilityNote}
-              </p>
-            ) : null}
+              <dt className="text-base-content/60">Next event</dt>
+              <dd className="text-primary font-medium">
+                {p.futureTimestamp ? (
+                  <span className="inline-flex flex-wrap items-baseline gap-x-1.5">
+                    <span>
+                      {p.futureType === "RISE" ? "↑" : "↓"}{" "}
+                      {fmtTime(p.futureTimestamp, timezone)}
+                    </span>
+                    <span>{p.futureLabel}</span>
+                  </span>
+                ) : (
+                  <span>{p.futureLabel || "--"}</span>
+                )}
+              </dd>
+
+              <dt className="text-base-content/60">Elevation</dt>
+              <dd>
+                <span
+                  className={`inline-flex items-center gap-1 font-medium ${
+                    p.isAboveHorizon ? "text-primary" : "text-base-content/60"
+                  }`}
+                >
+                  {p.isAboveHorizon ? (
+                    <ArrowUp size={14} aria-hidden="true" />
+                  ) : (
+                    <ArrowDown size={14} aria-hidden="true" />
+                  )}
+                  {p.altitude.toFixed(1)}°
+                </span>
+              </dd>
+
+              <dt className="text-base-content/60">Azimuth</dt>
+              <dd className="text-base-content font-medium">
+                {p.azimuth.toFixed(1)}°{" "}
+                <span className="text-base-content/60 font-normal">
+                  {fmtAzimuth(p.azimuth)}
+                </span>
+              </dd>
+
+              <dt className="text-base-content/60">Magnitude</dt>
+              <dd className="text-base-content inline-flex items-center gap-1 font-medium">
+                <Star size={12} className="text-accent" aria-hidden="true" />
+                {p.magnitude.toFixed(1)}
+              </dd>
+
+              <dt className="text-base-content/60">Visibility</dt>
+              <dd className="text-base-content/70 leading-relaxed">
+                {p.elongation !== null ? (
+                  <span className="mb-0.5 flex items-center gap-1">
+                    <SunIcon size={10} className="text-accent" aria-hidden="true" />
+                    {p.elongation.toFixed(0)}° from Sun
+                  </span>
+                ) : null}
+                {p.visibilityNote || "--"}
+              </dd>
+            </dl>
           </div>
         ))}
       </div>

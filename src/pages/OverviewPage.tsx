@@ -1,3 +1,4 @@
+import { useOutletContext } from "react-router";
 import { CalendarDays, Eclipse, Globe } from "lucide-react";
 import SectionHeader from "@/components/astronomy/SectionHeader";
 import AstroCard from "@/components/astronomy/AstroCard";

@@ -1,6 +1,6 @@
 /* ─── Time formatter (astronomy - works with real Date objects) ─── */
 export function fmtTime(date: Date | null, tz?: string): string {
-  if (!date) return "—";
+  if (!date) return "--";
   return date.toLocaleTimeString("en-US", {
     hour: "numeric",
     minute: "2-digit",
@@ -17,7 +17,7 @@ export function fmtShortDate(date: Date): string {
 }
 
 export function fmtDuration(minutes: number | null): string {
-  if (minutes === null) return "—";
+  if (minutes === null) return "--";
   const h = Math.floor(minutes / 60);
   const m = Math.round(minutes % 60);
   return `${h}h ${m}m`;

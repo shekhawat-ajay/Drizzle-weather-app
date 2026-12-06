@@ -13,10 +13,10 @@ apiClient.interceptors.response.use(
       }
       const status = error.response?.status;
       if (status === 429) {
-        return Promise.reject(new Error("Too many requests — please wait a moment and retry."));
+        return Promise.reject(new Error("Too many requests. Please wait a moment and retry."));
       }
       if (status && status >= 500) {
-        return Promise.reject(new Error("Server error — please retry in a few seconds."));
+        return Promise.reject(new Error("Server error. Please retry in a few seconds."));
       }
       const msg = (error.response?.data as { reason?: string })?.reason || error.message;
       return Promise.reject(new Error(msg || "Network error"));

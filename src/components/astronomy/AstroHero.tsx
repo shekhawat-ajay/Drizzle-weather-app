@@ -76,13 +76,6 @@ export default function AstroHero({
   const good = stargazing.score >= 60;
   const fair = stargazing.score >= 40;
 
-  const boxTone = isDaytime
-    ? "border-accent/20 bg-accent/10"
-    : good
-      ? "border-primary/20 bg-primary/10"
-      : fair
-        ? "border-accent/20 bg-accent/10"
-        : "border-base-content/10 bg-base-300";
   const verdictTone = isDaytime
     ? "text-accent"
     : good
@@ -114,9 +107,7 @@ export default function AstroHero({
           </p>
         </div>
 
-        <div
-          className={`w-full rounded-xl border p-4 md:max-w-sm ${boxTone}`}
-        >
+        <div className="mt-1 w-full border-t border-base-content/10 pt-5 md:mt-0 md:w-auto md:max-w-sm md:border-l md:border-t-0 md:pl-6 md:pt-0">
           <div className="flex items-center gap-2">
             {isDaytime ? (
               <Sun size={15} className="text-accent" aria-hidden="true" />

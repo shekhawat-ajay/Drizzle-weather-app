@@ -1,54 +1,58 @@
 import { Sparkles, Zap, Gauge, MapPin } from "lucide-react";
 import SectionHeader from "@/components/astronomy/SectionHeader";
 import CountdownBadge from "@/components/astronomy/CountdownBadge";
-import { getNextShowers } from "@/data\/meteorShowers";
+import { getNextShowers } from "@/data/meteorShowers";
 import { fmtShortDate } from "@/utils/formatters";
 
 export default function MeteorShowers() {
   const upcoming = getNextShowers(3);
 
   return (
-    <section aria-label="Meteor Showers: Next Up">
-      <SectionHeader icon={Sparkles} label="Meteor Showers: Next Up" color="text-accent" />
-      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <section aria-label="Meteor showers next up">
+      <SectionHeader icon={Sparkles} label="Meteor showers: next up" color="text-accent" />
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {upcoming.map(({ shower, peakDate, active }) => (
-          <div
+          <article
             key={shower.name}
-            className={`card relative overflow-hidden border p-4 ${active ? "bg-accent/10 border-accent/20" : "bg-base-300 border-base-content/5"}`}
+            className={`card border ${active ? "border-accent/20 bg-accent/10" : "border-base-content/10 bg-base-200"}`}
           >
-            {active ? (
-              <span className="badge badge-accent absolute top-2 right-2">
-                Active
-              </span>
-            ) : null}
-            <div className="flex items-center gap-2">
-              <div className={`p-2 rounded-lg ${active ? "bg-accent/20 text-accent" : "bg-base-content/5 text-base-content/60"}`}>
-                <Sparkles size={16} />
+            <div className="card-body gap-3 p-5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <div className={`rounded-lg p-2 ${active ? "bg-accent/20 text-accent" : "bg-base-content/5 text-base-content/60"}`}>
+                    <Sparkles size={16} aria-hidden="true" />
+                  </div>
+                  <div>
+                    <h4 className="text-base-content text-sm font-semibold leading-tight">{shower.name}</h4>
+                    <p className="text-base-content/60 text-xs">{shower.parent}</p>
+                  </div>
+                </div>
+                {active ? <span className="badge badge-sm badge-accent">Active</span> : null}
               </div>
-              <div>
-                <h4 className="text-sm font-semibold leading-none">{shower.name}</h4>
-                <p className="text-base-content/60 text-xs">{shower.parent}</p>
+
+              <p className="text-base-content/60 line-clamp-2 text-xs leading-relaxed">{shower.description}</p>
+
+              <div className="text-base-content/70 space-y-1.5 text-xs">
+                <div className="flex items-center gap-1.5">
+                  <Gauge size={12} className="text-accent" aria-hidden="true" />
+                  <span>ZHR {shower.zhr}</span>
+                  <span className="text-base-content/60">·</span>
+                  <span className="flex items-center gap-1"><Zap size={12} aria-hidden="true" />{shower.velocityKms} km/s</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <MapPin size={12} className="text-primary" aria-hidden="true" />
+                  <span>Radiant {shower.radiant}</span>
+                </div>
+                <p className="text-base-content/60">Active {shower.activeStart} to {shower.activeEnd}</p>
+              </div>
+
+              <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
+                <p className="text-base-content text-sm font-medium">Peak {fmtShortDate(peakDate)}</p>
+                <CountdownBadge target={peakDate} className={active ? "badge-accent" : "badge-ghost"} />
               </div>
             </div>
-            <p className="text-base-content/60 text-xs mt-2 line-clamp-2 leading-relaxed">{shower.description}</p>
-            <div className="mt-3 space-y-1.5 text-xs">
-              <div className="flex items-center gap-1.5 text-base-content/70">
-                <Gauge size={12} className="text-accent" />
-                <span>ZHR {shower.zhr}</span>
-                <span className="text-base-content/60">·</span>
-                <span className="flex items-center gap-1"><Zap size={12} />{shower.velocityKms} km/s</span>
-              </div>
-              <div className="flex items-center gap-1.5 text-base-content/70">
-                <MapPin size={12} className="text-primary" />
-                <span>Radiant {shower.radiant}</span>
-              </div>
-              <p className="text-base-content/60 text-xs">Active {shower.activeStart} → {shower.activeEnd}</p>
-              <p className="font-medium text-xs">Peak {fmtShortDate(peakDate)}</p>
-            </div>
-            <div className="mt-3">
-              <CountdownBadge target={peakDate} className={active ? "badge-accent" : "badge-ghost"} />
-            </div>
-          </div>
+          </article>
         ))}
       </div>
     </section>
