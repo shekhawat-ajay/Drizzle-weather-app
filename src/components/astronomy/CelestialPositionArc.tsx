@@ -222,6 +222,7 @@ export default function CelestialPositionArc({
     <div
       className="card flex flex-col overflow-hidden border border-base-content/10 bg-base-200"
     >
+      <div className="card-body gap-0 p-0">
       <div className="flex items-center justify-between px-6 pt-5 pb-2 text-sm font-medium tracking-wide">
         <span className="text-xs text-base-content/70 uppercase">{title}</span>
       </div>
@@ -485,6 +486,7 @@ export default function CelestialPositionArc({
             </span>
           ) : null}
         </div>
+      </div>
       </div>
     </div>
   );

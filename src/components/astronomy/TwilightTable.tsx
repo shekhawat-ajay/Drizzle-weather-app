@@ -1,6 +1,11 @@
 import { useMemo } from "react";
-import { Info } from "lucide-react";
-import type { SunData, SunPositionData, NextRiseSetData } from "@/types/astronomy";
+import { Info, Sunset } from "lucide-react";
+import SectionHeader from "@/components/astronomy/SectionHeader";
+import type {
+  SunData,
+  SunPositionData,
+  NextRiseSetData,
+} from "@/types/astronomy";
 import { fmtTime } from "@/utils/formatters";
 
 interface TwilightTableProps {
@@ -40,7 +45,9 @@ export default function TwilightTable({
     // True Night: From today's astronomical dusk to tomorrow's astronomical dawn
     let nightMs: number | null = null;
     if (sun.astronomicalDusk && nextRiseSet.nextAstronomicalDawn) {
-      nightMs = nextRiseSet.nextAstronomicalDawn.getTime() - sun.astronomicalDusk.getTime();
+      nightMs =
+        nextRiseSet.nextAstronomicalDawn.getTime() -
+        sun.astronomicalDusk.getTime();
       if (nightMs < 0) nightMs = null; // Failsafe
     }
 
@@ -52,7 +59,8 @@ export default function TwilightTable({
       {
         id: "day",
         name: "Daytime",
-        tooltip: "The sun is completely above the horizon. Full daylight conditions.",
+        tooltip:
+          "The sun is completely above the horizon. Full daylight conditions.",
         elevation: "> 0°",
         isActive: alt > 0,
         morning: sun.sunrise ? fmtTime(sun.sunrise, timezone) : "--",
@@ -113,46 +121,50 @@ export default function TwilightTable({
       {
         id: "night",
         name: "True Night",
-        tooltip: "The sun does not contribute any light to the sky. Optimal conditions for astronomical observations.",
+        tooltip:
+          "The sun does not contribute any light to the sky. Optimal conditions for astronomical observations.",
         elevation: "< -18°",
         isActive: alt <= -18,
-        morning: sun.astronomicalDawn ? `Ends ${fmtTime(sun.astronomicalDawn, timezone)}` : "--",
-        evening: sun.astronomicalDusk ? `Starts ${fmtTime(sun.astronomicalDusk, timezone)}` : "--",
+        morning: sun.astronomicalDawn
+          ? `Ends ${fmtTime(sun.astronomicalDawn, timezone)}`
+          : "--",
+        evening: sun.astronomicalDusk
+          ? `Starts ${fmtTime(sun.astronomicalDusk, timezone)}`
+          : "--",
         duration: formatDur(nightMs),
       },
     ];
   }, [sun, sunPosition.altitude, nextRiseSet, timezone]);
 
-
   return (
-    <div className="card bg-base-200/50 border border-base-content/5 mt-6">
-      <div className="card-body p-0">
-        <div className="px-6 py-4 border-b border-base-content/10 bg-base-300/30 rounded-t-box">
-          <h2 className="text-sm font-semibold text-base-content tracking-wide uppercase">
-            Twilight Phases
-          </h2>
-        </div>
-        <div className="overflow-x-auto pb-4">
-          <table className="table table-sm md:table-md w-full text-left border-collapse">
-            <thead className="bg-base-200/50 text-base-content/70">
-              <tr>
-                <th className="font-semibold px-6">Phase</th>
-                <th className="font-semibold">Elevation</th>
-                <th className="font-semibold">Morning</th>
-                <th className="font-semibold">Evening</th>
-                <th className="font-semibold text-right px-6">Duration</th>
+    <section className="card border border-base-content/10 bg-base-200">
+      <div className="card-body gap-3 p-4 sm:p-5">
+        <SectionHeader
+          icon={Sunset}
+          label="Twilight phases"
+          color="text-accent"
+        />
+
+        <div className="hidden overflow-x-auto md:block">
+          <table className="table-sm table w-full text-left">
+            <thead>
+              <tr className="text-base-content/60 text-xs tracking-wider uppercase">
+                <th className="font-medium">Phase</th>
+                <th className="font-medium">Elevation</th>
+                <th className="font-medium">Morning</th>
+                <th className="font-medium">Evening</th>
+                <th className="text-right font-medium">Duration</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-base-content/5">
+            <tbody className="divide-base-content/5 divide-y">
               {rows.map((r, i) => (
                 <tr
                   key={r.id}
-                  className={`
-                    transition-colors duration-200 ease-in-out
-                    ${r.isActive ? "bg-primary/10" : "hover:bg-base-300/40"}
-                  `}
+                  className={
+                    r.isActive ? "bg-primary/10" : "hover:bg-base-300/40"
+                  }
                 >
-                  <td className="px-6 py-3">
+                  <td className="py-3">
                     <div className="flex items-center gap-1.5 whitespace-nowrap">
                       <span
                         className={`font-medium ${
@@ -164,18 +176,26 @@ export default function TwilightTable({
                       <div
                         className={`tooltip ${
                           i < 2 ? "tooltip-bottom" : "tooltip-top"
-                        } tooltip-right sm:tooltip-right before:w-48 before:whitespace-normal outline-none z-50`}
-                        style={{ zIndex: 50 }}
+                        } tooltip-right before:w-48 before:whitespace-normal z-50`}
                         data-tip={r.tooltip}
                       >
-                        <Info className="w-3.5 h-3.5 text-base-content/60 hover:text-base-content/80 cursor-help transition-colors" />
+                        <Info
+                          className="text-base-content/60 hover:text-base-content/80 h-3.5 w-3.5 cursor-help transition-colors"
+                          aria-label={`About ${r.name}`}
+                        />
                       </div>
                     </div>
                   </td>
-                  <td className="text-base-content/70 whitespace-nowrap">{r.elevation}</td>
-                  <td className="text-base-content/80 whitespace-nowrap">{r.morning}</td>
-                  <td className="text-base-content/80 whitespace-nowrap">{r.evening}</td>
-                  <td className="text-right px-6 font-medium text-base-content/90 whitespace-nowrap">
+                  <td className="text-base-content/70 whitespace-nowrap">
+                    {r.elevation}
+                  </td>
+                  <td className="text-base-content/80 whitespace-nowrap font-mono text-xs tabular-nums">
+                    {r.morning}
+                  </td>
+                  <td className="text-base-content/80 whitespace-nowrap font-mono text-xs tabular-nums">
+                    {r.evening}
+                  </td>
+                  <td className="text-base-content/90 text-right font-mono text-xs whitespace-nowrap tabular-nums">
                     {r.duration}
                   </td>
                 </tr>
@@ -183,7 +203,43 @@ export default function TwilightTable({
             </tbody>
           </table>
         </div>
+
+        <dl className="divide-base-content/10 divide-y md:hidden">
+          {rows.map((r) => (
+            <div
+              key={r.id}
+              className={`py-3 ${r.isActive ? "bg-primary/10 -mx-4 px-4 sm:-mx-5 sm:px-5" : ""}`}
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+                <dt
+                  className={`min-w-0 flex-1 text-sm font-medium ${
+                    r.isActive ? "text-primary" : "text-base-content"
+                  }`}
+                >
+                  {r.name}
+                </dt>
+                <dd className="text-base-content/60 shrink-0 font-mono text-xs">
+                  {r.elevation}
+                </dd>
+              </div>
+              <dd className="mt-2 grid grid-cols-3 gap-2">
+                <div>
+                  <p className="text-base-content/60 text-xs">Morning</p>
+                  <p className="font-mono text-xs tabular-nums">{r.morning}</p>
+                </div>
+                <div>
+                  <p className="text-base-content/60 text-xs">Evening</p>
+                  <p className="font-mono text-xs tabular-nums">{r.evening}</p>
+                </div>
+                <div>
+                  <p className="text-base-content/60 text-xs">Duration</p>
+                  <p className="font-mono text-xs tabular-nums">{r.duration}</p>
+                </div>
+              </dd>
+            </div>
+          ))}
+        </dl>
       </div>
-    </div>
+    </section>
   );
 }

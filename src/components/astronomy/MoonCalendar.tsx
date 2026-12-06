@@ -86,32 +86,39 @@ export default function MoonCalendar() {
   };
 
   return (
-    <div className="card bg-base-200 border border-base-content/5 p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <SectionHeader icon={CalendarDays} label="Moon Calendar" color="text-primary" />
-        <div className="flex items-center gap-1 mb-3">
-          <button
-            onClick={() => shiftMonth(-1)}
-            className="btn btn-ghost btn-sm btn-circle"
-            aria-label="Previous month"
-          >
-            <ChevronLeft size={16} />
-          </button>
-          <span className="text-sm font-semibold min-w-28 text-center">{label}</span>
-          <button
-            onClick={() => shiftMonth(1)}
-            className="btn btn-ghost btn-sm btn-circle"
-            aria-label="Next month"
-          >
-            <ChevronRight size={16} />
-          </button>
-          {!isCurrentMonth ? (
-            <button onClick={goToday} className="btn btn-ghost btn-xs">
-              Today
+    <div className="card border border-base-content/10 bg-base-200">
+      <div className="card-body gap-3 p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <SectionHeader
+            icon={CalendarDays}
+            label="Moon calendar"
+            color="text-primary"
+          />
+          <div className="mb-3 flex items-center gap-1">
+            <button
+              onClick={() => shiftMonth(-1)}
+              className="btn btn-ghost btn-sm btn-circle"
+              aria-label="Previous month"
+            >
+              <ChevronLeft size={16} />
             </button>
-          ) : null}
+            <span className="min-w-28 text-center text-sm font-semibold">
+              {label}
+            </span>
+            <button
+              onClick={() => shiftMonth(1)}
+              className="btn btn-ghost btn-sm btn-circle"
+              aria-label="Next month"
+            >
+              <ChevronRight size={16} />
+            </button>
+            {!isCurrentMonth ? (
+              <button onClick={goToday} className="btn btn-ghost btn-sm">
+                Today
+              </button>
+            ) : null}
+          </div>
         </div>
-      </div>
 
       <div className="grid grid-cols-7 gap-1 text-center">
         {WEEKDAYS.map((w) => (
@@ -127,7 +134,7 @@ export default function MoonCalendar() {
             key={d.date}
             title={`${d.phaseName}, ${Math.round(d.illumination)}% illuminated`}
             className={cn(
-              "flex min-w-0 flex-col items-center overflow-hidden rounded-lg border px-1 py-2 transition-colors",
+              "flex min-w-0 flex-col items-center overflow-hidden rounded-field border px-1 py-2 transition-colors",
               d.isToday
                 ? "border-primary/40 bg-primary/10"
                 : "border-base-content/5 bg-base-300",
@@ -176,6 +183,7 @@ export default function MoonCalendar() {
           <span className="badge badge-ghost badge-sm">New</span> new moon day
         </span>
       </p>
+      </div>
     </div>
   );
 }

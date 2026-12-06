@@ -273,22 +273,25 @@ export default function SkyMapPage() {
   return (
     <div className="grid grid-cols-12 gap-4">
       <div className="col-span-12">
-        <div className="card border-base-content/5 bg-base-200 border p-5">
+        <div className="card border-base-content/5 bg-base-200 border">
+          <div className="card-body gap-0 p-4 sm:p-5">
           <SectionHeader
             icon={Telescope}
-            label="Sky Map: live sky"
+            label="Sky map: live sky"
             color="text-primary"
+            trailing={
+              <span className="text-base-content/60 text-xs">
+                {loading
+                  ? "Loading catalog…"
+                  : error
+                    ? "Catalog unavailable"
+                    : loc.name}
+              </span>
+            }
           />
-          <p className="text-base-content/60 mb-4 text-xs">
-            {loading
-              ? "Loading catalog…"
-              : error
-                ? `Catalog failed to load: ${error}`
-                : `${stars.length} stars · ${dso.length} deep-sky objects · ${constellations.length} constellations · ${showers.length} meteor showers · for ${loc.name}`}
-          </p>
           <div className="mb-3 flex justify-center">
             <div
-              className="border-base-content/10 bg-base-300 inline-flex rounded-full border p-0.5 text-xs font-medium"
+              className="join"
               role="group"
               aria-label="Sky map view"
             >
@@ -296,11 +299,7 @@ export default function SkyMapPage() {
                 type="button"
                 aria-pressed={viewMode === "immersive"}
                 onClick={() => setViewMode("immersive")}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 transition-colors ${
-                  viewMode === "immersive"
-                    ? "bg-primary text-primary-content"
-                    : "text-base-content/60 hover:text-base-content"
-                }`}
+                className={`btn btn-sm join-item ${viewMode === "immersive" ? "btn-primary" : "btn-ghost"}`}
               >
                 <Compass className="h-3.5 w-3.5" />
                 Point at sky
@@ -309,11 +308,7 @@ export default function SkyMapPage() {
                 type="button"
                 aria-pressed={viewMode === "top-down"}
                 onClick={() => setViewMode("top-down")}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 transition-colors ${
-                  viewMode === "top-down"
-                    ? "bg-primary text-primary-content"
-                    : "text-base-content/60 hover:text-base-content"
-                }`}
+                className={`btn btn-sm join-item ${viewMode === "top-down" ? "btn-primary" : "btn-ghost"}`}
               >
                 <MapIcon className="h-3.5 w-3.5" />
                 Top-down
@@ -409,43 +404,55 @@ export default function SkyMapPage() {
               )}
             </div>
           )}
-          <div className="text-base-content/60 mt-4 flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-sky-star" />
+          <div className="text-base-content/60 mt-4 grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs sm:flex sm:flex-wrap sm:justify-center">
+            <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+              <span className="bg-sky-star h-1.5 w-1.5 rounded-full" />
               Stars: size = brightness
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-sky-star/40" />
+            <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+              <span className="bg-sky-star/40 h-1.5 w-1.5 rounded-full" />
               Below horizon: dimmed
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-px w-4 bg-sky-constellation" />
+            <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+              <span className="bg-sky-constellation h-px w-4" />
               Constellation
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-1.5 w-1.5 rotate-45 border border-sky-dso" />
+            <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+              <span className="border-sky-dso inline-block h-1.5 w-1.5 rotate-45 border" />
               Deep-sky object
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-sky-planet" />
+            <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+              <span className="bg-sky-planet h-2 w-2 rounded-full" />
               Planet
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="font-mono text-xs text-sky-radiant">✶</span>
+            <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+              <span className="text-sky-radiant font-mono text-xs">✶</span>
               Meteor radiant
             </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-px w-4 border-t border-dashed border-sky-ecliptic" />
+            <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+              <span className="border-sky-ecliptic h-px w-4 border-t border-dashed" />
               Ecliptic
             </span>
           </div>
-          {viewMode === "top-down" && (
-            <p className="text-base-content/60 mt-3 text-center text-xs leading-relaxed">
-              Centre is straight up (zenith); the ring is the horizon, and the
-              faint band outside it is below the horizon. Drag or use ← → to
-              rotate the sky. Hover or tap any dot to identify it.
+          </div>
+        </div>
+      </div>
+
+      <div className="col-span-12">
+        <div className="collapse-arrow border-base-content/10 bg-base-200 collapse rounded-box border">
+          <input type="checkbox" aria-label="How to read the sky map" />
+          <div className="collapse-title text-xs font-medium">
+            How to read the sky map
+          </div>
+          <div className="collapse-content">
+            <p className="text-base-content/60 text-xs leading-relaxed">
+              Top-down: the centre is straight up (zenith), the ring is the
+              horizon, and the faint band outside it is below the horizon. Drag
+              or use the arrow keys to rotate the sky, then hover or tap any dot
+              to identify it. Point at sky: raise your phone and the map follows
+              the direction you face.
             </p>
-          )}
+          </div>
         </div>
       </div>
     </div>

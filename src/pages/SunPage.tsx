@@ -1,7 +1,6 @@
 import { useOutletContext } from "react-router";
 import { Sun, Eclipse } from "lucide-react";
 import SectionHeader from "@/components/astronomy/SectionHeader";
-import AstroCard from "@/components/astronomy/AstroCard";
 import CountdownBadge from "@/components/astronomy/CountdownBadge";
 import SunPositionArc from "@/components/astronomy/SunPositionArc";
 import TwilightTable from "@/components/astronomy/TwilightTable";
@@ -25,121 +24,143 @@ export default function SunPage() {
     ? nextRiseSet.prevSunset
     : sun.sunset;
 
+  const solarEclipses = astronomyData.upcomingEclipses
+    .filter((e) => e.kind === "solar")
+    .slice(0, 2);
+
   return (
-    <div className="grid grid-cols-12 gap-4">
-      <div className="col-span-12">
-        <section aria-label="Sun">
-          <SectionHeader icon={Sun} label="Sun" color="text-accent" />
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <AstroCard
-              imageSrc="/sunrise.svg"
-              title="Sunrise"
-              value={fmtTime(sun.sunrise, tz)}
-              sub={`First light ${fmtTime(sun.civilDawn, tz)}`}
-              badge={<CountdownBadge target={sunriseBadgeTarget} />}
-              accent="accent"
-            />
-            <AstroCard
-              imageSrc="/sunset.svg"
-              title="Sunset"
-              value={fmtTime(sun.sunset, tz)}
-              sub={`Last light ${fmtTime(sun.civilDusk, tz)}`}
-              badge={<CountdownBadge target={sunsetBadgeTarget} />}
-              accent="accent"
-            />
-            <AstroCard
-              imageSrc="/sun.svg"
-              title="Day Length"
-              value={fmtDuration(sun.dayLengthMinutes)}
-              sub={`Golden hour ${fmtTime(sun.goldenHourStart, tz)}`}
-              badge={
-                <CountdownBadge target={sun.goldenHourStart} label="Golden hr" />
-              }
-              accent="accent"
-            />
+    <section aria-label="Sun" className="space-y-4">
+      <div>
+        <SectionHeader icon={Sun} label="Sun" color="text-accent" />
+
+        <div className="card border border-accent/15 bg-base-200">
+          <div className="card-body gap-4 p-4 sm:p-5 md:flex-row md:items-stretch md:gap-0">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2.5">
+                <img
+                  src="/sunrise.svg"
+                  alt=""
+                  className="h-6 w-6"
+                  loading="lazy"
+                />
+                <p className="text-base-content/60 text-xs font-medium tracking-wider uppercase">
+                  Sunrise
+                </p>
+              </div>
+              <p className="text-base-content mt-2 font-mono text-2xl font-semibold tabular-nums sm:text-3xl">
+                {fmtTime(sun.sunrise, tz)}
+              </p>
+              <p className="text-base-content/60 mt-1 text-xs">
+                First light {fmtTime(sun.civilDawn, tz)}
+              </p>
+              <div className="mt-2">
+                <CountdownBadge target={sunriseBadgeTarget} />
+              </div>
+            </div>
+
+            <div className="min-w-0 flex-1 border-t border-accent/10 pt-4 md:border-t-0 md:border-l md:pt-0 md:pl-6">
+              <div className="flex items-center gap-2.5">
+                <img
+                  src="/sunset.svg"
+                  alt=""
+                  className="h-6 w-6"
+                  loading="lazy"
+                />
+                <p className="text-base-content/60 text-xs font-medium tracking-wider uppercase">
+                  Sunset
+                </p>
+              </div>
+              <p className="text-base-content mt-2 font-mono text-2xl font-semibold tabular-nums sm:text-3xl">
+                {fmtTime(sun.sunset, tz)}
+              </p>
+              <p className="text-base-content/60 mt-1 text-xs">
+                Last light {fmtTime(sun.civilDusk, tz)}
+              </p>
+              <div className="mt-2">
+                <CountdownBadge target={sunsetBadgeTarget} />
+              </div>
+            </div>
+
+            <div className="min-w-0 flex-1 border-t border-accent/10 pt-4 md:border-t-0 md:border-l md:pt-0 md:pl-6">
+              <div className="flex items-center gap-2.5">
+                <img
+                  src="/sun.svg"
+                  alt=""
+                  className="h-6 w-6"
+                  loading="lazy"
+                />
+                <p className="text-base-content/60 text-xs font-medium tracking-wider uppercase">
+                  Day length
+                </p>
+              </div>
+              <p className="text-base-content mt-2 font-mono text-2xl font-semibold tabular-nums sm:text-3xl">
+                {fmtDuration(sun.dayLengthMinutes)}
+              </p>
+              <p className="text-base-content/60 mt-1 text-xs">
+                Golden hour {fmtTime(sun.goldenHourStart, tz)}
+              </p>
+              <div className="mt-2">
+                <CountdownBadge
+                  target={sun.goldenHourStart}
+                  label="Golden hr"
+                />
+              </div>
+            </div>
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 mt-3">
-            <AstroCard
-              imageSrc="/sunrise.svg"
-              title="Morning Blue Hour"
-              value={
-                sun.civilDawn && sun.sunrise
-                  ? `${fmtTime(sun.civilDawn, tz)} – ${fmtTime(sun.sunrise, tz)}`
-                  : "--"
-              }
-              sub="Civil dawn to sunrise: soft blue light for photos"
-              badge={<CountdownBadge target={sun.civilDawn} label="Starts" />}
-              info="Blue hour is the period when the sun is 0–6° below the horizon. The sky turns deep blue, ideal for city and landscape photography."
-              accent="primary"
-            />
-            <AstroCard
-              imageSrc="/sunset.svg"
-              title="Evening Blue Hour"
-              value={
-                sun.sunset && sun.civilDusk
-                  ? `${fmtTime(sun.sunset, tz)} – ${fmtTime(sun.civilDusk, tz)}`
-                  : "--"
-              }
-              sub="Sunset to civil dusk: soft blue light for photos"
-              badge={<CountdownBadge target={sun.sunset} label="Starts" />}
-              info="Evening blue hour runs from sunset to civil dusk. Pair with golden hour (6° sun) just before for warm-to-blue transition shots."
-              accent="primary"
-            />
-          </div>
-          <div className="mt-4">
-            <SunPositionArc
-              sunPosition={sunPosition}
-              timezone={tz}
-            />
-          </div>
-        </section>
+        </div>
       </div>
 
-      <div className="col-span-12">
-        <TwilightTable
-          sun={sun}
-          sunPosition={sunPosition}
-          nextRiseSet={nextRiseSet}
-          timezone={tz}
-        />
-      </div>
+      <SunPositionArc sunPosition={sunPosition} timezone={tz} />
 
-      {astronomyData.upcomingEclipses.filter(e => e.kind === "solar").length > 0 ? (
-        <div className="col-span-12">
-          <section aria-label="Upcoming Solar Eclipses">
-            <SectionHeader icon={Eclipse} label="Upcoming Solar Eclipses" color="text-accent" />
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 mt-3">
-              {astronomyData.upcomingEclipses.filter(e => e.kind === "solar").slice(0, 2).map((eclipse, i) => (
-                <div key={eclipse.peak.getTime()} className="card border border-accent/15 bg-base-300 p-5">
-                  <div className="flex items-center justify-between mb-1">
-                    <div className="flex items-center gap-2">
-                      <div className="bg-accent/12 p-2 rounded-lg text-accent">
-                        <Eclipse size={16} />
-                      </div>
-                      <p className="text-base-content/60 text-xs font-medium tracking-wider uppercase">
-                        {i === 0 ? "Next Eclipse" : "Later Eclipse"}
-                      </p>
-                    </div>
+      <TwilightTable
+        sun={sun}
+        sunPosition={sunPosition}
+        nextRiseSet={nextRiseSet}
+        timezone={tz}
+      />
+
+      {solarEclipses.length > 0 ? (
+        <section aria-label="Upcoming solar eclipses">
+          <SectionHeader
+            icon={Eclipse}
+            label="Upcoming solar eclipses"
+            color="text-accent"
+          />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {solarEclipses.map((eclipse, i) => (
+              <div
+                key={eclipse.peak.getTime()}
+                className="card border border-accent/15 bg-base-200"
+              >
+                <div className="card-body gap-2 p-4 sm:p-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-base-content/60 text-xs font-medium tracking-wider uppercase">
+                      {i === 0 ? "Next eclipse" : "Later eclipse"}
+                    </p>
                     {eclipse.isLocal ? (
-                      <div className="badge badge-sm badge-accent">Visible Locally</div>
+                      <span className="badge badge-sm badge-accent">
+                        Visible locally
+                      </span>
                     ) : null}
                   </div>
-                  <p className="text-base-content text-xl font-semibold capitalize flex items-center gap-2">
+                  <p className="text-base-content text-lg font-semibold capitalize">
                     {eclipse.type}
                   </p>
-                  <p className="text-base-content/60 text-xs">
+                  <p className="text-base-content/60 font-mono text-xs tabular-nums">
                     {fmtShortDate(eclipse.peak)}
                   </p>
-                  <div className="mt-1">
-                    <CountdownBadge target={eclipse.peak} className="badge-accent" />
+                  <div>
+                    <CountdownBadge
+                      target={eclipse.peak}
+                      className="badge-accent"
+                    />
                   </div>
                 </div>
-              ))}
-            </div>
-          </section>
-        </div>
+              </div>
+            ))}
+          </div>
+        </section>
       ) : null}
-
-    </div>
+    </section>
   );
 }

@@ -31,6 +31,8 @@ export interface ISSPass {
   observerSunAlt: number;
   issSunlit: boolean;
   visible: boolean;
+  startAzDeg: number;
+  endAzDeg: number;
 }
 
 const TLE_URL = "https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE";
@@ -124,6 +126,18 @@ function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): nu
   return 2 * EARTH_R_KM * Math.asin(Math.sqrt(a));
 }
 
+/** Initial bearing (deg) from observer to the satellite subpoint. */
+function bearingDeg(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const phi1 = (lat1 * Math.PI) / 180;
+  const phi2 = (lat2 * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const y = Math.sin(dLon) * Math.cos(phi2);
+  const x =
+    Math.cos(phi1) * Math.sin(phi2) -
+    Math.sin(phi1) * Math.cos(phi2) * Math.cos(dLon);
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
 export async function predictISSPasses(
   latitude: number,
   longitude: number,
@@ -144,6 +158,7 @@ export async function predictISSPasses(
     t: number;
     elev: number;
     dist: number;
+    az: number;
     sunAlt: number;
     sunlit: boolean;
   }
@@ -164,12 +179,13 @@ export async function predictISSPasses(
     if (dist > 2500) continue;
     const elev = elevationFromGroundDist(dist, altKm);
     if (elev < 0) continue;
+    const az = bearingDeg(latitude, longitude, subLat, subLon);
     // Sun checks only for candidate points (elev >= 0 within 2500 km)
     const equ = Equator(Body.Sun, t, observer, true, true);
     const hor = Horizon(t, observer, equ.ra, equ.dec, "normal");
     const sun = sunUnitVector(t, observer);
     const sunlit = isIssSunlit(pos as { x: number; y: number; z: number }, sun);
-    samples.push({ t: t.getTime(), elev, dist, sunAlt: hor.altitude, sunlit });
+    samples.push({ t: t.getTime(), elev, dist, az, sunAlt: hor.altitude, sunlit });
   }
 
   // Group consecutive samples (gap > 3 steps splits) into windows above minElev
@@ -189,6 +205,8 @@ export async function predictISSPasses(
         observerSunAlt: Math.round(peak.sunAlt * 10) / 10,
         issSunlit: peak.sunlit,
         visible: peak.sunAlt < -6 && peak.sunlit,
+        startAzDeg: Math.round(cur[0]!.az),
+        endAzDeg: Math.round(cur[cur.length - 1]!.az),
       });
     }
     cur = [];

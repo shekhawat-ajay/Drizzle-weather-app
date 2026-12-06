@@ -817,13 +817,13 @@ export default function SkyMapView({
     >
       <div
         className={`relative ${
-          fullscreen ? "sky-fullscreen-square" : "mx-auto w-full max-w-xl"
+          fullscreen ? "sky-fullscreen-square" : "mx-auto w-full max-w-4xl"
         }`}
       >
         <div
           ref={wrapRef}
           className={`relative aspect-square w-full cursor-grab touch-none border-base-content/10 bg-base-100 active:cursor-grabbing ${
-            fullscreen ? "rounded-none border-0" : "rounded-xl border"
+            fullscreen ? "rounded-none border-0" : "rounded-box border"
           }`}
           role="img"
           aria-label={`Sky map for the current location. ${points.length} stars, ${dsoPoints.length} deep-sky objects, ${planets.length} planets and ${showerPoints.length} meteor radiants, with below-horizon objects dimmed. Drag or use the arrow keys to rotate. Hover or tap an object to identify it.`}

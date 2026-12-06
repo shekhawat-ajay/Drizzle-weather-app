@@ -90,7 +90,7 @@ export default function SkySearch({
           onChange={handleChange}
           onFocus={() => setOpen(true)}
           onKeyDown={handleKeyDown}
-          placeholder="Find a star, planet, shower, or Messier object…"
+          placeholder="Find a star, planet, or object"
           aria-label="Search the sky catalog"
           aria-expanded={showDropdown}
           aria-controls="sky-search-results"

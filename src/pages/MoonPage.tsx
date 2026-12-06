@@ -1,7 +1,15 @@
 import { useOutletContext } from "react-router";
-import { Moon, Ruler, Calendar, ArrowDownToLine, ArrowUpFromLine, Eclipse, Sparkles, Info } from "lucide-react";
+import type { ReactNode } from "react";
+import {
+  Moon,
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  Eclipse,
+  Sparkles,
+  Info,
+  type LucideIcon,
+} from "lucide-react";
 import SectionHeader from "@/components/astronomy/SectionHeader";
-import AstroCard from "@/components/astronomy/AstroCard";
 import CountdownBadge from "@/components/astronomy/CountdownBadge";
 import MoonPositionArc from "@/components/astronomy/MoonPositionArc";
 import MoonPhaseTimeline from "@/components/astronomy/MoonPhaseTimeline";
@@ -9,9 +17,64 @@ import MoonCalendar from "@/components/astronomy/MoonCalendar";
 import { fmtTime, fmtShortDate } from "@/utils/formatters";
 import type { AstronomyOutletContext } from "@/pages/AstronomyPage";
 
+function HighlightCard({
+  icon: Icon,
+  tone,
+  label,
+  value,
+  unit,
+  sub,
+  info,
+  children,
+}: {
+  icon: LucideIcon;
+  tone: string;
+  label: string;
+  value: string;
+  unit?: string;
+  sub: string;
+  info?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="card border border-base-content/10 bg-base-200">
+      <div className="card-body gap-1.5 p-4 sm:p-5">
+        <div className="flex items-center gap-2">
+          <Icon size={14} className={tone} />
+          <p className="text-base-content/60 text-xs font-medium tracking-wider uppercase">
+            {label}
+          </p>
+          {info ? (
+            <span className="tooltip tooltip-top" data-tip={info}>
+              <button
+                type="button"
+                className="text-base-content/60 hover:text-base-content cursor-help"
+                aria-label={`Info about ${label}`}
+              >
+                <Info className="h-3.5 w-3.5" />
+              </button>
+            </span>
+          ) : null}
+        </div>
+        <p className="text-base-content font-mono text-xl font-semibold tabular-nums">
+          {value}
+          {unit ? (
+            <span className="text-base-content/60 ml-1 text-sm font-normal">
+              {unit}
+            </span>
+          ) : null}
+        </p>
+        <p className="text-base-content/60 text-xs">{sub}</p>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 export default function MoonPage() {
   const { tz, astronomyData } = useOutletContext<AstronomyOutletContext>();
-  const { moon, moonPosition, fullMoonCycle, distanceExtremes, supermoonInfo } = astronomyData;
+  const { moon, moonPosition, fullMoonCycle, distanceExtremes, supermoonInfo } =
+    astronomyData;
 
   const moonBelow = !moonPosition.isAboveHorizon;
   const moonriseTime = moonBelow
@@ -22,191 +85,170 @@ export default function MoonPage() {
     ? moonPosition.previousEvent
     : moonPosition.nextEvent;
 
-  return (
-    <div className="grid grid-cols-12 gap-4">
-      <div className="col-span-12">
-        <section aria-label="Moon">
-          <SectionHeader icon={Moon} label="Moon" color="text-primary" />
+  const nextFullMoon =
+    fullMoonCycle.upcoming.find((p) => p.phaseName === "Full Moon") ?? null;
 
-          <div className="flex flex-col items-center gap-3 mb-5">
-            <div className="relative">
-              <img
-                src={fullMoonCycle.current.icon}
-                alt={fullMoonCycle.current.phaseName}
-                className="size-48 sm:size-56 rounded-full object-cover ring-1 ring-primary/20"
-                onError={(e) => {
-                  e.currentTarget.src = fullMoonCycle.current.iconFallback;
-                }}
-              />
-            </div>
-            <div className="text-center">
-              <p className="text-base-content text-lg font-semibold">
+  const lunarEclipses = astronomyData.upcomingEclipses
+    .filter((e) => e.kind === "lunar")
+    .slice(0, 2);
+
+  return (
+    <section aria-label="Moon" className="space-y-4">
+      <div>
+        <SectionHeader icon={Moon} label="Moon" color="text-primary" />
+
+        <div className="card border border-primary/15 bg-base-200">
+          <div className="card-body gap-5 p-4 sm:p-5 md:flex-row md:items-center md:gap-6">
+            <img
+              src={fullMoonCycle.current.icon}
+              alt={fullMoonCycle.current.phaseName}
+              className="mx-auto size-28 shrink-0 rounded-full object-cover ring-1 ring-primary/20 sm:size-36 md:mx-0"
+              loading="lazy"
+              onError={(e) => {
+                e.currentTarget.src = fullMoonCycle.current.iconFallback;
+              }}
+            />
+
+            <div className="min-w-0 flex-1">
+              <p className="text-base-content text-2xl font-semibold tracking-tight">
                 {fullMoonCycle.current.phaseName}
               </p>
-              <p className="text-base-content/60 text-sm">
-                {Math.round(fullMoonCycle.current.illuminationPercent)}% illuminated ·{" "}
-                {Math.round(fullMoonCycle.current.exactAngle)}°
+              <p className="text-base-content/60 mt-0.5 font-mono text-xs tabular-nums">
+                {Math.round(fullMoonCycle.current.illuminationPercent)}%
+                illuminated · {Math.round(fullMoonCycle.current.exactAngle)}°
               </p>
+              <p className="text-base-content/70 mt-2 text-sm">
+                {nextFullMoon
+                  ? `Next full moon ${fmtShortDate(nextFullMoon.time)}, in ${Math.max(0, Math.round(nextFullMoon.daysFromNow))} days.`
+                  : "Next full moon date unavailable."}
+              </p>
+
+              <dl className="border-base-content/10 mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t pt-4 sm:grid-cols-4">
+                <div>
+                  <dt className="text-base-content/60 text-xs">Moonrise</dt>
+                  <dd className="mt-1 font-mono text-sm font-semibold tabular-nums">
+                    {fmtTime(moonriseTime, tz)}
+                  </dd>
+                  <dd className="mt-1">
+                    <CountdownBadge target={moonriseTime} className="badge-primary" />
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-base-content/60 text-xs">Moonset</dt>
+                  <dd className="mt-1 font-mono text-sm font-semibold tabular-nums">
+                    {fmtTime(moonsetTime, tz)}
+                  </dd>
+                  <dd className="mt-1">
+                    <CountdownBadge target={moonsetTime} className="badge-primary" />
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-base-content/60 text-xs">Moon age</dt>
+                  <dd className="mt-1 font-mono text-sm font-semibold tabular-nums">
+                    {moon.moonAge.toFixed(1)} days
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-base-content/60 text-xs">Distance</dt>
+                  <dd className="mt-1 font-mono text-sm font-semibold tabular-nums">
+                    {(moon.distanceKm / 1000).toFixed(0)}k km
+                  </dd>
+                  <dd className="text-base-content/60 mt-1 text-xs">
+                    {moon.distanceKm < 363300
+                      ? "Near perigee"
+                      : moon.distanceKm > 405500
+                        ? "Near apogee"
+                        : "Average distance"}
+                  </dd>
+                </div>
+              </dl>
             </div>
           </div>
-
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <AstroCard
-              icon={Calendar}
-              title="Moon Age"
-              value={`${moon.moonAge.toFixed(1)} days`}
-              sub="Into current lunation"
-              accent="primary"
-            />
-            <AstroCard
-              icon={Ruler}
-              title="Distance"
-              value={`${(moon.distanceKm / 1000).toFixed(0)}k km`}
-              sub={
-                moon.distanceKm < 363300
-                  ? "Near perigee"
-                  : moon.distanceKm > 405500
-                    ? "Near apogee"
-                    : "Average distance"
-              }
-              accent="primary"
-            />
-            <AstroCard
-              imageSrc="/moonrise.svg"
-              title="Moonrise"
-              value={fmtTime(moonriseTime, tz)}
-              badge={
-                <CountdownBadge
-                  target={moonriseTime}
-                  className="badge-primary"
-                />
-              }
-              accent="primary"
-            />
-            <AstroCard
-              imageSrc="/moonset.svg"
-              title="Moonset"
-              value={fmtTime(moonsetTime, tz)}
-              badge={
-                <CountdownBadge
-                  target={moonsetTime}
-                  className="badge-primary"
-                />
-              }
-              accent="primary"
-            />
-          </div>
-
-          <div className="mt-4">
-            <MoonPositionArc
-              moonPosition={moonPosition}
-              phaseIcon={moon.icon}
-              timezone={tz}
-            />
-          </div>
-
-          <div className="mt-4">
-            <MoonPhaseTimeline phases={fullMoonCycle.upcoming} />
-          </div>
-
-          <div className="mt-4">
-            <MoonCalendar />
-          </div>
-        </section>
+        </div>
       </div>
 
-      <div className="col-span-12">
-        <section aria-label="Highlights">
-          <SectionHeader icon={Sparkles} label="Highlights" color="text-primary" />
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="card border border-primary/15 bg-base-300 p-5">
-              <div className="flex items-center gap-2 mb-1">
-                <div className="bg-primary/12 p-2 rounded-lg text-primary">
-                  <ArrowDownToLine size={16} />
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <p className="text-base-content/60 text-xs font-medium tracking-wider uppercase">Next Perigee</p>
-                  <div className="tooltip tooltip-top z-[100]" data-tip="The point in the Moon's orbit closest to Earth.">
-                    <button type="button" className="cursor-help" aria-label="Info about Perigee">
-                      <Info className="text-base-content/60 hover:text-base-content/80 h-3.5 w-3.5 transition-colors" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-              <p className="text-base-content text-xl font-semibold">{(distanceExtremes.nextPerigee.distanceKm / 1000).toFixed(0)}k <span className="text-sm font-normal text-base-content/60">km</span></p>
-              <p className="text-base-content/60 text-xs">{fmtShortDate(distanceExtremes.nextPerigee.time)}</p>
-              {distanceExtremes.nextPerigee.isClosest ? (
-                <div className="mt-1">
-                  <div className="badge badge-sm badge-primary">Year&apos;s Closest</div>
-                </div>
-              ) : null}
-            </div>
+      <MoonPositionArc
+        moonPosition={moonPosition}
+        phaseIcon={moon.icon}
+        timezone={tz}
+      />
 
-            <div className="card border border-primary/15 bg-base-300 p-5">
-              <div className="flex items-center gap-2 mb-1">
-                <div className="bg-primary/12 p-2 rounded-lg text-primary">
-                  <ArrowUpFromLine size={16} />
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <p className="text-base-content/60 text-xs font-medium tracking-wider uppercase">Next Apogee</p>
-                  <div className="tooltip tooltip-top z-[100]" data-tip="The point in the Moon's orbit farthest from Earth.">
-                    <button type="button" className="cursor-help" aria-label="Info about Apogee">
-                      <Info className="text-base-content/60 hover:text-base-content/80 h-3.5 w-3.5 transition-colors" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-              <p className="text-base-content text-xl font-semibold">{(distanceExtremes.nextApogee.distanceKm / 1000).toFixed(0)}k <span className="text-sm font-normal text-base-content/60">km</span></p>
-              <p className="text-base-content/60 text-xs">{fmtShortDate(distanceExtremes.nextApogee.time)}</p>
-            </div>
+      <MoonPhaseTimeline phases={fullMoonCycle.upcoming} />
 
-            {astronomyData.upcomingEclipses.filter(e => e.kind === "lunar").slice(0, 2).map((eclipse, i) => (
-              <div key={eclipse.peak.getTime()} className="rounded-xl border border-primary/15 bg-base-300 p-5">
-                <div className="flex items-center justify-between mb-1">
-                  <div className="flex items-center gap-2">
-                    <div className="bg-primary/12 p-2 rounded-lg text-primary">
-                      <Eclipse size={16} />
-                    </div>
-                    <p className="text-base-content/60 text-xs font-medium tracking-wider uppercase">
-                      {i === 0 ? "Next Eclipse" : "Later Eclipse"}
-                    </p>
-                  </div>
-                  {eclipse.isLocal ? (
-                    <div className="badge badge-sm badge-accent">Visible</div>
-                  ) : null}
-                </div>
-                <p className="text-base-content text-xl font-semibold capitalize flex items-center gap-2">
-                  {eclipse.type}
-                </p>
-                <p className="text-base-content/60 text-xs">
-                  {fmtShortDate(eclipse.peak)}
-                </p>
-                <div className="mt-1">
-                  <CountdownBadge target={eclipse.peak} className="badge-primary" />
-                </div>
-              </div>
-            ))}
+      <MoonCalendar />
 
-            {supermoonInfo.nextSupermoon ? (
-              <div className="card border border-accent/15 bg-base-300 p-5">
-                 <div className="flex items-center gap-2 mb-1">
-                  <div className="bg-accent/12 p-2 rounded-lg text-accent">
-                    <Sparkles size={16} />
-                  </div>
-                  <p className="text-base-content/60 text-xs font-medium tracking-wider uppercase">Supermoon</p>
-                </div>
-                <p className="text-base-content text-xl font-semibold">Full Moon</p>
-                <p className="text-base-content/60 text-xs">
-                  +{(supermoonInfo.nextSupermoon.sizeRatioVsAverage - 1).toFixed(2)}x visual scale
-                </p>
-                <div className="mt-1">
-                  <CountdownBadge target={supermoonInfo.nextSupermoon.fullMoonTime} className="badge-accent" />
-                </div>
+      <section aria-label="Moon highlights">
+        <SectionHeader
+          icon={Sparkles}
+          label="Highlights"
+          color="text-primary"
+        />
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <HighlightCard
+            icon={ArrowDownToLine}
+            tone="text-primary"
+            label="Next perigee"
+            value={(distanceExtremes.nextPerigee.distanceKm / 1000).toFixed(0)}
+            unit="k km"
+            sub={fmtShortDate(distanceExtremes.nextPerigee.time)}
+            info="The point in the Moon's orbit closest to Earth."
+          >
+            {distanceExtremes.nextPerigee.isClosest ? (
+              <div>
+                <span className="badge badge-sm badge-primary">
+                  Closest this year
+                </span>
               </div>
             ) : null}
-          </div>
-        </section>
-      </div>
-    </div>
+          </HighlightCard>
+
+          <HighlightCard
+            icon={ArrowUpFromLine}
+            tone="text-primary"
+            label="Next apogee"
+            value={(distanceExtremes.nextApogee.distanceKm / 1000).toFixed(0)}
+            unit="k km"
+            sub={fmtShortDate(distanceExtremes.nextApogee.time)}
+            info="The point in the Moon's orbit farthest from Earth."
+          />
+
+          {lunarEclipses.map((eclipse, i) => (
+            <HighlightCard
+              key={eclipse.peak.getTime()}
+              icon={Eclipse}
+              tone="text-primary"
+              label={i === 0 ? "Next eclipse" : "Later eclipse"}
+              value={eclipse.type}
+              sub={fmtShortDate(eclipse.peak)}
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                {eclipse.isLocal ? (
+                  <span className="badge badge-sm badge-accent">Visible</span>
+                ) : null}
+                <CountdownBadge
+                  target={eclipse.peak}
+                  className="badge-primary"
+                />
+              </div>
+            </HighlightCard>
+          ))}
+
+          {supermoonInfo.nextSupermoon ? (
+            <HighlightCard
+              icon={Sparkles}
+              tone="text-accent"
+              label="Supermoon"
+              value="Full moon"
+              sub={`+${(supermoonInfo.nextSupermoon.sizeRatioVsAverage - 1).toFixed(2)}x visual scale`}
+            >
+              <CountdownBadge
+                target={supermoonInfo.nextSupermoon.fullMoonTime}
+                className="badge-accent"
+              />
+            </HighlightCard>
+          ) : null}
+        </div>
+      </section>
+    </section>
   );
 }

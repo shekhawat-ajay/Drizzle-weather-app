@@ -82,14 +82,17 @@ function MapRecenter({ center }: { center: [number, number] }) {
   return null;
 }
 
-/* ── Error State ── */
-function ISSError() {
+/* ── Telemetry Error ── */
+function TelemetryAlert() {
   return (
-    <div className="flex h-64 flex-col items-center justify-center gap-4 rounded-xl border border-primary/10 bg-base-300 p-8 text-center">
-      <Satellite className="h-12 w-12 text-primary" />
+    <div role="alert" className="alert alert-warning alert-soft">
+      <Satellite className="h-4 w-4" />
       <div>
-        <h3 className="text-lg font-semibold text-primary">Connection Failed</h3>
-        <p className="text-base-content/60 text-sm">Unable to track the ISS right now. Please try again later.</p>
+        <h3 className="text-sm font-semibold">Live telemetry unavailable</h3>
+        <p className="text-xs">
+          The ISS position feed is not responding right now. Pass predictions
+          below still work.
+        </p>
       </div>
     </div>
   );
@@ -98,10 +101,12 @@ function ISSError() {
 /* ── Loading Overlay ── */
 function LoadingOverlay() {
   return (
-    <div className="absolute inset-0 z-10 flex items-center justify-center bg-base-300/80 backdrop-blur-sm">
+    <div className="bg-base-300/80 absolute inset-0 z-10 flex items-center justify-center backdrop-blur-sm">
       <div className="flex flex-col items-center gap-3">
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-        <p className="text-xs font-medium text-primary uppercase tracking-widest">Acquiring Signal…</p>
+        <span className="loading loading-spinner loading-lg text-primary" />
+        <p className="text-primary text-xs font-medium tracking-wider uppercase">
+          Acquiring signal
+        </p>
       </div>
     </div>
   );
@@ -110,12 +115,11 @@ function LoadingOverlay() {
 /* ── Live Signal Badge ── */
 function LiveBadge() {
   return (
-    <div className="absolute top-4 right-4 z-10 flex items-center gap-2 rounded-full border border-base-content/10 bg-base-100/80 px-3 py-1.5 backdrop-blur-md">
-      <span className="relative flex h-2 w-2">
-        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
-        <span className="relative inline-flex rounded-full h-2 w-2 bg-primary" />
+    <div className="border-base-content/10 bg-base-100/80 absolute top-4 right-4 z-10 flex items-center gap-2 rounded-full border px-3 py-1.5 backdrop-blur-md">
+      <span className="bg-primary h-2 w-2 rounded-full" aria-hidden="true" />
+      <span className="text-base-content/70 text-xs font-medium">
+        Live telemetry
       </span>
-      <span className="text-xs font-bold text-base-content/70 uppercase tracking-tighter">Live Telemetry</span>
     </div>
   );
 }
@@ -161,8 +165,6 @@ export default function ISSPage() {
     return segments;
   }, [data, points]);
 
-  if (error) return <ISSError />;
-
   const tile = TILE_LAYERS[activeTile];
 
   const issPos: [number, number] = data
@@ -171,11 +173,13 @@ export default function ISSPage() {
 
   return (
     <div className="space-y-4">
-      <SectionHeader icon={Satellite} label="ISS Live Tracking" color="text-primary" />
+      <SectionHeader icon={Satellite} label="ISS live tracking" color="text-primary" />
+
+      {error ? <TelemetryAlert /> : null}
 
       {/* ── Live Map ── */}
-      <div className="relative h-[400px] w-full overflow-hidden rounded-2xl border border-primary/10 bg-base-300 sm:h-[500px]">
-        {isLoading && !data ? <LoadingOverlay /> : null}
+      <div className="rounded-box border-primary/10 bg-base-300 relative h-[400px] w-full overflow-hidden border sm:h-[500px]">
+        {isLoading && !data && !error ? <LoadingOverlay /> : null}
 
         <MapContainer
           center={issPos}
@@ -220,16 +224,19 @@ export default function ISSPage() {
         </MapContainer>
 
         {/* Tile Layer Switcher */}
-        <div className="absolute top-4 left-4 z-[1000]">
+        <div className="dropdown absolute top-4 left-4 z-[1000]">
           <button
+            type="button"
             onClick={() => setShowPicker((v) => !v)}
             className="btn btn-sm shadow-lg backdrop-blur-md"
+            aria-haspopup="menu"
+            aria-expanded={showPicker}
           >
             <Layers className="size-3.5" />
             {activeTile}
           </button>
           {showPicker ? (
-            <ul className="menu menu-sm bg-base-300 rounded-box mt-1 shadow-xl border border-base-content/15 w-32">
+            <ul className="menu menu-sm dropdown-content bg-base-200 rounded-box border-base-content/15 mt-1 w-32 border shadow-xl">
               {(Object.keys(TILE_LAYERS) as TileKey[]).map((key) => (
                 <li key={key}>
                   <button
@@ -237,7 +244,7 @@ export default function ISSPage() {
                       setActiveTile(key);
                       setShowPicker(false);
                     }}
-                    className={key === activeTile ? "menu-active" : ""}
+                    aria-current={key === activeTile ? "true" : undefined}
                   >
                     {key}
                   </button>
@@ -250,8 +257,10 @@ export default function ISSPage() {
         <LiveBadge />
       </div>
 
+      <ISSPassPrediction latitude={passLat} longitude={passLon} timezone={passTz} elevationM={passElev} />
+
       {/* ── Telemetry Grid ── */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <AstroCard
           icon={Navigation}
           title="Coordinates"
@@ -282,20 +291,24 @@ export default function ISSPage() {
         />
       </div>
 
-      <ISSPassPrediction latitude={passLat} longitude={passLon} timezone={passTz} elevationM={passElev} />
-
       {/* ── Mission Details ── */}
-      <div className="bg-base-300 rounded-xl border border-primary/10 p-4">
-        <div className="flex items-center gap-2 mb-3">
-           <MapIcon className="h-4 w-4 text-primary" />
-           <h4 className="text-sm font-semibold text-base-content">Mission Details</h4>
+      <section aria-label="Mission details">
+        <SectionHeader
+          icon={MapIcon}
+          label="Mission details"
+          color="text-primary"
+        />
+        <div className="card border border-base-content/10 bg-base-200">
+          <div className="card-body p-4 sm:p-5">
+            <p className="text-base-content/70 max-w-[52ch] text-sm leading-relaxed">
+              The International Space Station (ISS) is a modular space station
+              in low Earth orbit. It travels at about 28,000 km/h, orbiting
+              Earth roughly every 90 minutes. The telemetry below is real-time
+              data from the station.
+            </p>
+          </div>
         </div>
-        <p className="text-xs text-base-content/60 leading-relaxed">
-          The International Space Station (ISS) is a modular space station in low Earth orbit. 
-          It travels at a speed of about 28,000 km/h, orbiting the Earth approximately every 90 minutes. 
-          The data shown above is actual real-time telemetry from the station.
-        </p>
-      </div>
+      </section>
     </div>
   );
 }

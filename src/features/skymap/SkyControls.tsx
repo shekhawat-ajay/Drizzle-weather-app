@@ -69,10 +69,10 @@ export default function SkyControls({
               type="button"
               aria-pressed={active}
               onClick={() => onToggleLayer(key)}
-              className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors active:scale-95 ${
+              className={`btn btn-xs ${
                 active
                   ? "border-primary/40 bg-primary/15 text-primary"
-                  : "border-base-content/10 text-base-content/60 hover:text-base-content"
+                  : "btn-ghost"
               }`}
             >
               {label}
@@ -117,11 +117,7 @@ export default function SkyControls({
             type="button"
             aria-pressed={playing}
             onClick={() => onPlayingChange(!playing)}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors active:scale-95 ${
-              playing
-                ? "border-primary/50 bg-primary/15 text-primary"
-                : "border-base-content/10 text-base-content/60 hover:text-base-content"
-            }`}
+            className={`btn btn-sm ${playing ? "btn-primary" : "btn-ghost"}`}
           >
             {playing ? (
               <Pause className="h-3.5 w-3.5" />
@@ -133,7 +129,7 @@ export default function SkyControls({
           <button
             type="button"
             onClick={onResetTime}
-            className="border-base-content/10 text-base-content/60 hover:text-base-content inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors active:scale-95"
+            className="btn btn-ghost btn-sm"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Now
@@ -146,11 +142,7 @@ export default function SkyControls({
           type="button"
           aria-pressed={nightMode}
           onClick={() => onNightModeChange(!nightMode)}
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors active:scale-95 ${
-            nightMode
-              ? "border-error/40 bg-error/10 text-error"
-              : "border-base-content/10 text-base-content/60 hover:text-base-content"
-          }`}
+          className={`btn btn-sm ${nightMode ? "btn-accent" : "btn-ghost"}`}
         >
           <Moon className="h-3.5 w-3.5" />
           Night mode
