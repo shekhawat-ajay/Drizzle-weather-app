@@ -563,26 +563,57 @@ export default function WeatherAlerts() {
     success: "Good",
   };
 
+  const kindBadge: Record<AlertKind, string> = {
+    error: "badge-error",
+    warning: "badge-warning",
+    info: "badge-info",
+    success: "badge-success",
+  };
+
+  const kindChip: Record<AlertKind, string> = {
+    error: "bg-error/15 text-error",
+    warning: "bg-warning/15 text-warning",
+    info: "bg-info/15 text-info",
+    success: "bg-success/15 text-success",
+  };
+
   return (
-    <div className="grid w-full gap-2.5 justify-items-center">
-      {alerts.map(({ icon: Icon, text, kind, tag }, idx) => (
-        <div
-          key={`${tag}-${idx}`}
-          role="alert"
-          className={`alert alert-soft ${kindAlert[kind]} animate-fade-in w-full max-w-2xl items-start`}
-          style={{ animationDelay: `${idx * 40}ms` }}
-        >
-          <Icon size={16} className="shrink-0" strokeWidth={2} />
-          <div className="min-w-0">
-            <span className="text-xs font-semibold uppercase tracking-wider">
-              {kindMeta[kind]}
+    <div className="grid w-full gap-2.5">
+      {alerts.map(({ icon: Icon, text, kind, tag }, idx) => {
+        const [headline, ...details] = text.split(" · ");
+        return (
+          <div
+            key={`${tag}-${idx}`}
+            role="alert"
+            className={`alert alert-soft ${kindAlert[kind]} animate-fade-in w-full items-start gap-3 p-4 sm:p-5`}
+            style={{ animationDelay: `${idx * 40}ms` }}
+          >
+            <span
+              className={`flex size-9 shrink-0 items-center justify-center rounded-field ${kindChip[kind]}`}
+              aria-hidden="true"
+            >
+              <Icon size={18} strokeWidth={2} />
             </span>
-            <p className="text-sm font-medium leading-snug tabular-nums [overflow-wrap:anywhere]">
-              {text}
-            </p>
+            <div className="w-full min-w-0 flex-1">
+              <div className="flex items-start justify-between gap-3">
+                <p className="text-base-content min-w-0 text-sm leading-snug font-semibold [overflow-wrap:anywhere]">
+                  {headline}
+                </p>
+                <span
+                  className={`badge badge-sm badge-outline shrink-0 whitespace-nowrap ${kindBadge[kind]}`}
+                >
+                  {kindMeta[kind]}
+                </span>
+              </div>
+              {details.length > 0 && (
+                <p className="text-base-content/70 mt-1 text-xs leading-relaxed [overflow-wrap:anywhere]">
+                  {details.join(" · ")}
+                </p>
+              )}
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
