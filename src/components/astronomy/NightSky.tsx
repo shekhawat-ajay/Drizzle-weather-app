@@ -429,7 +429,7 @@ export default function NightSky() {
               {cards.map((card) => (
                 <div
                   key={card.time}
-                  className="carousel-item flex w-[100px] flex-col items-center rounded-lg border border-base-content/10 bg-base-300 px-3 py-4"
+                  className="carousel-item flex w-[100px] flex-col items-center rounded-field border border-base-content/10 bg-base-300 px-3 py-4"
                 >
                   <p className="text-base-content/60 text-xs font-medium">
                     {fmtTimeFromISO(card.time)}
@@ -462,7 +462,7 @@ export default function NightSky() {
           href={`https://www.lightpollutionmap.info/#zoom=9&lat=${location.latitude}&lon=${location.longitude}&state=eyJiYXNlbWFwIjoiTGF5ZXJCaW5nUm9hZCIsIm92ZXJsYXkiOiJ3YTIwMTUiLCJmZWF0dXJlcyI6W10sIm92ZXJsYXljb2xvciI6ZmFsc2UsIm92ZXJsYXlvcGFjaXR5Ijo2MCwiZmVhdHVyZXNvcGFjaXR5Ijo2MH0=`}
           target="_blank"
           rel="noopener noreferrer"
-          className="card group block border border-base-content/10 bg-base-200 transition-colors duration-200 hover:bg-base-300"
+          className="card group block border border-base-content/10 bg-base-200 transition-colors duration-150 hover:bg-base-300"
         >
           <div className="card-body gap-2 p-5">
             <div className="flex items-center justify-between gap-2">

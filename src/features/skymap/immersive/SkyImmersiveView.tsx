@@ -1674,7 +1674,7 @@ export default function SkyImmersiveView({
               orientation.status === "insecure" ||
               orientation.status === "requesting"
             }
-            className={`pointer-events-auto inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium backdrop-blur transition-colors active:scale-95 disabled:opacity-40 ${
+            className={`pointer-events-auto inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium backdrop-blur transition-colors disabled:opacity-40 ${
               compassOn
                 ? "border-accent/60 bg-accent/10 text-accent"
                 : "border-base-content/20 bg-base-200/80 text-base-content hover:bg-base-300"
@@ -1694,7 +1694,7 @@ export default function SkyImmersiveView({
             type="button"
             onClick={() => zoom(1.2)}
             aria-label="Zoom out"
-            className="pointer-events-auto inline-flex h-7 w-7 items-center justify-center rounded-full border border-base-content/20 bg-base-200/80 text-base-content backdrop-blur transition-colors hover:bg-base-300 active:scale-95"
+            className="pointer-events-auto inline-flex h-7 w-7 items-center justify-center rounded-full border border-base-content/20 bg-base-200/80 text-base-content backdrop-blur transition-colors hover:bg-base-300"
           >
             <ZoomOut className="h-3.5 w-3.5" />
           </button>
@@ -1702,7 +1702,7 @@ export default function SkyImmersiveView({
             type="button"
             onClick={() => zoom(0.8)}
             aria-label="Zoom in"
-            className="pointer-events-auto inline-flex h-7 w-7 items-center justify-center rounded-full border border-base-content/20 bg-base-200/80 text-base-content backdrop-blur transition-colors hover:bg-base-300 active:scale-95"
+            className="pointer-events-auto inline-flex h-7 w-7 items-center justify-center rounded-full border border-base-content/20 bg-base-200/80 text-base-content backdrop-blur transition-colors hover:bg-base-300"
           >
             <ZoomIn className="h-3.5 w-3.5" />
           </button>
@@ -1711,7 +1711,7 @@ export default function SkyImmersiveView({
             type="button"
             onClick={reset}
             aria-label="Reset view"
-            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-base-content/20 bg-base-200/80 px-3 py-1.5 text-xs font-medium text-base-content backdrop-blur transition-colors hover:bg-base-300 active:scale-95"
+            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-base-content/20 bg-base-200/80 px-3 py-1.5 text-xs font-medium text-base-content backdrop-blur transition-colors hover:bg-base-300"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Reset

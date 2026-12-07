@@ -81,7 +81,7 @@ export default function TonightStrip({ astronomyData, timezone }: TonightStripPr
             return (
               <div
                 key={e.key}
-                className={`carousel-item flex w-[132px] flex-col items-center rounded-lg border px-3 py-3 text-center ${
+                className={`carousel-item flex w-[132px] flex-col items-center rounded-field border px-3 py-3 text-center ${
                   isNext
                     ? "border-primary/40 bg-primary/10"
                     : "border-base-content/10 bg-base-300"

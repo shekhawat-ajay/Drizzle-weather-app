@@ -10,8 +10,6 @@
   --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
   --animate-fade-in: fade-in 0.2s var(--ease-out-strong) both;
   --animate-twinkle: twinkle 3s ease-in-out infinite;
-  --animate-float: float 6s ease-in-out infinite;
-  --animate-orbit: orbit 20s linear infinite;
 
   /* ─── Data-encoding tokens ───
      Stars, planets, AQI bands and UV levels are data, not UI chrome, so they
@@ -70,40 +68,22 @@
   }
 }
 
-@keyframes float {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-8px);
-  }
-}
-
-@keyframes orbit {
-  from {
-    transform: rotate(0deg) translateX(40px) rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg) translateX(40px) rotate(-360deg);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   /* Opacity-only entrance — no positional motion */
   .animate-fade-in {
     animation: fade-in-flat 0.2s ease both;
   }
-  /* Decorative movement loops off; opacity loops (twinkle) stay */
-  .animate-float,
-  .animate-orbit {
-    animation: none;
-  }
+  /* Opacity loops (twinkle) stay; positional loops are not used. */
   *,
   ::before,
   ::after {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
+  }
+  /* Press feedback stays as colour/opacity, not a scale shift. */
+  button:active,
+  a:active {
+    transform: none !important;
   }
 }
 

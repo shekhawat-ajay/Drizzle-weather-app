@@ -4,7 +4,7 @@ export default function Footer() {
       <p className="text-base-content/60 text-xs">
         Made by{" "}
         <a
-          className="text-base-content/60 hover:text-primary transition-colors duration-200 underline-offset-2 hover:underline"
+          className="text-base-content/60 hover:text-primary underline-offset-2 transition-colors duration-150 hover:underline"
           target="_blank"
           rel="noreferrer"
           href="https://github.com/shekhawat-ajay"

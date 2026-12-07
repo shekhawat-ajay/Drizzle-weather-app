@@ -14,12 +14,12 @@ const LocationMap = lazy(() => import("@/components/weather/LocationMap"));
 function WeatherSkeleton() {
   return (
     <div className="grid grid-cols-12 gap-4">
-      <div className="col-span-12 h-48 rounded-xl skeleton" />
-      <div className="col-span-12 h-56 rounded-xl skeleton" />
-      <div className="col-span-12 h-40 rounded-xl skeleton" />
-      <div className="col-span-12 h-64 rounded-xl skeleton" />
-      <div className="col-span-12 h-48 rounded-xl skeleton" />
-      <div className="col-span-12 h-[350px] rounded-xl skeleton" />
+      <div className="rounded-box skeleton col-span-12 h-48" />
+      <div className="rounded-box skeleton col-span-12 h-56" />
+      <div className="rounded-box skeleton col-span-12 h-40" />
+      <div className="rounded-box skeleton col-span-12 h-64" />
+      <div className="rounded-box skeleton col-span-12 h-48" />
+      <div className="rounded-box skeleton col-span-12 h-[350px]" />
     </div>
   );
 }
@@ -53,7 +53,7 @@ export default function WeatherPage() {
         <WeeklyForecast />
       </div>
       <div className="col-span-12">
-        <Suspense fallback={<div className="h-[350px] rounded-xl skeleton" />}>
+        <Suspense fallback={<div className="rounded-box skeleton h-[350px]" />}>
           <LocationMap />
         </Suspense>
       </div>

@@ -95,7 +95,7 @@ export default function AstronomyPage() {
       <CelestialNav />
 
       {/* ── Subpage Content ── */}
-      <div className="animate-fade-in">
+      <div>
         <Outlet context={contextValue} />
       </div>
     </div>

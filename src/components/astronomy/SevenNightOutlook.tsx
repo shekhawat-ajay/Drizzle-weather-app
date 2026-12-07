@@ -28,17 +28,6 @@ function getScoreColor(score: number): string {
   return "text-base-content/60";
 }
 
-/** Local YYYY-MM-DD in tz for a UTC-ms timestamp */
-function localDateKey(ms: number, tz: string): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
-}
-
-/** Local hour (0-23) in tz */
-function localHour(ms: number, tz: string): number {
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", hour12: false }).formatToParts(new Date(ms));
-  return parseInt(parts.find((p) => p.type === "hour")?.value ?? "0", 10) % 24;
-}
-
 /**
  * 7-night outlook - per-night best stargazing score in darkness.
  * Like WeeklyForecast for astro: aggregates hourly + sun/moon alt + cloud.
@@ -60,6 +49,24 @@ export default function SevenNightOutlook() {
     const nowMs = getNowAsUTC(tz);
     const endMs = nowMs + 7 * 24 * 3600_000;
     const observer = new Observer(location.latitude, location.longitude, elevM);
+    const dateFmt = new Intl.DateTimeFormat("en-CA", {
+      timeZone: tz,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+    const hourFmt = new Intl.DateTimeFormat("en-US", {
+      timeZone: tz,
+      hour: "numeric",
+      hour12: false,
+    });
+    const localDateKey = (ms: number) => dateFmt.format(new Date(ms));
+    const localHour = (ms: number) =>
+      parseInt(
+        hourFmt.formatToParts(new Date(ms)).find((p) => p.type === "hour")
+          ?.value ?? "0",
+        10,
+      ) % 24;
 
     const visMap = new Map<number, number>();
     const precipMap = new Map<number, number>();
@@ -78,19 +85,27 @@ export default function SevenNightOutlook() {
       const ms = parseAsUTC(hourly.time[i]!).getTime();
       if (ms < nowMs || ms > endMs) continue;
 
-      // sun/moon alt at this hour - ms is wall-clock pretend-UTC, engine needs true UTC
-      let sunAlt = -90, moonAlt = -90, moonIllum = 0;
+      // Sun altitude first; skip daylight hours before doing moon work.
+      let sunAlt = -90;
+      const d = new Date(ms - utcOffsetMs);
       try {
-        const d = new Date(ms - utcOffsetMs);
         const sunEqu = Equator(Body.Sun, d, observer, true, true);
         sunAlt = Horizon(d, observer, sunEqu.ra, sunEqu.dec, "normal").altitude;
-        const moonEqu = Equator(Body.Moon, d, observer, true, true);
-        moonAlt = Horizon(d, observer, moonEqu.ra, moonEqu.dec, "normal").altitude;
-        moonIllum = Illumination(Body.Moon, d).phase_fraction;
-      } catch { continue; }
+      } catch {
+        continue;
+      }
 
       // only darkness counts for "night" score
       if (sunAlt > -6) continue;
+
+      let moonAlt = -90, moonIllum = 0;
+      try {
+        const moonEqu = Equator(Body.Moon, d, observer, true, true);
+        moonAlt = Horizon(d, observer, moonEqu.ra, moonEqu.dec, "normal").altitude;
+        moonIllum = Illumination(Body.Moon, d).phase_fraction;
+      } catch {
+        continue;
+      }
 
       const hourMs = Math.floor(ms / 3600000) * 3600000;
       const result = computeStargazingIndex({
@@ -112,12 +127,12 @@ export default function SevenNightOutlook() {
       });
 
       // assign to evening date: hours before noon belong to previous night
-      const h = localHour(ms, tz);
-      const baseKey = localDateKey(ms, tz);
+      const h = localHour(ms);
+      const baseKey = localDateKey(ms);
       let nightKey = baseKey;
       if (h < 12) {
         const prevMs = ms - 24 * 3600_000;
-        nightKey = localDateKey(prevMs, tz);
+        nightKey = localDateKey(prevMs);
       }
 
       const prev = bestByNight.get(nightKey);
@@ -168,7 +183,7 @@ export default function SevenNightOutlook() {
             return (
               <div
                 key={n.nightKey}
-                className={`carousel-item flex w-[132px] flex-col items-center rounded-lg border px-3 py-3 text-center ${
+                className={`carousel-item flex w-[132px] flex-col items-center rounded-field border px-3 py-3 text-center ${
                   isBest
                     ? "border-primary/40 bg-primary/10"
                     : "border-base-content/10 bg-base-300"

@@ -10,14 +10,14 @@ export default function Header() {
     <header className="border-base-content/10 border-b pb-6">
       <div className="flex flex-col items-center gap-3">
         <h1
-          className={`text-4xl sm:text-5xl md:text-6xl font-bold tracking-tight transition-all duration-500 ${
+          className={`text-4xl sm:text-5xl md:text-6xl font-bold tracking-tight transition-colors duration-150 ${
             isAstronomy ? "text-accent" : "text-primary"
           }`}
           style={{ fontFamily: "'Outfit', sans-serif" }}
         >
           Drizzle
         </h1>
-        <p className="text-base-content/60 text-xs sm:text-sm text-center px-2 transition-colors duration-300">
+        <p className="text-base-content/60 text-center px-2 text-xs transition-colors duration-150 sm:text-sm">
           {isAstronomy
             ? "Explore the cosmos & celestial events"
             : "Real-time weather updates and forecasts"}

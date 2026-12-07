@@ -435,7 +435,7 @@ export default function HourlyForecast() {
               return (
                 <div
                   key={card.time}
-                  className="border-base-content/5 bg-base-300 hover:bg-base-200 flex min-w-[110px] flex-shrink-0 snap-start flex-col items-center rounded-lg border px-3 py-4 transition-colors duration-150"
+                  className="border-base-content/5 bg-base-300 hover:bg-base-200 flex min-w-[110px] flex-shrink-0 snap-start flex-col items-center rounded-field border px-3 py-4 transition-colors duration-150"
                 >
                   <p className="text-base-content/60 text-xs font-medium">
                     {fmtTimeFromISO(card.time)}

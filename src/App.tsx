@@ -71,15 +71,15 @@ function AsyncRoute({ name }: { name: PageName }) {
 
 function PageFallback() {
   return (
-    <div className="grid grid-cols-12 gap-4 animate-pulse">
+    <div className="grid grid-cols-12 gap-4">
       {/* Hero */}
-      <div className="col-span-12 h-32 rounded-xl skeleton opacity-60" />
+      <div className="rounded-box skeleton col-span-12 h-32 opacity-60" />
       {/* Sub-nav */}
-      <div className="col-span-12 h-10 rounded-lg skeleton opacity-40" />
+      <div className="rounded-field skeleton col-span-12 h-10 opacity-40" />
       {/* Content cards */}
-      <div className="col-span-12 h-64 rounded-xl skeleton opacity-50" />
-      <div className="col-span-12 md:col-span-6 h-48 rounded-xl skeleton opacity-50" />
-      <div className="col-span-12 md:col-span-6 h-48 rounded-xl skeleton opacity-50" />
+      <div className="rounded-box skeleton col-span-12 h-64 opacity-50" />
+      <div className="rounded-box skeleton col-span-12 h-48 opacity-50 md:col-span-6" />
+      <div className="rounded-box skeleton col-span-12 h-48 opacity-50 md:col-span-6" />
     </div>
   );
 }
@@ -98,7 +98,7 @@ function UnitsToggle({ hidden }: { hidden?: boolean }) {
       title="Toggle °C/°F, also switches wind (km/h/mph) and precip (mm/in)"
     >
       <span
-        className={`text-xs font-medium transition-colors duration-200 ${
+        className={`text-xs font-medium transition-colors duration-150 ${
           !isImperial ? "text-primary" : "text-base-content/60"
         }`}
       >
@@ -112,7 +112,7 @@ function UnitsToggle({ hidden }: { hidden?: boolean }) {
         aria-label="Toggle temperature units (also switches wind and precipitation units)"
       />
       <span
-        className={`text-xs font-medium transition-colors duration-200 ${
+        className={`text-xs font-medium transition-colors duration-150 ${
           isImperial ? "text-primary" : "text-base-content/60"
         }`}
       >

@@ -120,7 +120,7 @@ export default function WeeklyForecast() {
                 <div
                   key={date}
                   className={cn(
-                    "flex min-w-[140px] flex-shrink-0 snap-start flex-col items-center rounded-lg border px-4 py-4 transition-all duration-300",
+                    "flex min-w-[140px] flex-shrink-0 snap-start flex-col items-center rounded-field border px-4 py-4 transition-colors duration-150",
                     focusClasses
                   )}
                 >

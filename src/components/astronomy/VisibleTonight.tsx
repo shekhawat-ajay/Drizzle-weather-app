@@ -71,21 +71,23 @@ export default function VisibleTonight({ astronomyData, celestialData, timezone 
                 <li key={status.body}>
                   <Link
                     to={`/astronomy/${status.body.toLowerCase()}`}
-                    className="hover:bg-base-300/60 -mx-2 flex min-h-11 items-center gap-3 rounded-lg px-2 py-3 transition-colors"
+                    className="hover:bg-base-300/60 -mx-2 flex min-h-11 items-start gap-3 rounded-field px-2 py-3 transition-colors"
                   >
                     <CelestialIcon
                       name={status.body}
                       size={18}
-                      className="text-primary/80 shrink-0"
+                      className="text-primary/80 mt-0.5 shrink-0"
                     />
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                         <p className="text-base-content text-sm font-semibold">
                           {status.body}
                         </p>
                         <p className="text-base-content/60 font-mono text-xs">
                           mag {mag.toFixed(1)}
                         </p>
+                      </div>
+                      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                         <span
                           className={`badge badge-sm ${
                             upNow ? "badge-primary badge-outline" : "badge-ghost"
@@ -93,18 +95,26 @@ export default function VisibleTonight({ astronomyData, celestialData, timezone 
                         >
                           {upNow ? "Up now" : "Rises soon"}
                         </span>
+                        {status.futureEvent?.timestamp ? (
+                          <CountdownBadge
+                            target={status.futureEvent.timestamp}
+                            label={
+                              upNow && status.futureEvent.type === "SET"
+                                ? "Sets"
+                                : "Rises"
+                            }
+                            className={
+                              upNow
+                                ? "badge-primary badge-outline"
+                                : "badge-ghost"
+                            }
+                          />
+                        ) : null}
                       </div>
-                      <p className="text-base-content/60 mt-0.5 line-clamp-2 text-xs leading-relaxed">
+                      <p className="text-base-content/60 mt-1 line-clamp-2 text-xs leading-relaxed">
                         {note}
                       </p>
                     </div>
-                    {status.futureEvent?.timestamp ? (
-                      <CountdownBadge
-                        target={status.futureEvent.timestamp}
-                        label={upNow && status.futureEvent.type === "SET" ? "Sets" : "Rises"}
-                        className={upNow ? "badge-primary badge-outline" : "badge-ghost"}
-                      />
-                    ) : null}
                   </Link>
                 </li>
               );
