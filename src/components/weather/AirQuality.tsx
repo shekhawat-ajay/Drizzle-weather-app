@@ -133,7 +133,9 @@ export default function AirQuality() {
                       </p>
                     </>
                   ) : (
-                    <p className="text-base-content/60 font-mono text-2xl">"--"</p>
+                    <p className="text-base-content/60 font-mono text-2xl">
+                      {"--"}
+                    </p>
                   )}
                 </div>
 
@@ -162,7 +164,9 @@ export default function AirQuality() {
                       </p>
                     </>
                   ) : (
-                    <p className="text-base-content/60 font-mono text-2xl">"--"</p>
+                    <p className="text-base-content/60 font-mono text-2xl">
+                      {"--"}
+                    </p>
                   )}
                 </div>
               </div>
@@ -188,7 +192,7 @@ export default function AirQuality() {
             </div>
 
             {/* Pollutants: definition list on mobile, table on wider screens */}
-            <div className="rounded-lg">
+            <div>
               <dl
                 className="divide-base-content/10 divide-y sm:hidden"
                 aria-label="Air quality pollutants"
@@ -196,39 +200,39 @@ export default function AirQuality() {
                 {pollutantList.map((p) => {
                   const pStyle = getNaqiCategoryStyle(p.category);
                   return (
-                    <div
-                      key={p.label}
-                      className="grid grid-cols-[auto_auto_auto_1fr] items-baseline gap-x-3 gap-y-1 py-3"
-                    >
-                      <dt className="text-base-content/80 col-span-3 text-sm font-medium">
-                        {p.label}
-                      </dt>
-                      <dd className="justify-self-end">
+                    <div key={p.label} className="py-3 first:pt-0 last:pb-0">
+                      <div className="flex items-center justify-between gap-3">
+                        <dt className="text-base-content text-sm font-medium">
+                          {p.label}
+                        </dt>
+                        <dd>
+                          <span
+                            className={cn(
+                              "badge badge-sm border text-xs",
+                              pStyle.bgColor,
+                              pStyle.borderColor,
+                              pStyle.textColor,
+                            )}
+                          >
+                            {p.category}
+                          </span>
+                        </dd>
+                      </div>
+                      <dd className="mt-1 flex items-baseline justify-between gap-3">
                         <span
                           className={cn(
-                            "badge badge-sm border text-xs",
-                            pStyle.bgColor,
-                            pStyle.borderColor,
+                            "font-mono text-base font-semibold",
                             pStyle.textColor,
                           )}
                         >
-                          {p.category}
+                          {`${p.concentration} ${p.unit}`}
                         </span>
-                      </dd>
-                      <dt className="text-base-content/60 text-xs">Conc.</dt>
-                      <dd
-                        className={cn(
-                          "font-mono text-xs",
-                          pStyle.textColor,
-                        )}
-                      >
-                        {p.concentration} {p.unit}
-                      </dd>
-                      <dt className="text-base-content/60 text-xs">
-                        Sub-index
-                      </dt>
-                      <dd className="text-base-content/60 justify-self-end font-mono text-xs">
-                        {p.subIndex}
+                        <span className="text-base-content/60 shrink-0 text-xs">
+                          Sub-index{" "}
+                          <span className="text-base-content/80 font-mono">
+                            {p.subIndex}
+                          </span>
+                        </span>
                       </dd>
                     </div>
                   );
@@ -244,11 +248,17 @@ export default function AirQuality() {
                       <th scope="col" className="font-medium">
                         Pollutant
                       </th>
-                      <th scope="col" className="text-center font-medium">
+                      <th
+                        scope="col"
+                        className="text-center font-medium whitespace-nowrap"
+                      >
                         Conc.
                       </th>
-                      <th scope="col" className="text-center font-medium">
-                        Sub-Index
+                      <th
+                        scope="col"
+                        className="text-center font-medium whitespace-nowrap"
+                      >
+                        Sub-index
                       </th>
                       <th scope="col" className="text-right font-medium">
                         Status
@@ -260,21 +270,24 @@ export default function AirQuality() {
                       const pStyle = getNaqiCategoryStyle(p.category);
                       return (
                         <tr key={p.label}>
-                          <td className="text-base-content/80 text-sm">
+                          <th
+                            scope="row"
+                            className="text-base-content/80 text-sm font-normal"
+                          >
                             {p.label}
                             <span className="text-base-content/60 ml-1 text-xs">
                               {p.unit}
                             </span>
-                          </td>
+                          </th>
                           <td
                             className={cn(
-                              "text-center font-mono text-sm",
+                              "text-center font-mono text-sm whitespace-nowrap",
                               pStyle.textColor,
                             )}
                           >
                             {p.concentration}
                           </td>
-                          <td className="text-base-content/60 text-center font-mono text-sm">
+                          <td className="text-base-content/60 text-center font-mono text-sm whitespace-nowrap">
                             {p.subIndex}
                           </td>
                           <td className="text-right">
@@ -301,11 +314,20 @@ export default function AirQuality() {
           {/* AQI trend — 24h EU + US with NAQI reference */}
           {sparkline.length > 1 ? (
             <div className="mt-6">
-              <div className="flex items-center gap-3 mb-2">
-                <p className="text-base-content/60 text-xs font-medium uppercase tracking-wider">AQI trend · 48h</p>
-                <span className="flex items-center gap-1 text-xs"><span className="h-2 w-2 rounded-full bg-primary" /> EU</span>
-                <span className="flex items-center gap-1 text-xs"><span className="h-2 w-2 rounded-full bg-warning" /> US</span>
-                <span className="flex items-center gap-1 text-xs text-base-content/60"><span className="h-0.5 w-3 border-t border-dashed border-primary/60" /> NAQI {data.aqi}</span>
+              <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <p className="text-base-content/60 text-xs font-medium tracking-wider whitespace-nowrap uppercase">
+                  AQI trend · 48h
+                </p>
+                <span className="flex items-center gap-1 text-xs whitespace-nowrap">
+                  <span className="bg-primary h-2 w-2 rounded-full" /> EU
+                </span>
+                <span className="flex items-center gap-1 text-xs whitespace-nowrap">
+                  <span className="bg-warning h-2 w-2 rounded-full" /> US
+                </span>
+                <span className="text-base-content/60 flex items-center gap-1 text-xs whitespace-nowrap">
+                  <span className="border-primary/60 h-0.5 w-3 border-t border-dashed" />{" "}
+                  NAQI {data.aqi}
+                </span>
               </div>
               <div className="h-[90px] w-full">
                 <ResponsiveContainer width="100%" height="100%">
