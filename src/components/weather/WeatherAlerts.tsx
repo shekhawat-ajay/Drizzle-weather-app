@@ -8,6 +8,7 @@ import useAQI from "@/hooks/weather/useAQI";
 import { useUnits } from "@/context/UnitsContext";
 import { convertWindSpeed, speedUnit, convertPrecipitation, precipUnit, convertTemp, tempUnit } from "@/utils/unitConversions";
 import { fmtTimeFromISO, getNowAsUTC, parseAsUTC } from "@/utils/formatters";
+import { cn } from "@/utils/cn";
 import getTodayIndex from "@/utils/weather/getTodayIndex";
 import {
   TriangleAlert,
@@ -32,6 +33,106 @@ type AlertTag =
   | "aqi" | "pressure" | "overcast" | "muggy" | "heat" | "cold"
   | "uv" | "swing" | "sun";
 type Alert = { icon: React.ElementType; text: string; kind: AlertKind; priority: number; tag: AlertTag };
+
+const KIND_ALERT: Record<AlertKind, string> = {
+  error: "alert-error",
+  warning: "alert-warning",
+  info: "alert-info",
+  success: "alert-success",
+};
+
+const KIND_META: Record<AlertKind, string> = {
+  error: "Severe",
+  warning: "Warning",
+  info: "Notice",
+  success: "Good",
+};
+
+const KIND_BADGE: Record<AlertKind, string> = {
+  error: "badge-error",
+  warning: "badge-warning",
+  info: "badge-info",
+  success: "badge-success",
+};
+
+const KIND_CHIP: Record<AlertKind, string> = {
+  error: "bg-error/15 text-error",
+  warning: "bg-warning/15 text-warning",
+  info: "bg-info/15 text-info",
+  success: "bg-success/15 text-success",
+};
+
+function AlertCard({ alert, index, single }: { alert: Alert; index: number; single: boolean }) {
+  const { icon: Icon, text, kind } = alert;
+  const [headline, ...details] = text.split(" · ");
+
+  const chip = (
+    <span
+      className={cn(
+        "flex size-9 shrink-0 items-center justify-center rounded-field",
+        KIND_CHIP[kind],
+      )}
+      aria-hidden="true"
+    >
+      <Icon size={18} strokeWidth={2} />
+    </span>
+  );
+
+  const badge = (
+    <span
+      className={cn(
+        "badge badge-sm badge-outline shrink-0 whitespace-nowrap",
+        KIND_BADGE[kind],
+      )}
+    >
+      {KIND_META[kind]}
+    </span>
+  );
+
+  const detailLine = details.length > 0 && (
+    <p className="text-base-content/70 mt-1 text-xs leading-relaxed [overflow-wrap:anywhere]">
+      {details.join(" · ")}
+    </p>
+  );
+
+  return (
+    <div
+      role="alert"
+      className={cn(
+        "alert alert-soft animate-fade-in h-full w-full gap-3 p-4 sm:p-5",
+        KIND_ALERT[kind],
+        single ? "items-start" : "items-stretch",
+      )}
+      style={{ animationDelay: `${index * 40}ms` }}
+    >
+      {single ? (
+        <>
+          {chip}
+          <div className="w-full min-w-0 flex-1">
+            <div className="flex items-start justify-between gap-3">
+              <p className="text-base-content min-w-0 text-sm leading-snug font-semibold [overflow-wrap:anywhere]">
+                {headline}
+              </p>
+              {badge}
+            </div>
+            {detailLine}
+          </div>
+        </>
+      ) : (
+        <div className="col-span-full flex w-full min-w-0 flex-col">
+          <div className="flex items-start justify-between gap-3">
+            {chip}
+            {badge}
+          </div>
+          <p className="text-base-content mt-3 min-w-0 text-sm leading-snug font-semibold [overflow-wrap:anywhere]">
+            {headline}
+          </p>
+          {detailLine}
+        </div>
+      )}
+    </div>
+  );
+}
 
 // Helpers to slice next N hours from hourly/minutely15
 function hourlySliceNextHours(hourly: { time: string[]; [k: string]: unknown }, tz: string, hours: number) {
@@ -549,71 +650,27 @@ export default function WeatherAlerts() {
 
   if (alerts.length === 0) return null;
 
-  const kindAlert: Record<AlertKind, string> = {
-    error: "alert-error",
-    warning: "alert-warning",
-    info: "alert-info",
-    success: "alert-success",
-  };
-
-  const kindMeta: Record<AlertKind, string> = {
-    error: "Severe",
-    warning: "Warning",
-    info: "Notice",
-    success: "Good",
-  };
-
-  const kindBadge: Record<AlertKind, string> = {
-    error: "badge-error",
-    warning: "badge-warning",
-    info: "badge-info",
-    success: "badge-success",
-  };
-
-  const kindChip: Record<AlertKind, string> = {
-    error: "bg-error/15 text-error",
-    warning: "bg-warning/15 text-warning",
-    info: "bg-info/15 text-info",
-    success: "bg-success/15 text-success",
-  };
+  const isSingle = alerts.length === 1;
 
   return (
-    <div className="grid w-full gap-2.5">
-      {alerts.map(({ icon: Icon, text, kind, tag }, idx) => {
-        const [headline, ...details] = text.split(" · ");
-        return (
-          <div
-            key={`${tag}-${idx}`}
-            role="alert"
-            className={`alert alert-soft ${kindAlert[kind]} animate-fade-in w-full items-start gap-3 p-4 sm:p-5`}
-            style={{ animationDelay: `${idx * 40}ms` }}
-          >
-            <span
-              className={`flex size-9 shrink-0 items-center justify-center rounded-field ${kindChip[kind]}`}
-              aria-hidden="true"
-            >
-              <Icon size={18} strokeWidth={2} />
-            </span>
-            <div className="w-full min-w-0 flex-1">
-              <div className="flex items-start justify-between gap-3">
-                <p className="text-base-content min-w-0 text-sm leading-snug font-semibold [overflow-wrap:anywhere]">
-                  {headline}
-                </p>
-                <span
-                  className={`badge badge-sm badge-outline shrink-0 whitespace-nowrap ${kindBadge[kind]}`}
-                >
-                  {kindMeta[kind]}
-                </span>
-              </div>
-              {details.length > 0 && (
-                <p className="text-base-content/70 mt-1 text-xs leading-relaxed [overflow-wrap:anywhere]">
-                  {details.join(" · ")}
-                </p>
-              )}
-            </div>
-          </div>
-        );
-      })}
+    <div
+      className={cn(
+        "grid w-full gap-2.5",
+        isSingle
+          ? "mx-auto max-w-2xl"
+          : alerts.length === 2
+            ? "sm:grid-cols-2"
+            : "sm:grid-cols-2 md:grid-cols-3",
+      )}
+    >
+      {alerts.map((alert, idx) => (
+        <AlertCard
+          key={`${alert.tag}-${idx}`}
+          alert={alert}
+          index={idx}
+          single={isSingle}
+        />
+      ))}
     </div>
   );
 }
