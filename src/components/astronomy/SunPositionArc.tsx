@@ -1,13 +1,15 @@
 import CelestialPositionArc from "@/components/astronomy/CelestialPositionArc";
 import type {
   CelestialTheme,
-  ArcEventMarker,
   ArcCurrentPosition,
   ArcStatusLine,
-  ArcTransitEvent,
 } from "@/components/astronomy/CelestialPositionArc";
 import type { SunPositionData } from "@/types/astronomy";
-import { fmtTime, fmtDurationMs } from "@/utils/formatters";
+import {
+  buildRiseSetMarkers,
+  findPeakTransit,
+  horizonStatus,
+} from "@/components/astronomy/arcBuilders";
 import { arcTone } from "@/features/skymap/skyPalette";
 
 interface SunPositionArcProps {
@@ -23,6 +25,24 @@ const SUN_THEME: CelestialTheme = {
   statusAbove: "text-accent font-semibold",
   statusBelow: "text-base-content/60",
 };
+
+function sunStatus(altitude: number, isAboveHorizon: boolean): ArcStatusLine {
+  if (isAboveHorizon) {
+    return {
+      text: `${Math.round(altitude)}° above horizon`,
+      colorClass: SUN_THEME.statusAbove,
+    };
+  }
+  if (altitude > -6) {
+    return { text: "Twilight", colorClass: "text-primary font-medium" };
+  }
+  return horizonStatus(
+    altitude,
+    false,
+    SUN_THEME.statusAbove,
+    SUN_THEME.statusBelow,
+  );
+}
 
 export default function SunPositionArc({
   sunPosition,
@@ -40,50 +60,23 @@ export default function SunPositionArc({
   } = sunPosition;
 
   const nowMs = Date.now();
+  const curveData = altitudeCurve ?? [];
 
-  // Fallback event times
-  const curveData = altitudeCurve || [];
-  const minX = curveData[0]?.timestamp || 0;
-  const maxX = curveData[curveData.length - 1]?.timestamp || 0;
-  const prevMs = previousEvent?.getTime() || minX + (maxX - minX) * 0.3;
-  const nextMs = nextEvent?.getTime() || minX + (maxX - minX) * 0.7;
+  const { startEvent, endEvent } = buildRiseSetMarkers({
+    curve: curveData,
+    previousEvent,
+    nextEvent,
+    isAboveHorizon,
+    nowMs,
+    timezone,
+    riseTitle: "Sunrise",
+    setTitle: "Sunset",
+  });
 
-  // Build event markers with duration labels
-  const startEvent: ArcEventMarker = {
-    timeMs: prevMs,
-    title: isAboveHorizon ? "Sunrise" : "Sunset",
-    mainLabel: fmtTime(new Date(prevMs), timezone),
-    subLabel: `${fmtDurationMs(nowMs - prevMs)} ago`,
-  };
+  const transitEvent = isAboveHorizon
+    ? findPeakTransit(curveData, "Solar Noon", timezone)
+    : undefined;
 
-  const endEvent: ArcEventMarker = {
-    timeMs: nextMs,
-    title: isAboveHorizon ? "Sunset" : "Sunrise",
-    mainLabel: fmtTime(new Date(nextMs), timezone),
-    subLabel: `in ${fmtDurationMs(nextMs - nowMs)}`,
-  };
-
-  // Transit — find the curve sample with highest altitude (only when above horizon)
-  let transitEvent: ArcTransitEvent | undefined;
-  if (isAboveHorizon && curveData.length > 0) {
-    let peakIdx = 0;
-    for (let i = 1; i < curveData.length; i++) {
-      if (curveData[i]!.altitude > curveData[peakIdx]!.altitude) {
-        peakIdx = i;
-      }
-    }
-    const peak = curveData[peakIdx]!;
-    if (peak.altitude > 0) {
-      transitEvent = {
-        timeMs: peak.timestamp,
-        altitude: peak.altitude,
-        title: "Solar Noon",
-        timeLabel: fmtTime(new Date(peak.timestamp), timezone),
-      };
-    }
-  }
-
-  // Current position
   const current: ArcCurrentPosition = {
     timeMs: nowMs,
     altitude,
@@ -91,25 +84,6 @@ export default function SunPositionArc({
     isAboveHorizon,
     iconUrl: "/sun.svg",
   };
-
-  // Status line
-  let status: ArcStatusLine;
-  if (isAboveHorizon) {
-    status = {
-      text: `${Math.round(altitude)}° above horizon`,
-      colorClass: SUN_THEME.statusAbove,
-    };
-  } else if (altitude > -6) {
-    status = {
-      text: "Twilight",
-      colorClass: "text-primary font-medium",
-    };
-  } else {
-    status = {
-      text: `${Math.round(Math.abs(altitude))}° below horizon`,
-      colorClass: SUN_THEME.statusBelow,
-    };
-  }
 
   return (
     <CelestialPositionArc
@@ -122,7 +96,7 @@ export default function SunPositionArc({
       endEvent={endEvent}
       transitEvent={transitEvent}
       theme={SUN_THEME}
-      status={status}
+      status={sunStatus(altitude, isAboveHorizon)}
       timezone={timezone}
     />
   );

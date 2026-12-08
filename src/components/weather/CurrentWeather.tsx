@@ -1,4 +1,4 @@
-import { useContext } from "react";
+import { useContext, type ReactNode } from "react";
 import { LocationContext } from "@/context/LocationContext";
 import useCurrentWeather from "@/hooks/weather/useCurrentWeather";
 import useHourlyForecast from "@/hooks/weather/useHourlyForecast";
@@ -15,9 +15,237 @@ import ErrorRetry from "@/components/ErrorRetry";
 import useFavorites from "@/hooks/useFavorites";
 import getTodayIndex from "@/utils/weather/getTodayIndex";
 import { cn } from "@/utils/cn";
+import type { UnitSystem } from "@/types/units";
 
 const STAT_TILE =
   "flex flex-col items-center justify-center rounded-field bg-base-300 px-2 py-3 text-center";
+
+/* ── Derived helpers ─────────────────────────────────────────── */
+
+function getWeatherArt(
+  isDay: number,
+  weatherCode: number,
+): { imageSrc?: string; description?: string } {
+  const imageCode = `${weatherCode}${isDay ? "d" : "n"}`;
+  return weatherImageMap[imageCode] ?? {};
+}
+
+function getUvArt(uv: number) {
+  const floorUv = Math.floor(uv);
+  if (floorUv < 1) return uvIndexImageMap[1];
+  if (floorUv > 11) return uvIndexImageMap[11];
+  return uvIndexImageMap[floorUv];
+}
+
+function getClosestVisibility(
+  minutely15: { time: string[]; visibility: number[] } | undefined,
+  timezone: string,
+): number | null {
+  if (!minutely15) return null;
+
+  const nowMs = getNowAsUTC(timezone);
+  let closestIdx = 0;
+  let minDiff = Infinity;
+  for (let i = 0; i < minutely15.time.length; i++) {
+    const ms = parseAsUTC(minutely15.time[i]!).getTime();
+    const diff = Math.abs(ms - nowMs);
+    if (diff < minDiff) {
+      minDiff = diff;
+      closestIdx = i;
+    }
+  }
+
+  return minutely15.visibility[closestIdx] ?? null;
+}
+
+function formatVisibility(value: number | null, units: UnitSystem): string {
+  if (value == null) return "--";
+  return units === "imperial"
+    ? `${(value / 1609.34).toFixed(1)} mi`
+    : `${(value / 1000).toFixed(1)} km`;
+}
+
+function getTodayRange(
+  max: number | undefined,
+  min: number | undefined,
+  units: UnitSystem,
+): string | null {
+  if (max == null || min == null) return null;
+  return `H ${Math.round(convertTemp(max, units) ?? 0)}${tempUnit(units)} · L ${Math.round(convertTemp(min, units) ?? 0)}${tempUnit(units)}`;
+}
+
+function getHeroSurface(isDay: number | undefined): string {
+  return isDay === 1
+    ? "bg-linear-to-b from-hero-day-start via-hero-day-mid to-hero-day-end"
+    : "bg-linear-to-b from-hero-night-start via-hero-night-mid to-hero-night-end";
+}
+
+/* ── Hero sections ───────────────────────────────────────────── */
+
+function StatTile({
+  icon,
+  value,
+  label,
+}: {
+  icon: ReactNode;
+  value: ReactNode;
+  label: ReactNode;
+}) {
+  return (
+    <div className={STAT_TILE}>
+      <div className="flex h-8 items-center justify-center">{icon}</div>
+      <p className="mt-1.5 text-sm font-semibold text-base-content">{value}</p>
+      <p className="text-xs text-base-content/70">{label}</p>
+    </div>
+  );
+}
+
+function HeroIdentity({
+  name,
+  state,
+  country,
+  date,
+  lastUpdatedTime,
+  favorite,
+  onToggleFavorite,
+}: {
+  name: string;
+  state: string | undefined;
+  country: string | undefined;
+  date: string;
+  lastUpdatedTime: string;
+  favorite: boolean;
+  onToggleFavorite: () => void;
+}) {
+  return (
+    <div className="col-span-1 md:col-span-4 text-center md:text-left">
+      <p className="text-xs text-base-content/70">{date}</p>
+      <div className="flex items-center justify-center md:justify-start gap-2 mt-1">
+        <h2 className="text-2xl font-semibold tracking-tight text-base-content sm:text-3xl">
+          {name}
+        </h2>
+        <button
+          onClick={onToggleFavorite}
+          aria-label={favorite ? "Remove from favorites" : "Add to favorites"}
+          title={favorite ? "Remove favorite" : "Add favorite"}
+          className={`btn btn-circle btn-sm btn-ghost ${favorite ? "text-primary" : ""}`}
+        >
+          <Star
+            size={16}
+            fill={favorite ? "currentColor" : "none"}
+            strokeWidth={favorite ? 1.5 : 1.8}
+            className="shrink-0"
+          />
+        </button>
+      </div>
+      <p className="text-sm text-base-content/70">
+        {state}, {country}
+      </p>
+      <p className="mt-2 text-xs text-base-content/70">
+        Updated at {lastUpdatedTime}
+      </p>
+    </div>
+  );
+}
+
+function HeroIcon({
+  imageSrc,
+  imageDescription,
+  temperature,
+  todayRange,
+  units,
+}: {
+  imageSrc: string;
+  imageDescription: string;
+  temperature: number | undefined;
+  todayRange: string | null;
+  units: UnitSystem;
+}) {
+  return (
+    <div className="col-span-1 md:col-span-4 flex flex-col items-center text-center">
+      <img className="size-28 sm:size-32" src={imageSrc} alt={imageDescription} />
+      <p className="mb-2 text-sm text-base-content/70">{imageDescription}</p>
+      <p className="text-4xl font-bold text-base-content sm:text-5xl">
+        {Math.round(convertTemp(temperature, units) ?? 0)}
+        {tempUnit(units)}
+      </p>
+      {todayRange ? (
+        <p className="mt-2 font-mono text-xs text-base-content/70 tabular-nums">
+          {todayRange}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function HeroStats({
+  apparentTemperature,
+  relativeHumidity,
+  windSpeed,
+  windDirDegrees,
+  visibilityText,
+  uvIndex,
+  uvImageSrc,
+  units,
+}: {
+  apparentTemperature: number | undefined;
+  relativeHumidity: number | undefined;
+  windSpeed: number | undefined;
+  windDirDegrees: number | undefined;
+  visibilityText: string;
+  uvIndex: number | undefined;
+  uvImageSrc: string | undefined;
+  units: UnitSystem;
+}) {
+  return (
+    <div className="col-span-1 md:col-span-4">
+      <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+        <StatTile
+          icon={
+            <img
+              className="size-8"
+              src="/thermometer-celsius.svg"
+              alt="feels like"
+            />
+          }
+          value={`${Math.round(convertTemp(apparentTemperature, units) ?? 0)}${tempUnit(units)}`}
+          label="Feels like"
+        />
+        <StatTile
+          icon={<img className="size-8" src="/humidity.svg" alt="humidity" />}
+          value={`${relativeHumidity}%`}
+          label="Humidity"
+        />
+        <StatTile
+          icon={<img className="size-8" src="/wind.svg" alt="wind speed" />}
+          value={convertWindSpeed(windSpeed, units)}
+          label={speedUnit(units)}
+        />
+        <StatTile
+          icon={
+            <img className="size-8" src="/compass.svg" alt="wind direction" />
+          }
+          value={`${getWindDirection(windDirDegrees ?? 0)} ${windDirDegrees}°`}
+          label="Wind Dir."
+        />
+        <StatTile
+          icon={
+            <Eye className="size-7 text-base-content" strokeWidth={1.5} />
+          }
+          value={visibilityText}
+          label="Visibility"
+        />
+        <StatTile
+          icon={<img className="size-8" src={uvImageSrc} alt="UV Index" />}
+          value={uvIndex?.toFixed(1) ?? "--"}
+          label="UV Index"
+        />
+      </div>
+    </div>
+  );
+}
+
+/* ── Main component ──────────────────────────────────────────── */
 
 export default function CurrentWeather() {
   const { location } = useContext(LocationContext) as unknown as {
@@ -39,7 +267,7 @@ export default function CurrentWeather() {
 
   const { name, country, admin1: state } = location;
   const { isFav, toggle } = useFavorites();
-  const fav = isFav(location);
+  const favorite = isFav(location);
   const weatherInfo = data?.current;
 
   const {
@@ -52,205 +280,73 @@ export default function CurrentWeather() {
     uvIndex,
     weatherCode,
     isDay,
-  } = weatherInfo || {};
+  } = weatherInfo ?? {};
 
-  const getWeatherImage = (isDay: number, weatherCode: number) => {
-    const imageCode = isDay ? `${weatherCode}d` : `${weatherCode}n`;
-    return weatherImageMap[imageCode];
-  };
+  const timezone = location.timezone ?? "UTC";
+  const visibilityText = formatVisibility(
+    getClosestVisibility(hourlyData?.minutely15, timezone),
+    units,
+  );
+  const weatherArt = getWeatherArt(isDay ?? 0, weatherCode ?? 0);
+  const uvArt = getUvArt(uvIndex ?? 0);
 
-  const setUvIndexImage = (uv: number) => {
-    const floorUvIndex = Math.floor(uv);
-    if (floorUvIndex < 1) return uvIndexImageMap[1];
-    if (floorUvIndex > 11) return uvIndexImageMap[11];
-    return uvIndexImageMap[floorUvIndex];
-  };
-
-  // Extract visibility from the nearest minutely15 forecast (full scan, no early break)
-  let visibilityVal: number | null = null;
-  if (hourlyData?.minutely15) {
-    const nowMs = getNowAsUTC(location.timezone ?? "UTC");
-    const times = hourlyData.minutely15.time;
-    let closestIdx = 0;
-    let minDiff = Infinity;
-    for (let i = 0; i < times.length; i++) {
-      const ms = parseAsUTC(times[i]!).getTime();
-      const diff = Math.abs(ms - nowMs);
-      if (diff < minDiff) {
-        minDiff = diff;
-        closestIdx = i;
-      }
-    }
-    visibilityVal = hourlyData.minutely15.visibility[closestIdx] ?? null;
-  }
-
-  const visibilityText = visibilityVal != null 
-    ? (units === "imperial" 
-        ? `${(visibilityVal / 1609.34).toFixed(1)} mi` 
-        : `${(visibilityVal / 1000).toFixed(1)} km`)
-    : "--";
-
-  const { imageSrc, description: imageDescription } =
-    (weatherInfo && getWeatherImage(isDay!, weatherCode!)) || {};
   const date = weatherInfo ? fmtDateLong(time!) : "";
   const lastUpdatedTime = weatherInfo ? fmtTimeFromISO(time!) : "";
 
-  const todayIdx = getTodayIndex(
-    dailyData?.daily?.time,
-    location.timezone ?? "UTC",
+  const todayIdx = getTodayIndex(dailyData?.daily?.time, timezone);
+  const todayRange = getTodayRange(
+    dailyData?.daily?.apparentTemperatureMax?.[todayIdx],
+    dailyData?.daily?.apparentTemperatureMin?.[todayIdx],
+    units,
   );
-  const todayMax = dailyData?.daily?.apparentTemperatureMax?.[todayIdx];
-  const todayMin = dailyData?.daily?.apparentTemperatureMin?.[todayIdx];
-  const todayRange =
-    todayMax != null && todayMin != null
-      ? `H ${Math.round(convertTemp(todayMax, units) ?? 0)}${tempUnit(units)} · L ${Math.round(convertTemp(todayMin, units) ?? 0)}${tempUnit(units)}`
-      : null;
-
-  const isDaylight = isDay === 1;
-  const heroSurface = isDaylight
-    ? "bg-linear-to-b from-hero-day-start via-hero-day-mid to-hero-day-end"
-    : "bg-linear-to-b from-hero-night-start via-hero-night-mid to-hero-night-end";
 
   return (
     <div
       className={cn(
         "card relative overflow-hidden border border-base-content/10",
-        heroSurface,
+        getHeroSurface(isDay),
       )}
     >
-      {error && (
+      {error ? (
         <div className="card-body p-5 sm:p-6">
           <ErrorRetry
             message={(error as Error).message || "Failed to load current weather."}
             onRetry={() => mutate?.()}
           />
         </div>
-      )}
+      ) : null}
       {isLoading ? (
         <div className="absolute inset-0">
           <div className="skeleton h-full w-full"></div>
         </div>
       ) : (
         <div className="card-body grid items-center gap-6 p-5 sm:p-6 md:grid-cols-12">
-          {/* Location Info */}
-          <div className="col-span-1 md:col-span-4 text-center md:text-left">
-            <p className="text-xs text-base-content/70">{date}</p>
-            <div className="flex items-center justify-center md:justify-start gap-2 mt-1">
-              <h2 className="text-2xl font-semibold tracking-tight text-base-content sm:text-3xl">{name}</h2>
-              <button
-                onClick={() => toggle(location)}
-                aria-label={fav ? "Remove from favorites" : "Add to favorites"}
-                title={fav ? "Remove favorite" : "Add favorite"}
-                className={`btn btn-circle btn-sm btn-ghost ${fav ? "text-primary" : ""}`}
-              >
-                <Star
-                  size={16}
-                  fill={fav ? "currentColor" : "none"}
-                  strokeWidth={fav ? 1.5 : 1.8}
-                  className="shrink-0"
-                />
-              </button>
-            </div>
-            <p className="text-sm text-base-content/70">
-              {state}, {country}
-            </p>
-            <p className="mt-2 text-xs text-base-content/70">
-              Updated at {lastUpdatedTime}
-            </p>
-          </div>
-
-          {/* Weather Icon & Temp */}
-          <div className="col-span-1 md:col-span-4 flex flex-col items-center text-center">
-            <img
-              className="size-28 sm:size-32"
-              src={imageSrc}
-              alt={`${imageDescription}`}
-            />
-            <p className="mb-2 text-sm text-base-content/70">{imageDescription}</p>
-            <p className="text-4xl font-bold text-base-content sm:text-5xl">{Math.round(convertTemp(temperature, units) ?? 0)}
-            {tempUnit(units)}</p>
-            {todayRange ? (
-              <p className="mt-2 font-mono text-xs text-base-content/70 tabular-nums">
-                {todayRange}
-              </p>
-            ) : null}
-          </div>
-
-          {/* Stats */}
-          <div className="col-span-1 md:col-span-4">
-            <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
-              <div className={STAT_TILE}>
-                <div className="flex h-8 items-center justify-center">
-                  <img
-                    className="size-8"
-                    src="/thermometer-celsius.svg"
-                    alt="feels like"
-                  />
-                </div>
-                <p className="mt-1.5 text-sm font-semibold text-base-content">
-                  {Math.round(convertTemp(apparentTemperature, units) ?? 0)}
-                  {tempUnit(units)}
-                </p>
-                <p className="text-xs text-base-content/70">Feels like</p>
-              </div>
-              <div className={STAT_TILE}>
-                <div className="flex h-8 items-center justify-center">
-                  <img className="size-8" src="/humidity.svg" alt="humidity" />
-                </div>
-                <p className="mt-1.5 text-sm font-semibold text-base-content">
-                  {relativeHumidity}%
-                </p>
-                <p className="text-xs text-base-content/70">Humidity</p>
-              </div>
-              <div className={STAT_TILE}>
-                <div className="flex h-8 items-center justify-center">
-                  <img className="size-8" src="/wind.svg" alt="wind speed" />
-                </div>
-                <p className="mt-1.5 text-sm font-semibold text-base-content">
-                  {convertWindSpeed(windSpeed, units)}
-                </p>
-                <p className="text-xs text-base-content/70">{speedUnit(units)}</p>
-              </div>
-              <div className={STAT_TILE}>
-                <div className="flex h-8 items-center justify-center">
-                  <img
-                    className="size-8"
-                    src="/compass.svg"
-                    alt="wind direction"
-                  />
-                </div>
-                <p className="mt-1.5 text-sm font-semibold text-base-content">
-                  {getWindDirection(windDirDegrees ?? 0)} {windDirDegrees}°
-                </p>
-                <p className="text-xs text-base-content/70">Wind Dir.</p>
-              </div>
-              <div className={STAT_TILE}>
-                <div className="flex h-8 items-center justify-center">
-                  <Eye
-                    className="size-7 text-base-content"
-                    strokeWidth={1.5}
-                  />
-                </div>
-                <p className="mt-1.5 text-sm font-semibold text-base-content">
-                  {visibilityText}
-                </p>
-                <p className="text-xs text-base-content/70">Visibility</p>
-              </div>
-              <div className={STAT_TILE}>
-                <div className="flex h-8 items-center justify-center">
-                  <img
-                    className="size-8"
-                    src={setUvIndexImage(uvIndex ?? 0)?.imageSrc}
-                    alt="UV Index"
-                  />
-                </div>
-                <p className="mt-1.5 text-sm font-semibold text-base-content">
-                  {uvIndex?.toFixed(1) ?? "--"}
-                </p>
-                <p className="text-xs text-base-content/70">UV Index</p>
-              </div>
-            </div>
-          </div>
+          <HeroIdentity
+            name={name}
+            state={state}
+            country={country}
+            date={date}
+            lastUpdatedTime={lastUpdatedTime}
+            favorite={favorite}
+            onToggleFavorite={() => toggle(location)}
+          />
+          <HeroIcon
+            imageSrc={weatherArt.imageSrc ?? ""}
+            imageDescription={weatherArt.description ?? ""}
+            temperature={temperature}
+            todayRange={todayRange}
+            units={units}
+          />
+          <HeroStats
+            apparentTemperature={apparentTemperature}
+            relativeHumidity={relativeHumidity}
+            windSpeed={windSpeed}
+            windDirDegrees={windDirDegrees}
+            visibilityText={visibilityText}
+            uvIndex={uvIndex}
+            uvImageSrc={uvArt?.imageSrc}
+            units={units}
+          />
         </div>
       )}
     </div>

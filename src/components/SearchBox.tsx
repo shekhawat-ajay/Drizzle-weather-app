@@ -32,11 +32,66 @@ function pushRecent(loc: ResultType) {
   } catch { /* ignore */ }
 }
 
+// Range check: valid coordinates, not just integers.
+function isLocationValid(latitude: number, longitude: number): boolean {
+  return (
+    typeof latitude === "number" &&
+    typeof longitude === "number" &&
+    Number.isFinite(latitude) &&
+    Number.isFinite(longitude) &&
+    latitude >= -90 &&
+    latitude <= 90 &&
+    longitude >= -180 &&
+    longitude <= 180
+  );
+}
+
+interface SuggestionVisibility {
+  showDropdown: boolean;
+  isLoading: boolean;
+  hasError: boolean;
+  hasData: boolean;
+  debouncedQuery: string;
+  inputQuery: string;
+  resultsCount: number;
+  recentsCount: number;
+}
+
+// Decide which passive panels belong under the search field.
+function getSuggestionPanels({
+  showDropdown,
+  isLoading,
+  hasError,
+  hasData,
+  debouncedQuery,
+  inputQuery,
+  resultsCount,
+  recentsCount,
+}: SuggestionVisibility): { showNoResults: boolean; showRecents: boolean } {
+  const showNoResults =
+    showDropdown &&
+    !isLoading &&
+    !hasError &&
+    debouncedQuery.length >= 2 &&
+    hasData &&
+    resultsCount === 0;
+
+  const showRecents =
+    showDropdown &&
+    inputQuery.trim().length < 2 &&
+    !isLoading &&
+    resultsCount === 0 &&
+    recentsCount > 0;
+
+  return { showNoResults, showRecents };
+}
+
 export default function SearchBox() {
   const [inputQuery, setInputQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [results, setResults] = useState<ResultType[]>([]);
   const [showDropdown, setShowDropdown] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const [recents, setRecents] = useState<ResultType[]>(() => {
     try { return getRecents(); } catch { return []; }
   });
@@ -89,23 +144,10 @@ export default function SearchBox() {
   }, [inputQuery]);
 
   // handle selected location validation — range check, not integer check
-  const isLocationValid = (latitude: number, longitude: number): boolean => {
-    return (
-      typeof latitude === "number" &&
-      typeof longitude === "number" &&
-      Number.isFinite(latitude) &&
-      Number.isFinite(longitude) &&
-      latitude >= -90 &&
-      latitude <= 90 &&
-      longitude >= -180 &&
-      longitude <= 180
-    );
-  };
-
-  //handle location results from api
   useEffect(() => {
     if (!debouncedQuery || debouncedQuery.length < 2) {
       setResults([]);
+      setActiveIndex(-1);
       return;
     }
 
@@ -114,8 +156,10 @@ export default function SearchBox() {
         isLocationValid(result.latitude, result.longitude),
       );
       setResults(validSearchResults);
+      setActiveIndex(-1);
     } else {
       setResults([]);
+      setActiveIndex(-1);
     }
   }, [data, debouncedQuery]);
 
@@ -138,6 +182,7 @@ export default function SearchBox() {
       setDebouncedQuery("");
       setResults([]);
       setShowDropdown(false);
+      setActiveIndex(-1);
     },
     [setLocation],
   );
@@ -176,6 +221,18 @@ export default function SearchBox() {
     }
   }, [inputQuery, recents.length]);
 
+  const showResults = showDropdown && results.length > 0;
+  const { showNoResults, showRecents } = getSuggestionPanels({
+    showDropdown,
+    isLoading,
+    hasError: Boolean(error),
+    hasData: Boolean(data),
+    debouncedQuery,
+    inputQuery,
+    resultsCount: results.length,
+    recentsCount: recents.length,
+  });
+
   return (
     <div
       className="relative flex flex-col items-center justify-center"
@@ -212,7 +269,7 @@ export default function SearchBox() {
             onChange={handleInputChange}
             onFocus={handleFocus}
             aria-label="Search city"
-            aria-expanded={showDropdown && results.length > 0}
+            aria-expanded={showResults}
             aria-controls="search-results"
             aria-autocomplete="list"
             role="combobox"
@@ -220,7 +277,7 @@ export default function SearchBox() {
           />
         </label>
       </form>
-      {showDropdown && results.length > 0 ? (
+      {showResults ? (
         <div
           className={cn(
             "border-base-content/10 bg-base-300 absolute top-full z-[1001] mt-2 max-h-60 w-full max-w-lg overflow-hidden rounded-lg border shadow-xl",
@@ -228,19 +285,23 @@ export default function SearchBox() {
           )}
         >
           <ul id="search-results" role="listbox" className="divide-base-content/5 divide-y">
-            {results.map((location) => (
+            {results.map((location, index) => (
               <li
                 key={location.id}
+                id={`search-result-${location.id}`}
                 role="option"
+                aria-selected={index === activeIndex}
                 tabIndex={0}
                 onClick={() => handleSelectLocation(location)}
+                onMouseEnter={() => setActiveIndex(index)}
+                onFocus={() => setActiveIndex(index)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
                     handleSelectLocation(location);
                   }
                 }}
-                className="hover:bg-base-200 focus:bg-base-200 focus:outline-none cursor-pointer transition-colors duration-150"
+                className="hover:bg-base-200 focus:bg-base-200 aria-selected:bg-base-200 focus:outline-none cursor-pointer transition-colors duration-150"
               >
                 <div className="flex items-center gap-3 px-4 py-3">
                   <MapPin className="text-base-content/60 size-4" />
@@ -263,12 +324,7 @@ export default function SearchBox() {
           <p className="text-error text-sm">Something went wrong!</p>
         </div>
       ) : null}
-      {showDropdown &&
-      !isLoading &&
-      !error &&
-      debouncedQuery.length >= 2 &&
-      data &&
-      results.length === 0 ? (
+      {showNoResults ? (
         <div className="border-base-content/10 bg-base-300 absolute top-full z-[1001] mt-2 w-full max-w-lg rounded-lg border shadow-xl">
           <div className="flex items-center gap-3 p-4">
             <MapPinOff className="text-base-content/60 size-4 shrink-0" />
@@ -278,7 +334,7 @@ export default function SearchBox() {
           </div>
         </div>
       ) : null}
-      {showDropdown && inputQuery.trim().length < 2 && !isLoading && results.length === 0 && recents.length > 0 ? (
+      {showRecents ? (
         <div className="border-base-content/10 bg-base-300 absolute top-full z-[1001] mt-2 w-full max-w-lg rounded-lg border shadow-xl p-3">
           <div className="flex items-center justify-between mb-2">
             <p className="text-base-content/60 text-xs font-medium uppercase tracking-wider">Recent</p>

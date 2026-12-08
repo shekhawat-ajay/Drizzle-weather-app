@@ -99,6 +99,100 @@ function CloudTooltip({
   );
 }
 
+// ── Derived values ─────────────────────────────────────────────
+
+function getCurrentCloud(points: HourPoint[], nowMs: number): number {
+  let current = points[0]?.cloudCover ?? 0;
+  for (const point of points) {
+    if (point.ts > nowMs) break;
+    current = point.cloudCover;
+  }
+  return current;
+}
+
+function resolveStartsAt(
+  astronomyData: AstronomyOutletContext["astronomyData"],
+  nowMs: number,
+): { startsAt: Date | null | undefined; startsAtIsDusk: boolean } {
+  const dusk = astronomyData.sun.astronomicalDusk;
+  const sunset = astronomyData.sun.sunset;
+  const nextRise = astronomyData.nextRiseSet.nextSunrise;
+
+  const startsAt =
+    dusk && dusk.getTime() > nowMs
+      ? dusk
+      : sunset && sunset.getTime() > nowMs
+        ? sunset
+        : nextRise;
+
+  return { startsAt, startsAtIsDusk: startsAt != null && startsAt === dusk };
+}
+
+function NightSkySummary({
+  isDaytime,
+  currentCloud,
+  startsAt,
+  startsAtIsDusk,
+  bestWindow,
+  tz,
+}: {
+  isDaytime: boolean;
+  currentCloud: number;
+  startsAt: Date | null | undefined;
+  startsAtIsDusk: boolean;
+  bestWindow: HourPoint | null;
+  tz: string;
+}) {
+  const startsAtSub = startsAtIsDusk
+    ? "Astronomical dusk: true darkness"
+    : startsAt
+      ? "Sunset: dark skies after astronomical dusk"
+      : "Sun does not set today";
+
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <AstroCard
+        icon={Cloud}
+        title="Cloud Cover"
+        value={`${currentCloud}%`}
+        sub={getCloudLabel(currentCloud)}
+        accent="primary"
+      />
+
+      {isDaytime ? (
+        <AstroCard
+          icon={Clock}
+          title="Starts At"
+          value={startsAt ? fmtTime(startsAt, tz) : "--"}
+          sub={startsAtSub}
+          badge={
+            startsAt ? (
+              <CountdownBadge target={startsAt} className="badge-primary badge-outline" />
+            ) : undefined
+          }
+          accent="primary"
+        />
+      ) : bestWindow ? (
+        <AstroCard
+          icon={Clock}
+          title="Best Window"
+          value={fmtTimeFromISO(bestWindow.time)}
+          sub={`${fmtDateShortFromISO(bestWindow.time)} · Score ${bestWindow.score}/100 (${bestWindow.label})`}
+          accent="primary"
+        />
+      ) : (
+        <AstroCard
+          icon={Clock}
+          title="Best Window"
+          value="--"
+          sub="No clear window tonight"
+          accent="muted"
+        />
+      )}
+    </div>
+  );
+}
+
 // ── Main Component ─────────────────────────────────────────────
 
 export default function NightSky() {
@@ -230,27 +324,12 @@ export default function NightSky() {
   if (chartPoints.length === 0) return null;
 
   // Current hour's cloud (not just the first future point)
-  const nowMsForCloud = getNowAsUTC(tz);
-  let currentCloud = chartPoints[0]?.cloudCover ?? 0;
-  for (const p of chartPoints) {
-    if (p.ts <= nowMsForCloud) currentCloud = p.cloudCover;
-    else break;
-  }
+  const currentCloud = getCurrentCloud(chartPoints, getNowAsUTC(tz));
   const isDaytime = sunUpNow;
 
   // Stargazing starts at true darkness, not sunset (sunset can be hours
   // earlier, and the static sunset value may belong to a past day)
-  const nowReal = Date.now();
-  const dusk = astronomyData.sun.astronomicalDusk;
-  const set = astronomyData.sun.sunset;
-  const nextRise = astronomyData.nextRiseSet.nextSunrise;
-  const startsAt =
-    dusk && dusk.getTime() > nowReal
-      ? dusk
-      : set && set.getTime() > nowReal
-        ? set
-        : nextRise;
-  const startsAtIsDusk = startsAt != null && startsAt === dusk;
+  const { startsAt, startsAtIsDusk } = resolveStartsAt(astronomyData, Date.now());
 
   return (
     <section aria-label="Night sky">
@@ -258,52 +337,14 @@ export default function NightSky() {
 
       <div className="space-y-4">
         {/* ── Summary ── */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <AstroCard
-            icon={Cloud}
-            title="Cloud Cover"
-            value={`${currentCloud}%`}
-            sub={getCloudLabel(currentCloud)}
-            accent="primary"
-          />
-
-          {isDaytime ? (
-            <AstroCard
-              icon={Clock}
-              title="Starts At"
-              value={startsAt ? fmtTime(startsAt, tz) : "--"}
-              sub={
-                startsAtIsDusk
-                  ? "Astronomical dusk: true darkness"
-                  : startsAt
-                    ? "Sunset: dark skies after astronomical dusk"
-                    : "Sun does not set today"
-              }
-              badge={
-                startsAt ? (
-                  <CountdownBadge target={startsAt} className="badge-primary badge-outline" />
-                ) : undefined
-              }
-              accent="primary"
-            />
-          ) : bestWindow ? (
-            <AstroCard
-              icon={Clock}
-              title="Best Window"
-              value={fmtTimeFromISO(bestWindow.time)}
-              sub={`${fmtDateShortFromISO(bestWindow.time)} · Score ${bestWindow.score}/100 (${bestWindow.label})`}
-              accent="primary"
-            />
-          ) : (
-            <AstroCard
-              icon={Clock}
-              title="Best Window"
-              value="--"
-              sub="No clear window tonight"
-              accent="muted"
-            />
-          )}
-        </div>
+        <NightSkySummary
+          isDaytime={isDaytime}
+          currentCloud={currentCloud}
+          startsAt={startsAt}
+          startsAtIsDusk={startsAtIsDusk}
+          bestWindow={bestWindow}
+          tz={tz}
+        />
 
         {/* ── How the score is calculated ── */}
         <details className="collapse collapse-arrow border border-base-content/10 bg-base-200 text-xs">

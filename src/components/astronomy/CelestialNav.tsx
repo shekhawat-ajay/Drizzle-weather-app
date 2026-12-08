@@ -58,7 +58,6 @@ export default function CelestialNav() {
           <ChevronDown size={12} aria-hidden="true" />
         </button>
         <ul
-          tabIndex={0}
           className="dropdown-content menu bg-base-200 border-base-content/10 z-[100] mt-1 w-44 rounded-box border p-2 shadow-lg"
         >
           {PLANETS.map((planet) => (

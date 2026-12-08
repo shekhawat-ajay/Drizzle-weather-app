@@ -11,13 +11,58 @@ import TonightStrip from "@/components/astronomy/TonightStrip";
 import VisibleTonight from "@/components/astronomy/VisibleTonight";
 import SevenNightOutlook from "@/components/astronomy/SevenNightOutlook";
 import type { AstronomyOutletContext } from "@/pages/AstronomyPage";
+import type { EclipseEvent } from "@/types/astronomy";
+
+function EclipseCard({
+  eclipse,
+  kind,
+}: {
+  eclipse: EclipseEvent | undefined;
+  kind: "solar" | "lunar";
+}) {
+  const label = kind === "solar" ? "Solar" : "Lunar";
+  const accent = kind === "solar" ? "accent" : "primary";
+  const badgeClass = kind === "solar" ? "badge-accent" : "badge-primary";
+
+  if (!eclipse) {
+    return (
+      <div className="card border border-base-content/10 bg-base-200">
+        <div className="card-body items-center justify-center p-5">
+          <p className="text-base-content/60 text-sm">
+            No upcoming {label.toLowerCase()} eclipse
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <AstroCard
+      icon={Eclipse}
+      title={`${label}: ${eclipse.type}`}
+      value={eclipse.peak.toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      })}
+      sub={eclipse.isLocal ? "Visible locally" : "Not visible locally"}
+      badge={
+        <CountdownBadge
+          target={eclipse.peak}
+          className={eclipse.isLocal ? badgeClass : "badge-ghost"}
+        />
+      }
+      accent={eclipse.isLocal ? accent : "muted"}
+    />
+  );
+}
 
 export default function OverviewPage() {
   const { tz, astronomyData, celestialData } = useOutletContext<AstronomyOutletContext>();
   const { nextSeason, upcomingEclipses } = astronomyData;
 
-  const nextSolar = upcomingEclipses.find((e) => e.kind === "solar") ?? null;
-  const nextLunar = upcomingEclipses.find((e) => e.kind === "lunar") ?? null;
+  const nextSolar = upcomingEclipses.find((e) => e.kind === "solar");
+  const nextLunar = upcomingEclipses.find((e) => e.kind === "lunar");
 
   return (
     <div className="grid grid-cols-12 gap-4">
@@ -78,56 +123,8 @@ export default function OverviewPage() {
               info="Equinoxes mark when day and night are roughly equal. Solstices mark the longest and shortest days of the year."
               accent="primary"
             />
-            {nextSolar ? (
-              <AstroCard
-                icon={Eclipse}
-                title={`Solar: ${nextSolar.type}`}
-                value={nextSolar.peak.toLocaleDateString("en-US", {
-                  month: "short",
-                  day: "numeric",
-                  year: "numeric",
-                })}
-                sub={nextSolar.isLocal ? "Visible locally" : "Not visible locally"}
-                badge={
-                  <CountdownBadge
-                    target={nextSolar.peak}
-                    className={nextSolar.isLocal ? "badge-accent" : "badge-ghost"}
-                  />
-                }
-                accent={nextSolar.isLocal ? "accent" : "muted"}
-              />
-            ) : (
-              <div className="card border border-base-content/10 bg-base-200">
-                <div className="card-body items-center justify-center p-5">
-                  <p className="text-base-content/60 text-sm">No upcoming solar eclipse</p>
-                </div>
-              </div>
-            )}
-            {nextLunar ? (
-              <AstroCard
-                icon={Eclipse}
-                title={`Lunar: ${nextLunar.type}`}
-                value={nextLunar.peak.toLocaleDateString("en-US", {
-                  month: "short",
-                  day: "numeric",
-                  year: "numeric",
-                })}
-                sub={nextLunar.isLocal ? "Visible locally" : "Not visible locally"}
-                badge={
-                  <CountdownBadge
-                    target={nextLunar.peak}
-                    className={nextLunar.isLocal ? "badge-primary" : "badge-ghost"}
-                  />
-                }
-                accent={nextLunar.isLocal ? "primary" : "muted"}
-              />
-            ) : (
-              <div className="card border border-base-content/10 bg-base-200">
-                <div className="card-body items-center justify-center p-5">
-                  <p className="text-base-content/60 text-sm">No upcoming lunar eclipse</p>
-                </div>
-              </div>
-            )}
+            <EclipseCard eclipse={nextSolar} kind="solar" />
+            <EclipseCard eclipse={nextLunar} kind="lunar" />
           </div>
         </section>
       </div>

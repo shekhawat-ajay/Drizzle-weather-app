@@ -11,6 +11,54 @@ import { fmtTimeFromISO } from "@/utils/formatters";
 import ErrorRetry from "@/components/ErrorRetry";
 import getTodayIndex from "@/utils/weather/getTodayIndex";
 
+interface HourlyCloudCover {
+  time: string[];
+  cloudCover: number[];
+}
+
+function getCloudCoverDisplay(
+  hourly: HourlyCloudCover | undefined,
+  todayStr: string,
+): string {
+  if (!hourly?.time || !hourly.cloudCover) return "--%";
+
+  let min = 100;
+  let max = 0;
+  let count = 0;
+  for (let i = 0; i < hourly.time.length; i++) {
+    if (hourly.time[i]?.startsWith(todayStr)) {
+      min = Math.min(min, hourly.cloudCover[i]!);
+      max = Math.max(max, hourly.cloudCover[i]!);
+      count++;
+    }
+  }
+
+  return count > 0 ? `${min}% - ${max}%` : "--%";
+}
+
+function formatSunshine(seconds: number | undefined): string {
+  if (seconds == null) return "--";
+
+  const hrs = Math.floor(seconds / 3600);
+  const mins = Math.floor((seconds % 3600) / 60);
+  return hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m`;
+}
+
+function getUvImage(uv: number) {
+  const floorUv = Math.floor(uv);
+  if (floorUv < 1) return uvIndexImageMap[1];
+  if (floorUv > 11) return uvIndexImageMap[11];
+  return uvIndexImageMap[floorUv];
+}
+
+function getUvLevel(uv: number): { label: string; colorClass: string } {
+  if (uv < 3) return { label: "Low", colorClass: "text-uv-low" };
+  if (uv < 6) return { label: "Moderate", colorClass: "text-uv-moderate" };
+  if (uv < 8) return { label: "High", colorClass: "text-uv-high" };
+  if (uv < 11) return { label: "Very High", colorClass: "text-uv-very-high" };
+  return { label: "Extreme", colorClass: "text-uv-extreme" };
+}
+
 export default function TodaysForecast() {
   const { location } = useContext(LocationContext) as unknown as {
     location: ResultType;
@@ -48,68 +96,13 @@ export default function TodaysForecast() {
   const todayIdx = getTodayIndex(data?.daily?.time, tz);
 
   // Find min/max cloud cover for today
-  const hourly = hourlyData?.hourly;
-  let cloudCoverMin = 0;
-  let cloudCoverMax = 0;
-  let hasCloudCover = false;
-
-  if (hourly?.time && hourly?.cloudCover) {
-    if (todayStr) {
-      let min = 100;
-      let max = 0;
-      let count = 0;
-      for (let i = 0; i < hourly.time.length; i++) {
-        if (hourly.time[i]?.startsWith(todayStr)) {
-          min = Math.min(min, hourly.cloudCover[i]!);
-          max = Math.max(max, hourly.cloudCover[i]!);
-          count++;
-        }
-      }
-      if (count > 0) {
-        cloudCoverMin = min;
-        cloudCoverMax = max;
-        hasCloudCover = true;
-      }
-    }
-  }
-
-  const cloudCoverDisplay = hasCloudCover ? `${cloudCoverMin}% - ${cloudCoverMax}%` : "--%";
-
-  let sunshineFormatted = "--";
-  if (sunshineDuration && sunshineDuration[todayIdx] != null) {
-    const secs = sunshineDuration[todayIdx]!;
-    const hrs = Math.floor(secs / 3600);
-    const mins = Math.floor((secs % 3600) / 60);
-    sunshineFormatted = hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m`;
-  }
-
-
-
-  const setUvIndexImage = (uvIndex: number) => {
-    const floorUvIndex = Math.floor(uvIndex);
-    let image;
-    if (floorUvIndex < 1) {
-      image = uvIndexImageMap[1];
-    } else if (floorUvIndex > 11) {
-      image = uvIndexImageMap[11];
-    } else {
-      image = uvIndexImageMap[floorUvIndex];
-    }
-    return image;
-  };
-
-  const getUvLevel = (uv: number): { label: string; colorClass: string } => {
-    if (uv < 3) return { label: "Low", colorClass: "text-uv-low" };
-    if (uv < 6) return { label: "Moderate", colorClass: "text-uv-moderate" };
-    if (uv < 8) return { label: "High", colorClass: "text-uv-high" };
-    if (uv < 11) return { label: "Very High", colorClass: "text-uv-very-high" };
-    return { label: "Extreme", colorClass: "text-uv-extreme" };
-  };
+  const cloudCoverDisplay = getCloudCoverDisplay(hourlyData?.hourly, todayStr);
+  const sunshineFormatted = formatSunshine(sunshineDuration?.[todayIdx]);
 
   const sunriseTime = fmtTimeFromISO(sunrise?.[todayIdx] ?? "");
   const sunsetTime = fmtTimeFromISO(sunset?.[todayIdx] ?? "");
   const { imageSrc: uvIndexImage, description: uvImageDescription } =
-    setUvIndexImage(uvIndex?.[todayIdx] ?? 0) || {};
+    getUvImage(uvIndex?.[todayIdx] ?? 0) || {};
   const uvLevel = getUvLevel(uvIndex?.[todayIdx] ?? 0);
 
   const windDirection = getWindDirection(windDirectionDegree?.[todayIdx] ?? 0);

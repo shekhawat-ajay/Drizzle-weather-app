@@ -3,14 +3,15 @@ import { Body, Observer, Equator, Horizon } from "astronomy-engine";
 import CelestialPositionArc from "@/components/astronomy/CelestialPositionArc";
 import type {
   CelestialTheme,
-  ArcEventMarker,
   ArcCurrentPosition,
-  ArcStatusLine,
-  ArcTransitEvent,
 } from "@/components/astronomy/CelestialPositionArc";
+import {
+  buildEventMarker,
+  findPeakTransit,
+  horizonStatus,
+} from "@/components/astronomy/arcBuilders";
 import type { CelestialStatus } from "@/types/celestial";
 import type { PlanetData } from "@/types/astronomy";
-import { fmtTime, fmtDurationMs } from "@/utils/formatters";
 import { arcTone, skyPalette } from "@/features/skymap/skyPalette";
 
 const PLANET_BODY_MAP: Record<string, Body> = {
@@ -120,40 +121,31 @@ export default function PlanetPositionArc({
 
   const { curve, peakAltitude, minAltitude } = arcData;
 
-  const prevMs = pastEvent?.timestamp.getTime() ?? arcData.windowStartMs;
-  const nextMs = futureEvent?.timestamp.getTime() ?? arcData.windowEndMs;
+  const startEvent = buildEventMarker({
+    event: pastEvent,
+    fallbackMs: arcData.windowStartMs,
+    nowMs,
+    timezone,
+    riseTitle: "Rise",
+    setTitle: "Set",
+    direction: "past",
+  });
 
-  const startEvent: ArcEventMarker = {
-    timeMs: prevMs,
-    title: pastEvent?.type === "RISE" ? "Rise" : "Set",
-    mainLabel: pastEvent ? fmtTime(pastEvent.timestamp, timezone) : fmtTime(new Date(prevMs), timezone),
-    subLabel: pastEvent ? `${fmtDurationMs(nowMs - prevMs)} ago` : undefined,
-  };
+  const endEvent = buildEventMarker({
+    event: futureEvent,
+    fallbackMs: arcData.windowEndMs,
+    nowMs,
+    timezone,
+    riseTitle: "Rise",
+    setTitle: "Set",
+    direction: "future",
+  });
 
-  const endEvent: ArcEventMarker = {
-    timeMs: nextMs,
-    title: futureEvent?.type === "RISE" ? "Rise" : "Set",
-    mainLabel: futureEvent ? fmtTime(futureEvent.timestamp, timezone) : fmtTime(new Date(nextMs), timezone),
-    subLabel: futureEvent ? `in ${fmtDurationMs(nextMs - nowMs)}` : undefined,
-  };
-
-  // Transit = peak altitude within window
-  let transitEvent: ArcTransitEvent | undefined;
-  if (curve.length > 0) {
-    let peakIdx = 0;
-    for (let i = 1; i < curve.length; i++) {
-      if (curve[i]!.altitude > curve[peakIdx]!.altitude) peakIdx = i;
-    }
-    const peak = curve[peakIdx]!;
-    if (peak.altitude > 0) {
-      transitEvent = {
-        timeMs: peak.timestamp,
-        altitude: peak.altitude,
-        title: `${planetName} Transit`,
-        timeLabel: fmtTime(new Date(peak.timestamp), timezone),
-      };
-    }
-  }
+  const transitEvent = findPeakTransit(
+    curve,
+    `${planetName} Transit`,
+    timezone,
+  );
 
   const isAbove = state === "ABOVE";
 
@@ -164,10 +156,6 @@ export default function PlanetPositionArc({
     isAboveHorizon: isAbove,
     iconUrl: planetIconDataUrl(planetName),
   };
-
-  const status: ArcStatusLine = isAbove
-    ? { text: `${Math.round(positional.altitude)}° above horizon`, colorClass: PLANET_THEME.statusAbove }
-    : { text: `${Math.round(Math.abs(positional.altitude))}° below horizon`, colorClass: PLANET_THEME.statusBelow };
 
   return (
     <CelestialPositionArc
@@ -180,7 +168,12 @@ export default function PlanetPositionArc({
       endEvent={endEvent}
       transitEvent={transitEvent}
       theme={PLANET_THEME}
-      status={status}
+      status={horizonStatus(
+        positional.altitude,
+        isAbove,
+        PLANET_THEME.statusAbove,
+        PLANET_THEME.statusBelow,
+      )}
       timezone={timezone}
     />
   );
