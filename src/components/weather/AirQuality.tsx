@@ -221,7 +221,7 @@ export default function AirQuality() {
                       <dd className="mt-1 flex items-baseline justify-between gap-3">
                         <span
                           className={cn(
-                            "font-mono text-base font-semibold",
+                            "font-mono text-sm font-semibold",
                             pStyle.textColor,
                           )}
                         >

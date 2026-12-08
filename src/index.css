@@ -35,6 +35,16 @@
   --color-uv-high: oklch(76% 0.16 60);
   --color-uv-very-high: oklch(70% 0.19 28);
   --color-uv-extreme: oklch(72% 0.17 330);
+
+  /* ─── Hero sky surfaces ───
+     Day stays deep enough for 4.5:1 secondary text on the lightest stop;
+     night sits just above base-100 so the card reads as a separate surface. */
+  --color-hero-day-start: oklch(27% 0.08 255);
+  --color-hero-day-mid: oklch(31% 0.09 240);
+  --color-hero-day-end: oklch(36% 0.1 228);
+  --color-hero-night-start: oklch(11% 0.025 255);
+  --color-hero-night-mid: oklch(14% 0.04 265);
+  --color-hero-night-end: oklch(18% 0.05 278);
 }
 
 @keyframes fade-in {

@@ -14,6 +14,10 @@ import { fmtDateLong, fmtTimeFromISO, getNowAsUTC, parseAsUTC } from "@/utils/fo
 import ErrorRetry from "@/components/ErrorRetry";
 import useFavorites from "@/hooks/useFavorites";
 import getTodayIndex from "@/utils/weather/getTodayIndex";
+import { cn } from "@/utils/cn";
+
+const STAT_TILE =
+  "flex flex-col items-center justify-center rounded-field bg-base-300 px-2 py-3 text-center";
 
 export default function CurrentWeather() {
   const { location } = useContext(LocationContext) as unknown as {
@@ -102,8 +106,18 @@ export default function CurrentWeather() {
       ? `H ${Math.round(convertTemp(todayMax, units) ?? 0)}${tempUnit(units)} · L ${Math.round(convertTemp(todayMin, units) ?? 0)}${tempUnit(units)}`
       : null;
 
+  const isDaylight = isDay === 1;
+  const heroSurface = isDaylight
+    ? "bg-linear-to-b from-hero-day-start via-hero-day-mid to-hero-day-end"
+    : "bg-linear-to-b from-hero-night-start via-hero-night-mid to-hero-night-end";
+
   return (
-    <div className="card relative overflow-hidden border border-base-content/10 bg-base-200">
+    <div
+      className={cn(
+        "card relative overflow-hidden border border-base-content/10",
+        heroSurface,
+      )}
+    >
       {error && (
         <div className="card-body p-5 sm:p-6">
           <ErrorRetry
@@ -120,7 +134,7 @@ export default function CurrentWeather() {
         <div className="card-body grid items-center gap-6 p-5 sm:p-6 md:grid-cols-12">
           {/* Location Info */}
           <div className="col-span-1 md:col-span-4 text-center md:text-left">
-            <p className="text-xs text-base-content/60">{date}</p>
+            <p className="text-xs text-base-content/70">{date}</p>
             <div className="flex items-center justify-center md:justify-start gap-2 mt-1">
               <h2 className="text-2xl font-semibold tracking-tight text-base-content sm:text-3xl">{name}</h2>
               <button
@@ -140,7 +154,7 @@ export default function CurrentWeather() {
             <p className="text-sm text-base-content/70">
               {state}, {country}
             </p>
-            <p className="mt-2 text-xs text-base-content/60">
+            <p className="mt-2 text-xs text-base-content/70">
               Updated at {lastUpdatedTime}
             </p>
           </div>
@@ -156,7 +170,7 @@ export default function CurrentWeather() {
             <p className="text-4xl font-bold text-base-content sm:text-5xl">{Math.round(convertTemp(temperature, units) ?? 0)}
             {tempUnit(units)}</p>
             {todayRange ? (
-              <p className="mt-2 font-mono text-xs text-base-content/60 tabular-nums">
+              <p className="mt-2 font-mono text-xs text-base-content/70 tabular-nums">
                 {todayRange}
               </p>
             ) : null}
@@ -164,64 +178,76 @@ export default function CurrentWeather() {
 
           {/* Stats */}
           <div className="col-span-1 md:col-span-4">
-            <div className="grid grid-cols-3 gap-3">
-              <div className="flex flex-col items-center px-2 py-3">
-                <img
-                  className="size-8"
-                  src="/thermometer-celsius.svg"
-                  alt="feels like"
-                />
-                <p className="mt-1 text-sm font-semibold text-base-content">
-                  {Math.round(convertTemp(apparentTemperature, units) ?? 0)}{tempUnit(units)}
+            <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+              <div className={STAT_TILE}>
+                <div className="flex h-8 items-center justify-center">
+                  <img
+                    className="size-8"
+                    src="/thermometer-celsius.svg"
+                    alt="feels like"
+                  />
+                </div>
+                <p className="mt-1.5 text-sm font-semibold text-base-content">
+                  {Math.round(convertTemp(apparentTemperature, units) ?? 0)}
+                  {tempUnit(units)}
                 </p>
-                <p className="text-xs text-base-content/60">Feels like</p>
+                <p className="text-xs text-base-content/70">Feels like</p>
               </div>
-              <div className="flex flex-col items-center px-2 py-3">
-                <img className="size-8" src="/humidity.svg" alt="humidity" />
-                <p className="mt-1 text-sm font-semibold text-base-content">
+              <div className={STAT_TILE}>
+                <div className="flex h-8 items-center justify-center">
+                  <img className="size-8" src="/humidity.svg" alt="humidity" />
+                </div>
+                <p className="mt-1.5 text-sm font-semibold text-base-content">
                   {relativeHumidity}%
                 </p>
-                <p className="text-xs text-base-content/60">Humidity</p>
+                <p className="text-xs text-base-content/70">Humidity</p>
               </div>
-              <div className="flex flex-col items-center px-2 py-3">
-                <img className="size-8" src="/wind.svg" alt="wind speed" />
-                <p className="mt-1 text-sm font-semibold text-base-content">
+              <div className={STAT_TILE}>
+                <div className="flex h-8 items-center justify-center">
+                  <img className="size-8" src="/wind.svg" alt="wind speed" />
+                </div>
+                <p className="mt-1.5 text-sm font-semibold text-base-content">
                   {convertWindSpeed(windSpeed, units)}
                 </p>
-                <p className="text-xs text-base-content/60">{speedUnit(units)}</p>
+                <p className="text-xs text-base-content/70">{speedUnit(units)}</p>
               </div>
-              <div className="flex flex-col items-center px-2 py-3">
-                <img
-                  className="size-8"
-                  src="/compass.svg"
-                  alt="wind direction"
-                />
-                <p className="mt-1 text-sm font-semibold text-base-content">
+              <div className={STAT_TILE}>
+                <div className="flex h-8 items-center justify-center">
+                  <img
+                    className="size-8"
+                    src="/compass.svg"
+                    alt="wind direction"
+                  />
+                </div>
+                <p className="mt-1.5 text-sm font-semibold text-base-content">
                   {getWindDirection(windDirDegrees ?? 0)} {windDirDegrees}°
                 </p>
-                <p className="text-xs text-base-content/60">Wind Dir.</p>
+                <p className="text-xs text-base-content/70">Wind Dir.</p>
               </div>
-              <div className="flex flex-col items-center justify-between px-2 py-3">
-                <div className="flex h-8 items-center">
-                  <Eye className="size-7 text-base-content" strokeWidth={1.5} />
+              <div className={STAT_TILE}>
+                <div className="flex h-8 items-center justify-center">
+                  <Eye
+                    className="size-7 text-base-content"
+                    strokeWidth={1.5}
+                  />
                 </div>
-                <div className="text-center mt-1">
-                  <p className="text-sm font-semibold text-base-content">
-                    {visibilityText}
-                  </p>
-                  <p className="text-xs text-base-content/60">Visibility</p>
-                </div>
+                <p className="mt-1.5 text-sm font-semibold text-base-content">
+                  {visibilityText}
+                </p>
+                <p className="text-xs text-base-content/70">Visibility</p>
               </div>
-              <div className="flex flex-col items-center px-2 py-3">
-                <img
-                  className="size-8"
-                  src={setUvIndexImage(uvIndex ?? 0)?.imageSrc}
-                  alt="UV Index"
-                />
-                <p className="mt-1 text-sm font-semibold text-base-content">
+              <div className={STAT_TILE}>
+                <div className="flex h-8 items-center justify-center">
+                  <img
+                    className="size-8"
+                    src={setUvIndexImage(uvIndex ?? 0)?.imageSrc}
+                    alt="UV Index"
+                  />
+                </div>
+                <p className="mt-1.5 text-sm font-semibold text-base-content">
                   {uvIndex?.toFixed(1) ?? "--"}
                 </p>
-                <p className="text-xs text-base-content/60">UV Index</p>
+                <p className="text-xs text-base-content/70">UV Index</p>
               </div>
             </div>
           </div>
