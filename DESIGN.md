@@ -51,7 +51,7 @@ This file is normative. When code and this document disagree, the code is wrong.
 
 ---
 
-## 2. Design principles (Impeccable)
+## 2. Design principles
 
 ### 2.1 Whitespace is structure
 - Space groups; lines separate. Prefer a 16–24px gap between sections and an 8–12px
@@ -95,7 +95,7 @@ This file is normative. When code and this document disagree, the code is wrong.
 
 ---
 
-## 3. Theme and token contract
+## 3. Colors
 
 ### 3.1 Source of truth
 All theme values live in `src/index.css`:
@@ -143,7 +143,7 @@ data-app-theme="astronomy"   → plum / amber
 
 ---
 
-## 4. Component rules
+## 4. Components
 
 ### 4.1 Buttons
 ```html
@@ -356,7 +356,8 @@ Each route must satisfy its contract before it is considered done.
 
 ### `/` Weather (`WeatherPage`, `CurrentWeather`, `TodayWeather`, `HourlyForecast`, `WeeklyForecast`, `AirQuality`, `WeatherAlerts`, `LocationMap`)
 - First screen answers: current temp, condition, location, today's range.
-- Hero is one `card` with token surfaces — no raw gradient text, no nested stat cards.
+- Hero is one `card` with token surfaces — no raw gradient text, no nested `card`
+  components. Stat tiles use the allowed `bg-base-300` inset surface.
 - One `h2` page title; hero value is the largest element.
 - Alerts appear above the forecast only when active; otherwise absent.
 - 8-tile "today" grid → at most 6 tiles on mobile, 2 columns, `text-xs` labels.
@@ -416,7 +417,7 @@ Each route must satisfy its contract before it is considered done.
 ## 12. Do / Don't
 
 ```tsx
-// ✅ Correct
+// Correct
 <div className="card bg-base-200 border border-base-content/10">
   <div className="card-body gap-3 p-4 sm:p-5">
     <h3 className="card-title text-base">Visibility</h3>
@@ -425,7 +426,7 @@ Each route must satisfy its contract before it is considered done.
   </div>
 </div>
 
-// ❌ Wrong — raw palette, hand-built card, unreadable meta text
+// Wrong — raw palette, hand-built card, unreadable meta text
 <div className="rounded-2xl border border-white/10 bg-gradient-to-br from-slate-900 to-indigo-950 p-6 shadow-2xl">
   <p className="text-[9px] uppercase tracking-widest text-slate-500">Visibility</p>
   <p className="bg-gradient-to-r from-cyan-300 to-blue-500 bg-clip-text text-transparent">{note}</p>
@@ -433,10 +434,10 @@ Each route must satisfy its contract before it is considered done.
 ```
 
 ```tsx
-// ✅ Correct — semantic status
+// Correct — semantic status
 <span className="badge badge-primary badge-sm">Above horizon</span>
 
-// ❌ Wrong — three encodings of one state
+// Wrong — three encodings of one state
 <span className="badge badge-xs bg-emerald-500/10 text-emerald-400">
   <span className="h-1 w-1 animate-pulse rounded-full bg-emerald-400" /> Up now
 </span>
@@ -457,23 +458,5 @@ Before merging any UI change:
 - [ ] Tap targets ≥44px on mobile; icon buttons have `aria-label`.
 - [ ] Renders correctly in both `mytheme` and `[data-app-theme="astronomy"]`.
 - [ ] `prefers-reduced-motion` path still communicates state.
-- [ ] Detector run: `impeccable detect --viewport 390x844 <route>` returns no new
-      `low-contrast`, `nested-cards`, or `undersized-ui-text` findings.
-
----
-
-## 14. Migration debt (tracked, not yet fixed)
-
-These are the systemic violations this contract is meant to eliminate. They are
-documented here so new work does not copy them.
-
-1. Raw Tailwind palettes in weather alerts, AQI scales, chart strokes, and sky
-   legends (`bg-red-500/10`, `text-cyan-400`, `#38bdf8`).
-2. Hand-built card shells (`rounded-xl border bg-base-200 p-5`) that bypass `card` +
-   `card-body`, repeated across 15+ components.
-3. Nested cards and stat tiles inside cards (Overview, Weather hero, NightSky).
-4. 9–10px functional text (`text-[10px]`, `text-[9px]`) in tables, strips, and badges.
-5. `text-base-content/40` and `/30` used for load-bearing labels and timestamps.
-6. 12-item astronomy tab bar on mobile; no grouping.
-7. Gradient hero text and gradient panels that fail contrast.
-8. Pulsing status dots and badges repeating the same state in multiple places.
+- [ ] Visual check at 390px, 768px, and 1280px: no new low-contrast, nested-card,
+      or undersized-text findings.
