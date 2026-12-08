@@ -13,13 +13,21 @@ import SkySearch from "@/features/skymap/SkySearch";
 import SkyControls from "@/features/skymap/SkyControls";
 import SkyObjectCard from "@/features/skymap/SkyObjectCard";
 import { useFullscreen } from "@/features/skymap/useFullscreen";
-import { buildSearchIndex, type SearchEntry } from "@/features/skymap/search";
+import {
+  buildSearchIndex,
+  type SearchEntry,
+  type SearchIndex,
+} from "@/features/skymap/search";
 import { resolveSkyObject } from "@/features/skymap/objectDetails";
 import {
   DEFAULT_SKY_LAYERS,
+  type SkyConstellation,
+  type SkyDso,
   type SkyLayers,
   type SkyObjectEntry,
   type SkyObjectRegistry,
+  type SkyShower,
+  type SkyStar,
 } from "@/features/skymap/types";
 import {
   advanceTimeOffset,
@@ -44,6 +52,262 @@ function useNowTick(intervalMs = 60_000): Date {
     return () => clearInterval(id);
   }, [intervalMs]);
   return now;
+}
+
+function getSkyFilter(nightMode: boolean, dim: number): string | undefined {
+  if (nightMode) {
+    return `brightness(${dim}) sepia(1) saturate(4) hue-rotate(-50deg)`;
+  }
+  if (dim < 1) return `brightness(${dim})`;
+  return undefined;
+}
+
+function getCatalogStatus(
+  loading: boolean,
+  error: unknown,
+  name: string,
+): string {
+  if (loading) return "Loading catalog…";
+  if (error) return "Catalog unavailable";
+  return name;
+}
+
+interface SkyPlanet {
+  name: string;
+  alt: number;
+  az: number;
+  phaseFraction: number;
+  phaseAngle: number;
+}
+
+interface SkyBodies {
+  sun: { alt: number; az: number } | null;
+  moon: {
+    alt: number;
+    az: number;
+    phaseFraction: number;
+    phaseAngle: number;
+  } | null;
+  planets: SkyPlanet[];
+}
+
+function useSkyBodies(
+  latitude: number,
+  longitude: number,
+  now: Date,
+  elevationM: number,
+): SkyBodies {
+  return useMemo<SkyBodies>(() => {
+    try {
+      const sun = calcSunPosition(latitude, longitude, now, elevationM);
+      const moon = calcMoonPosition(latitude, longitude, now, elevationM);
+      const moonIllum = Illumination(Body.Moon, now);
+      const planets = calcPlanetData(
+        latitude,
+        longitude,
+        now,
+        now,
+        elevationM,
+      ).map((planet) => ({
+        name: planet.name,
+        alt: planet.altitude,
+        az: planet.azimuth,
+        phaseFraction: planet.phaseFraction,
+        phaseAngle: planet.phaseAngle,
+      }));
+      return {
+        sun: { alt: sun.altitude, az: sun.azimuth },
+        moon: {
+          alt: moon.altitude,
+          az: moon.azimuth,
+          phaseFraction: moonIllum.phase_fraction,
+          phaseAngle: moonIllum.phase_angle,
+        },
+        planets,
+      };
+    } catch {
+      return { sun: null, moon: null, planets: [] };
+    }
+  }, [latitude, longitude, now, elevationM]);
+}
+
+function useSkySearchModel({
+  stars,
+  dso,
+  constellations,
+  showers,
+  bodies,
+  latitude,
+  longitude,
+  now,
+  selectedId,
+}: {
+  stars: SkyStar[];
+  dso: SkyDso[];
+  constellations: SkyConstellation[];
+  showers: SkyShower[];
+  bodies: SkyBodies;
+  latitude: number;
+  longitude: number;
+  now: Date;
+  selectedId: string | null;
+}): {
+  searchIndex: SearchIndex;
+  details: ReturnType<typeof resolveSkyObject> | null;
+} {
+  // The catalog search needs the same solar-system bodies the views draw, so
+  // synthesize a small registry alongside the static star/DSO entries.
+  const objects = useMemo<SkyObjectRegistry>(() => {
+    const registry: Record<string, SkyObjectEntry> = {
+      "planet/sun": { type: "planet", name: "Sun" },
+      "planet/moon": { type: "planet", name: "Moon" },
+    };
+    for (const planet of bodies.planets) {
+      registry[`planet/${planet.name.toLowerCase()}`] = {
+        type: "planet",
+        name: planet.name,
+      };
+    }
+    for (const shower of showers) {
+      registry[shower.id] = {
+        type: "meteor_shower",
+        name: shower.name,
+        ra: shower.ra,
+        dec: shower.dec,
+        activity: shower.activity,
+      };
+    }
+    return { objects: registry };
+  }, [bodies.planets, showers]);
+
+  const searchIndex = useMemo(
+    () => buildSearchIndex({ stars, dso, constellations, objects }),
+    [stars, dso, constellations, objects],
+  );
+
+  const selectedEntry = useMemo(
+    () =>
+      selectedId
+        ? (searchIndex.entries.find((entry) => entry.id === selectedId) ?? null)
+        : null,
+    [searchIndex, selectedId],
+  );
+
+  const details = useMemo(() => {
+    if (!selectedEntry) return null;
+    return resolveSkyObject(selectedEntry, {
+      stars,
+      dso,
+      constellations,
+      planets: bodies.planets,
+      sun: bodies.sun,
+      moon: bodies.moon,
+      latitude,
+      longitude,
+      now,
+    });
+  }, [
+    selectedEntry,
+    stars,
+    dso,
+    constellations,
+    bodies,
+    latitude,
+    longitude,
+    now,
+  ]);
+
+  return { searchIndex, details };
+}
+
+function ViewModeToggle({
+  viewMode,
+  onChange,
+}: {
+  viewMode: "immersive" | "top-down";
+  onChange: (mode: "immersive" | "top-down") => void;
+}) {
+  return (
+    <div className="mb-3 flex justify-center">
+      <div className="join" role="group" aria-label="Sky map view">
+        <button
+          type="button"
+          aria-pressed={viewMode === "immersive"}
+          onClick={() => onChange("immersive")}
+          className={`btn btn-sm join-item ${viewMode === "immersive" ? "btn-primary" : "btn-ghost"}`}
+        >
+          <Compass className="h-3.5 w-3.5" />
+          Point at sky
+        </button>
+        <button
+          type="button"
+          aria-pressed={viewMode === "top-down"}
+          onClick={() => onChange("top-down")}
+          className={`btn btn-sm join-item ${viewMode === "top-down" ? "btn-primary" : "btn-ghost"}`}
+        >
+          <MapIcon className="h-3.5 w-3.5" />
+          Top-down
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function SkyLegend() {
+  return (
+    <div className="text-base-content/60 mt-4 grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs sm:flex sm:flex-wrap sm:justify-center">
+      <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+        <span className="bg-sky-star h-1.5 w-1.5 rounded-full" />
+        Stars: size = brightness
+      </span>
+      <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+        <span className="bg-sky-star/40 h-1.5 w-1.5 rounded-full" />
+        Below horizon: dimmed
+      </span>
+      <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+        <span className="bg-sky-constellation h-px w-4" />
+        Constellation
+      </span>
+      <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+        <span className="border-sky-dso inline-block h-1.5 w-1.5 rotate-45 border" />
+        Deep-sky object
+      </span>
+      <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+        <span className="bg-sky-planet h-2 w-2 rounded-full" />
+        Planet
+      </span>
+      <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+        <span className="text-sky-radiant font-mono text-xs">✶</span>
+        Meteor radiant
+      </span>
+      <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+        <span className="border-sky-ecliptic h-px w-4 border-t border-dashed" />
+        Ecliptic
+      </span>
+    </div>
+  );
+}
+
+function SkyMapHelp() {
+  return (
+    <div className="col-span-12">
+      <div className="collapse-arrow border-base-content/10 bg-base-200 collapse rounded-box border">
+        <input type="checkbox" aria-label="How to read the sky map" />
+        <div className="collapse-title text-xs font-medium">
+          How to read the sky map
+        </div>
+        <div className="collapse-content">
+          <p className="text-base-content/60 text-xs leading-relaxed">
+            Top-down: the centre is straight up (zenith), the ring is the
+            horizon, and the faint band outside it is below the horizon. Drag
+            or use the arrow keys to rotate the sky, then hover or tap any dot
+            to identify it. Point at sky: raise your phone and the map follows
+            the direction you face.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export default function SkyMapPage() {
@@ -125,132 +389,24 @@ export default function SkyMapPage() {
   const skyViewRef = useRef<HTMLDivElement | null>(null);
   const fullscreen = useFullscreen(skyViewRef);
 
-  const bodies = useMemo(() => {
-    try {
-      const elevM = outlet?.elevationM ?? 0;
-      const sun = calcSunPosition(
-        loc.latitude,
-        loc.longitude,
-        simulatedNow,
-        elevM,
-      );
-      const moon = calcMoonPosition(
-        loc.latitude,
-        loc.longitude,
-        simulatedNow,
-        elevM,
-      );
-      const moonIllum = Illumination(Body.Moon, simulatedNow);
-      const planets = calcPlanetData(
-        loc.latitude,
-        loc.longitude,
-        simulatedNow,
-        simulatedNow,
-        elevM,
-      ).map((p) => ({
-        name: p.name,
-        alt: p.altitude,
-        az: p.azimuth,
-        phaseFraction: p.phaseFraction,
-        phaseAngle: p.phaseAngle,
-      }));
-      return {
-        sun: { alt: sun.altitude, az: sun.azimuth },
-        moon: {
-          alt: moon.altitude,
-          az: moon.azimuth,
-          phaseFraction: moonIllum.phase_fraction,
-          phaseAngle: moonIllum.phase_angle,
-        },
-        planets,
-      };
-    } catch {
-      return {
-        sun: null,
-        moon: null,
-        planets: [] as Array<{
-          name: string;
-          alt: number;
-          az: number;
-          phaseFraction: number;
-          phaseAngle: number;
-        }>,
-      };
-    }
-  }, [
+  const bodies = useSkyBodies(
     loc.latitude,
     loc.longitude,
     simulatedNow,
-    outlet?.elevationM,
-  ]);
-
-  // The catalog search needs the same solar-system bodies the views draw, so
-  // synthesize a small registry alongside the static star/DSO entries.
-  const objects = useMemo<SkyObjectRegistry>(() => {
-    const registry: Record<string, SkyObjectEntry> = {
-      "planet/sun": { type: "planet", name: "Sun" },
-      "planet/moon": { type: "planet", name: "Moon" },
-    };
-    for (const planet of bodies.planets) {
-      registry[`planet/${planet.name.toLowerCase()}`] = {
-        type: "planet",
-        name: planet.name,
-      };
-    }
-    for (const shower of showers) {
-      registry[shower.id] = {
-        type: "meteor_shower",
-        name: shower.name,
-        ra: shower.ra,
-        dec: shower.dec,
-        activity: shower.activity,
-      };
-    }
-    return { objects: registry };
-  }, [bodies.planets, showers]);
-
-  const searchIndex = useMemo(
-    () =>
-      buildSearchIndex({
-        stars,
-        dso,
-        constellations,
-        objects,
-      }),
-    [stars, dso, constellations, objects],
+    outlet?.elevationM ?? 0,
   );
 
-  const selectedEntry = useMemo(
-    () =>
-      selectedId
-        ? (searchIndex.entries.find((entry) => entry.id === selectedId) ?? null)
-        : null,
-    [searchIndex, selectedId],
-  );
-
-  const details = useMemo(() => {
-    if (!selectedEntry) return null;
-    return resolveSkyObject(selectedEntry, {
-      stars,
-      dso,
-      constellations,
-      planets: bodies.planets,
-      sun: bodies.sun,
-      moon: bodies.moon,
-      latitude: loc.latitude,
-      longitude: loc.longitude,
-      now: simulatedNow,
-    });
-  }, [
-    selectedEntry,
+  const { searchIndex, details } = useSkySearchModel({
     stars,
     dso,
     constellations,
+    showers,
     bodies,
-    loc.latitude,
-    loc.longitude,
-    simulatedNow,
-  ]);
+    latitude: loc.latitude,
+    longitude: loc.longitude,
+    now: simulatedNow,
+    selectedId,
+  });
 
   const handleViewSelect = useCallback((id: string | null) => {
     setSelectedId(id);
@@ -264,11 +420,55 @@ export default function SkyMapPage() {
     }));
   }, []);
 
-  const skyFilter = nightMode
-    ? `brightness(${dim}) sepia(1) saturate(4) hue-rotate(-50deg)`
-    : dim < 1
-      ? `brightness(${dim})`
-      : undefined;
+  const skyFilter = getSkyFilter(nightMode, dim);
+  const catalogStatus = getCatalogStatus(loading, error, loc.name);
+  const showCatalog = !loading && !error;
+  const stageClass = `sky-fullscreen ${
+    fullscreen.fallback
+      ? "fixed inset-0 z-[100] flex flex-col bg-base-100"
+      : "relative"
+  }`;
+  const stageStyle = skyFilter ? { filter: skyFilter } : undefined;
+
+  const skyView =
+    viewMode === "immersive" ? (
+      <SkyImmersiveView
+        stars={stars}
+        constellations={constellations}
+        dso={dso}
+        showers={showers}
+        planets={bodies.planets}
+        sun={bodies.sun}
+        moon={bodies.moon}
+        latitude={loc.latitude}
+        longitude={loc.longitude}
+        now={simulatedNow}
+        layers={layers}
+        selectedId={selectedId}
+        focus={focusRequest}
+        onSelect={handleViewSelect}
+        fullscreen={fullscreen.active}
+        onToggleFullscreen={() => void fullscreen.toggle()}
+      />
+    ) : (
+      <SkyMapView
+        stars={stars}
+        constellations={constellations}
+        dso={dso}
+        showers={showers}
+        planets={bodies.planets}
+        sun={bodies.sun}
+        moon={bodies.moon}
+        latitude={loc.latitude}
+        longitude={loc.longitude}
+        now={simulatedNow}
+        layers={layers}
+        selectedId={selectedId}
+        onSelect={handleViewSelect}
+        fullscreen={fullscreen.active}
+        onToggleFullscreen={() => void fullscreen.toggle()}
+      />
+    );
 
   return (
     <div className="grid grid-cols-12 gap-4">
@@ -281,180 +481,60 @@ export default function SkyMapPage() {
             color="text-primary"
             trailing={
               <span className="text-base-content/60 text-xs">
-                {loading
-                  ? "Loading catalog…"
-                  : error
-                    ? "Catalog unavailable"
-                    : loc.name}
+                {catalogStatus}
               </span>
             }
           />
-          <div className="mb-3 flex justify-center">
-            <div
-              className="join"
-              role="group"
-              aria-label="Sky map view"
-            >
-              <button
-                type="button"
-                aria-pressed={viewMode === "immersive"}
-                onClick={() => setViewMode("immersive")}
-                className={`btn btn-sm join-item ${viewMode === "immersive" ? "btn-primary" : "btn-ghost"}`}
-              >
-                <Compass className="h-3.5 w-3.5" />
-                Point at sky
-              </button>
-              <button
-                type="button"
-                aria-pressed={viewMode === "top-down"}
-                onClick={() => setViewMode("top-down")}
-                className={`btn btn-sm join-item ${viewMode === "top-down" ? "btn-primary" : "btn-ghost"}`}
-              >
-                <MapIcon className="h-3.5 w-3.5" />
-                Top-down
-              </button>
-            </div>
-          </div>
-          {!loading && !error && (
-            <div className="mb-3">
-              <SkySearch
-                index={searchIndex}
-                selectedId={selectedId}
-                onSelect={handleSearchSelect}
-              />
-            </div>
-          )}
-          {!loading && !error && (
-            <SkyControls
-              layers={layers}
-              onToggleLayer={toggleLayer}
-              offsetMinutes={offsetMinutes}
-              onOffsetChange={setOffsetMinutes}
-              playing={playing}
-              onPlayingChange={handlePlayingChange}
-              onResetTime={resetTime}
-              simulatedNow={simulatedNow}
-              nightMode={nightMode}
-              onNightModeChange={setNightMode}
-              dim={dim}
-              onDimChange={setDim}
-            />
-          )}
-          {!loading && !error && (
-            <div
-              ref={skyViewRef}
-              className={`sky-fullscreen ${
-                fullscreen.fallback
-                  ? "fixed inset-0 z-[100] flex flex-col bg-base-100"
-                  : "relative"
-              }`}
-            >
-              <div
-                className={fullscreen.active ? "h-full" : undefined}
-                style={skyFilter ? { filter: skyFilter } : undefined}
-              >
-                {viewMode === "immersive" ? (
-                  <SkyImmersiveView
-                    stars={stars}
-                    constellations={constellations}
-                    dso={dso}
-                    showers={showers}
-                    planets={bodies.planets}
-                    sun={bodies.sun}
-                    moon={bodies.moon}
-                    latitude={loc.latitude}
-                    longitude={loc.longitude}
-                    now={simulatedNow}
-                    layers={layers}
-                    selectedId={selectedId}
-                    focus={focusRequest}
-                    onSelect={handleViewSelect}
-                    fullscreen={fullscreen.active}
-                    onToggleFullscreen={() => void fullscreen.toggle()}
-                  />
-                ) : (
-                  <SkyMapView
-                    stars={stars}
-                    constellations={constellations}
-                    dso={dso}
-                    showers={showers}
-                    planets={bodies.planets}
-                    sun={bodies.sun}
-                    moon={bodies.moon}
-                    latitude={loc.latitude}
-                    longitude={loc.longitude}
-                    now={simulatedNow}
-                    layers={layers}
-                    selectedId={selectedId}
-                    onSelect={handleViewSelect}
-                    fullscreen={fullscreen.active}
-                    onToggleFullscreen={() => void fullscreen.toggle()}
-                  />
-                )}
+          <ViewModeToggle viewMode={viewMode} onChange={setViewMode} />
+          {showCatalog ? (
+            <>
+              <div className="mb-3">
+                <SkySearch
+                  index={searchIndex}
+                  selectedId={selectedId}
+                  onSelect={handleSearchSelect}
+                />
               </div>
-              {details && (
-                <div className="pointer-events-none absolute inset-x-2 bottom-16 z-40 flex justify-center sm:inset-x-auto sm:right-3 sm:bottom-16 sm:justify-end">
-                  <div className="w-full max-w-sm sm:w-80">
-                    <SkyObjectCard
-                      details={details}
-                      onClose={() => setSelectedId(null)}
-                    />
-                  </div>
+              <SkyControls
+                layers={layers}
+                onToggleLayer={toggleLayer}
+                offsetMinutes={offsetMinutes}
+                onOffsetChange={setOffsetMinutes}
+                playing={playing}
+                onPlayingChange={handlePlayingChange}
+                onResetTime={resetTime}
+                simulatedNow={simulatedNow}
+                nightMode={nightMode}
+                onNightModeChange={setNightMode}
+                dim={dim}
+                onDimChange={setDim}
+              />
+              <div ref={skyViewRef} className={stageClass}>
+                <div
+                  className={fullscreen.active ? "h-full" : undefined}
+                  style={stageStyle}
+                >
+                  {skyView}
                 </div>
-              )}
-            </div>
-          )}
-          <div className="text-base-content/60 mt-4 grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs sm:flex sm:flex-wrap sm:justify-center">
-            <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-              <span className="bg-sky-star h-1.5 w-1.5 rounded-full" />
-              Stars: size = brightness
-            </span>
-            <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-              <span className="bg-sky-star/40 h-1.5 w-1.5 rounded-full" />
-              Below horizon: dimmed
-            </span>
-            <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-              <span className="bg-sky-constellation h-px w-4" />
-              Constellation
-            </span>
-            <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-              <span className="border-sky-dso inline-block h-1.5 w-1.5 rotate-45 border" />
-              Deep-sky object
-            </span>
-            <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-              <span className="bg-sky-planet h-2 w-2 rounded-full" />
-              Planet
-            </span>
-            <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-              <span className="text-sky-radiant font-mono text-xs">✶</span>
-              Meteor radiant
-            </span>
-            <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-              <span className="border-sky-ecliptic h-px w-4 border-t border-dashed" />
-              Ecliptic
-            </span>
-          </div>
+                {details ? (
+                  <div className="pointer-events-none absolute inset-x-2 bottom-16 z-40 flex justify-center sm:inset-x-auto sm:right-3 sm:bottom-16 sm:justify-end">
+                    <div className="w-full max-w-sm sm:w-80">
+                      <SkyObjectCard
+                        details={details}
+                        onClose={() => setSelectedId(null)}
+                      />
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            </>
+          ) : null}
+          <SkyLegend />
           </div>
         </div>
       </div>
 
-      <div className="col-span-12">
-        <div className="collapse-arrow border-base-content/10 bg-base-200 collapse rounded-box border">
-          <input type="checkbox" aria-label="How to read the sky map" />
-          <div className="collapse-title text-xs font-medium">
-            How to read the sky map
-          </div>
-          <div className="collapse-content">
-            <p className="text-base-content/60 text-xs leading-relaxed">
-              Top-down: the centre is straight up (zenith), the ring is the
-              horizon, and the faint band outside it is below the horizon. Drag
-              or use the arrow keys to rotate the sky, then hover or tap any dot
-              to identify it. Point at sky: raise your phone and the map follows
-              the direction you face.
-            </p>
-          </div>
-        </div>
-      </div>
+      <SkyMapHelp />
     </div>
   );
 }

@@ -94,6 +94,11 @@ export default function SkySearch({
           aria-label="Search the sky catalog"
           aria-expanded={showDropdown}
           aria-controls="sky-search-results"
+          aria-activedescendant={
+            showDropdown && results[active]
+              ? `sky-search-option-${results[active].entry.id}`
+              : undefined
+          }
           aria-autocomplete="list"
           role="combobox"
           className="grow bg-transparent text-sm outline-none placeholder:text-base-content/60"
@@ -130,31 +135,35 @@ export default function SkySearch({
                 normalizeName(matched) !== normalizeName(entry.primary);
               const selected = entry.id === selectedId;
               return (
-                <li key={entry.id} role="option" aria-selected={selected}>
-                  <button
-                    type="button"
-                    onMouseEnter={() => setActive(index)}
-                    onClick={() => commit(entry)}
-                    className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors ${
-                      index === active || selected
-                        ? "bg-base-200"
-                        : "hover:bg-base-200/60"
-                    }`}
-                  >
-                    <span className="min-w-0">
-                      <span className="text-base-content block truncate text-sm font-medium">
-                        {entry.primary}
+                <li
+                  key={entry.id}
+                  id={`sky-search-option-${entry.id}`}
+                  role="option"
+                  aria-selected={index === active}
+                  onMouseEnter={() => setActive(index)}
+                  // Keep focus in the search field so the option can be clicked
+                  // without the blur handler closing the list first.
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => commit(entry)}
+                  className={`flex w-full cursor-pointer items-center justify-between gap-3 px-3 py-2 text-left transition-colors ${
+                    index === active || selected
+                      ? "bg-base-200"
+                      : "hover:bg-base-200/60"
+                  }`}
+                >
+                  <span className="min-w-0">
+                    <span className="text-base-content block truncate text-sm font-medium">
+                      {entry.primary}
+                    </span>
+                    {showMatched && (
+                      <span className="text-base-content/60 block truncate text-xs">
+                        {matched}
                       </span>
-                      {showMatched && (
-                        <span className="text-base-content/60 block truncate text-xs">
-                          {matched}
-                        </span>
-                      )}
-                    </span>
-                    <span className="text-base-content/60 shrink-0 font-mono text-xs uppercase tracking-wider">
-                      {KIND_LABEL[entry.kind]}
-                    </span>
-                  </button>
+                    )}
+                  </span>
+                  <span className="text-base-content/60 shrink-0 font-mono text-xs uppercase tracking-wider">
+                    {KIND_LABEL[entry.kind]}
+                  </span>
                 </li>
               );
             })

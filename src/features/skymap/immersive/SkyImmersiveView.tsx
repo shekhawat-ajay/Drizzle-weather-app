@@ -470,7 +470,6 @@ export default function SkyImmersiveView({
   const sensorActiveRef = useRef(false);
 
   const [glReady, setGlReady] = useState(false);
-  const [sceneReady, setSceneReady] = useState(false);
   const [webglError, setWebglError] = useState(false);
 
   useEffect(() => {
@@ -493,16 +492,6 @@ export default function SkyImmersiveView({
     },
     [stopOrientation],
   );
-
-  // A search hit asks the camera to swing onto the object. Tap selections do
-  // not recenter, so looking around never fights the user's finger. The
-  // scene-ready gate also covers a selection made before this view mounted.
-  useEffect(() => {
-    if (!focus || !sceneReady) return;
-    if (appliedFocusRef.current === focus.nonce) return;
-    appliedFocusRef.current = focus.nonce;
-    focusOn(focus.id);
-  }, [focus, sceneReady, focusOn]);
 
   // ── Build the scene from equatorial catalog coordinates ──────────
   const scene = useMemo<Scene>(() => {
@@ -790,7 +779,6 @@ export default function SkyImmersiveView({
   // ── Upload the scene when it changes ─────────────────────────────
   useEffect(() => {
     sceneRef.current = scene;
-    setSceneReady(true);
     const resources = glRef.current;
     if (!resources || !glReady) return;
     const { gl } = resources;
@@ -858,6 +846,17 @@ export default function SkyImmersiveView({
     gl.bufferData(gl.ARRAY_BUFFER, linePositions, gl.DYNAMIC_DRAW);
     resources.lineVertexCount = visibleLines.length * 2;
   }, [scene, glReady, layers]);
+
+  // A search hit asks the camera to swing onto the object. Tap selections do
+  // not recenter, so looking around never fights the user's finger. Declared
+  // after the scene upload so `sceneRef` already holds the current scene,
+  // which also covers a selection made before this view mounted.
+  useEffect(() => {
+    if (!focus) return;
+    if (appliedFocusRef.current === focus.nonce) return;
+    appliedFocusRef.current = focus.nonce;
+    focusOn(focus.id);
+  }, [focus, focusOn]);
 
   // ── Frame loop: WebGL sky + Canvas2D labels/HUD ──────────────────
   const drawFrame = useCallback(
