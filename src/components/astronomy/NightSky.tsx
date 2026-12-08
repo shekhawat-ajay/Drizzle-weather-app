@@ -451,7 +451,7 @@ export default function NightSky() {
               ))}
             </div>
 
-            <p className="text-base-content/50 text-xs">
+            <p className="text-base-content/70 text-xs">
               Swipe to see the next 24 hours.
             </p>
           </div>

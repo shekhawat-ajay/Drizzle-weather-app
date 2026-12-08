@@ -116,7 +116,7 @@ export default function TonightStrip({ astronomyData, timezone }: TonightStripPr
           })}
         </div>
 
-        <p className="text-base-content/50 text-xs">
+        <p className="text-base-content/70 text-xs">
           Swipe to see the rest of the night.
         </p>
       </div>

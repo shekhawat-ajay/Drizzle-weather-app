@@ -208,7 +208,7 @@ export default function SevenNightOutlook() {
           })}
         </div>
 
-        <p className="text-base-content/50 text-xs">
+        <p className="text-base-content/70 text-xs">
           Swipe for the full week. Best dark-hour score per night, with cloud and moon at that hour.
         </p>
       </div>
