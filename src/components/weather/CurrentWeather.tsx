@@ -6,6 +6,7 @@ import useDailyForecast from "@/hooks/weather/useDailyForecast";
 import { weatherImageMap } from "@/utils/maps/weatherImageMap";
 import { uvIndexImageMap } from "@/utils/maps/uvIndexImageMap";
 import { getWindDirection } from "@/utils/maps/getWindDirection";
+import { getWeatherTone } from "@/utils/maps/weatherToneMap";
 import { ResultType } from "@/schema/location";
 import { useUnits } from "@/context/UnitsContext";
 import { Eye, Star } from "lucide-react";
@@ -14,7 +15,6 @@ import { fmtDateLong, fmtTimeFromISO, getNowAsUTC, parseAsUTC } from "@/utils/fo
 import ErrorRetry from "@/components/ErrorRetry";
 import useFavorites from "@/hooks/useFavorites";
 import getTodayIndex from "@/utils/weather/getTodayIndex";
-import { cn } from "@/utils/cn";
 import type { UnitSystem } from "@/types/units";
 
 const STAT_TILE =
@@ -74,10 +74,8 @@ function getTodayRange(
   return `H ${Math.round(convertTemp(max, units) ?? 0)}${tempUnit(units)} · L ${Math.round(convertTemp(min, units) ?? 0)}${tempUnit(units)}`;
 }
 
-function getHeroSurface(isDay: number | undefined): string {
-  return isDay === 1
-    ? "bg-linear-to-b from-hero-day-start via-hero-day-mid to-hero-day-end"
-    : "bg-linear-to-b from-hero-night-start via-hero-night-mid to-hero-night-end";
+function getHeroPeriod(isDay: number | undefined): "day" | "night" {
+  return isDay === 1 ? "day" : "night";
 }
 
 /* ── Hero sections ───────────────────────────────────────────── */
@@ -163,7 +161,7 @@ function HeroIcon({
 }) {
   return (
     <div className="col-span-1 md:col-span-4 flex flex-col items-center text-center">
-      <img className="size-28 sm:size-32" src={imageSrc} alt={imageDescription} />
+      <img className="size-28 sm:size-32" src={imageSrc} alt="" />
       <p className="mb-2 text-sm text-base-content/70">{imageDescription}</p>
       <p className="text-4xl font-bold text-base-content sm:text-5xl">
         {Math.round(convertTemp(temperature, units) ?? 0)}
@@ -205,25 +203,25 @@ function HeroStats({
             <img
               className="size-8"
               src="/thermometer-celsius.svg"
-              alt="feels like"
+              alt=""
             />
           }
           value={`${Math.round(convertTemp(apparentTemperature, units) ?? 0)}${tempUnit(units)}`}
           label="Feels like"
         />
         <StatTile
-          icon={<img className="size-8" src="/humidity.svg" alt="humidity" />}
+          icon={<img className="size-8" src="/humidity.svg" alt="" />}
           value={`${relativeHumidity}%`}
           label="Humidity"
         />
         <StatTile
-          icon={<img className="size-8" src="/wind.svg" alt="wind speed" />}
+          icon={<img className="size-8" src="/wind.svg" alt="" />}
           value={convertWindSpeed(windSpeed, units)}
           label={speedUnit(units)}
         />
         <StatTile
           icon={
-            <img className="size-8" src="/compass.svg" alt="wind direction" />
+            <img className="size-8" src="/compass.svg" alt="" />
           }
           value={`${getWindDirection(windDirDegrees ?? 0)} ${windDirDegrees}°`}
           label="Wind Dir."
@@ -236,7 +234,7 @@ function HeroStats({
           label="Visibility"
         />
         <StatTile
-          icon={<img className="size-8" src={uvImageSrc} alt="UV Index" />}
+          icon={<img className="size-8" src={uvImageSrc} alt="" />}
           value={uvIndex?.toFixed(1) ?? "--"}
           label="UV Index"
         />
@@ -289,6 +287,7 @@ export default function CurrentWeather() {
   );
   const weatherArt = getWeatherArt(isDay ?? 0, weatherCode ?? 0);
   const uvArt = getUvArt(uvIndex ?? 0);
+  const weatherTone = getWeatherTone(weatherCode);
 
   const date = weatherInfo ? fmtDateLong(time!) : "";
   const lastUpdatedTime = weatherInfo ? fmtTimeFromISO(time!) : "";
@@ -302,10 +301,9 @@ export default function CurrentWeather() {
 
   return (
     <div
-      className={cn(
-        "card relative overflow-hidden border border-base-content/10",
-        getHeroSurface(isDay),
-      )}
+      className="card hero-sky relative overflow-hidden border border-base-content/10"
+      data-condition={weatherTone}
+      data-period={getHeroPeriod(isDay)}
     >
       {error ? (
         <div className="card-body p-5 sm:p-6">

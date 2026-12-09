@@ -122,6 +122,7 @@ both theme blocks, then use the token.
 | Warm emphasis | `btn-accent`, `text-accent`, `bg-accent`, `bg-accent/10` |
 | Neutral action | `btn-neutral`, `btn-ghost`, `btn-outline` |
 | Status | `text-success`, `text-warning`, `text-error`, `text-info` (+ `badge-*`) |
+| Weather condition | `bg-weather-*-day` / `bg-weather-*-night` for clear, cloudy, fog, rain, snow, storm |
 
 Token opacity is allowed only at `/5`, `/10`, `/20`, `/40` (borders/surfaces) and
 `/60`, `/70` (text). Never introduce new opacity steps ad hoc.
@@ -358,6 +359,8 @@ Each route must satisfy its contract before it is considered done.
 - First screen answers: current temp, condition, location, today's range.
 - Hero is one `card` with token surfaces — no raw gradient text, no nested `card`
   components. Stat tiles use the allowed `bg-base-300` inset surface.
+- Condition hue comes from the WMO code: the hero gradient, hourly line and weekly
+  line share one token family. The icon and description stay the accessible signal.
 - One `h2` page title; hero value is the largest element.
 - Alerts appear above the forecast only when active; otherwise absent.
 - 8-tile "today" grid → at most 6 tiles on mobile, 2 columns, `text-xs` labels.

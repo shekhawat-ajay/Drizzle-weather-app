@@ -62,7 +62,7 @@ const KIND_CHIP: Record<AlertKind, string> = {
   success: "bg-success/15 text-success",
 };
 
-function AlertCard({ alert, index, single }: { alert: Alert; index: number; single: boolean }) {
+function AlertCard({ alert, single }: { alert: Alert; single: boolean }) {
   const { icon: Icon, text, kind } = alert;
   const [headline, ...details] = text.split(" · ");
 
@@ -97,13 +97,12 @@ function AlertCard({ alert, index, single }: { alert: Alert; index: number; sing
 
   return (
     <div
-      role="alert"
+      role={kind === "error" ? "alert" : undefined}
       className={cn(
-        "alert alert-soft animate-fade-in h-full w-full gap-3 p-4 sm:p-5",
+        "alert alert-soft h-full w-full gap-3 p-4 sm:p-5",
         KIND_ALERT[kind],
         single ? "items-start" : "items-stretch",
       )}
-      style={{ animationDelay: `${index * 40}ms` }}
     >
       {single ? (
         <>
@@ -664,7 +663,7 @@ export default function WeatherAlerts() {
   return (
     <div
       className={cn(
-        "grid w-full gap-2.5",
+        "animate-fade-in grid w-full gap-2.5",
         isSingle
           ? "mx-auto max-w-2xl"
           : alerts.length === 2
@@ -672,11 +671,10 @@ export default function WeatherAlerts() {
             : "sm:grid-cols-2 md:grid-cols-3",
       )}
     >
-      {alerts.map((alert, idx) => (
+      {alerts.map((alert) => (
         <AlertCard
           key={alert.text}
           alert={alert}
-          index={idx}
           single={isSingle}
         />
       ))}

@@ -215,31 +215,33 @@ function App() {
       <FavoritesProvider>
         <ThemeProvider>
           <UnitsProvider>
-            <main className="animate-fade-in mx-auto max-w-4xl px-4 py-6">
+            <div className="animate-fade-in mx-auto max-w-4xl px-4 py-6">
               <Header />
-              <SearchRow />
-              <FavoritesBar />
-              <ErrorBoundary>
-                <Suspense fallback={<PageFallback />}>
-                  <Routes>
-                    <Route path="/" element={<AsyncRoute name="weather" />} />
-                    <Route path="/compare" element={<AsyncRoute name="compare" />} />
-                    <Route path="/astronomy" element={<AsyncRoute name="astronomy" />}>
-                      <Route index element={<Navigate to="overview" replace />} />
-                      <Route path="overview" element={<AsyncRoute name="overview" />} />
-                      <Route path="skymap" element={<AsyncRoute name="skymap" />} />
-                      <Route path="sun" element={<AsyncRoute name="sun" />} />
-                      <Route path="moon" element={<AsyncRoute name="moon" />} />
-                      <Route path="iss" element={<AsyncRoute name="iss" />} />
-                      <Route path=":planet" element={<AsyncRoute name="planet" />} />
-                    </Route>
-                    <Route path="/404" element={<AsyncRoute name="notFound" />} />
-                    <Route path="*" element={<AsyncRoute name="notFound" />} />
-                  </Routes>
-                </Suspense>
-              </ErrorBoundary>
+              <main>
+                <SearchRow />
+                <FavoritesBar />
+                <ErrorBoundary>
+                  <Suspense fallback={<PageFallback />}>
+                    <Routes>
+                      <Route path="/" element={<AsyncRoute name="weather" />} />
+                      <Route path="/compare" element={<AsyncRoute name="compare" />} />
+                      <Route path="/astronomy" element={<AsyncRoute name="astronomy" />}>
+                        <Route index element={<Navigate to="overview" replace />} />
+                        <Route path="overview" element={<AsyncRoute name="overview" />} />
+                        <Route path="skymap" element={<AsyncRoute name="skymap" />} />
+                        <Route path="sun" element={<AsyncRoute name="sun" />} />
+                        <Route path="moon" element={<AsyncRoute name="moon" />} />
+                        <Route path="iss" element={<AsyncRoute name="iss" />} />
+                        <Route path=":planet" element={<AsyncRoute name="planet" />} />
+                      </Route>
+                      <Route path="/404" element={<AsyncRoute name="notFound" />} />
+                      <Route path="*" element={<AsyncRoute name="notFound" />} />
+                    </Routes>
+                  </Suspense>
+                </ErrorBoundary>
+              </main>
               <Footer />
-            </main>
+            </div>
           </UnitsProvider>
         </ThemeProvider>
       </FavoritesProvider>

@@ -63,6 +63,21 @@ function ChangeView({
   return null;
 }
 
+/** Names the interactive map region — MapContainer does not forward HTML aria attributes. */
+function MapAccessibility({ label }: { label: string }) {
+  const map = useMap();
+  useEffect(() => {
+    const container = map.getContainer();
+    container.setAttribute("role", "region");
+    container.setAttribute("aria-label", label);
+    return () => {
+      container.removeAttribute("role");
+      container.removeAttribute("aria-label");
+    };
+  }, [map, label]);
+  return null;
+}
+
 export default function LocationMap() {
   const { location } = useContext(LocationContext) as unknown as {
     location: ResultType;
@@ -91,9 +106,9 @@ export default function LocationMap() {
             scrollWheelZoom={true}
             zoomControl={false}
             attributionControl={false}
-            aria-label={`Map showing ${name}`}
             style={{ height: "100%", width: "100%" }}
           >
+            <MapAccessibility label={`Map showing ${name}`} />
             <ChangeView center={center} zoom={zoom} />
             <ZoomControl position="bottomright" />
             <TileLayer
@@ -101,7 +116,12 @@ export default function LocationMap() {
               url={tile.url}
               attribution={tile.attribution}
             />
-            <Marker position={center} icon={defaultIcon}>
+            <Marker
+              position={center}
+              icon={defaultIcon}
+              alt={`${name} location marker`}
+              title={name}
+            >
               <Popup>
                 <span className="font-semibold">{name}</span>
                 {state && `, ${state}`}

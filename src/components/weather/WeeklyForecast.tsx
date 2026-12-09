@@ -2,6 +2,7 @@ import useDailyForecast from "@/hooks/weather/useDailyForecast";
 import { useContext, useMemo } from "react";
 import { LocationContext } from "@/context/LocationContext";
 import { weatherImageMap } from "@/utils/maps/weatherImageMap";
+import { getWeatherTone, weatherToneLine } from "@/utils/maps/weatherToneMap";
 import { ResultType } from "@/schema/location";
 import { useUnits } from "@/context/UnitsContext";
 import {
@@ -128,10 +129,22 @@ export default function WeeklyForecast() {
                 <div
                   key={date}
                   className={cn(
-                    "flex min-w-[140px] flex-shrink-0 snap-start flex-col items-center rounded-field border px-4 py-4 transition-colors duration-150",
+                    "relative flex min-w-[140px] flex-shrink-0 snap-start flex-col items-center overflow-hidden rounded-field border px-4 py-4 transition-colors duration-150",
                     focusClasses
                   )}
                 >
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "absolute inset-x-0 top-0 h-0.5",
+                      // A daily card covers the whole day, so it always takes the day accent.
+                      weatherToneLine(
+                        getWeatherTone(weatherCode?.[index] ?? 0),
+                        true
+                      ),
+                      dayLabel === "Yesterday" && "opacity-40"
+                    )}
+                  />
                   <p className="text-base-content/60 text-xs">
                     {fmtDateShortFromISO(date)}
                   </p>
@@ -171,7 +184,7 @@ export default function WeeklyForecast() {
                     <img
                       className="size-4"
                       src="/rain-probability.svg"
-                      alt="rain"
+                      alt=""
                     />
                     <span className="font-mono text-xs">
                       {precipitationProbability?.[index]}%

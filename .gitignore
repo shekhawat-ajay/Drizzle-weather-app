@@ -72,6 +72,8 @@ build/Release
 .vscode-test.agent/
 .agents/
 .agent
+.impeccable/
+skills-lock.json
 
 # VSCode settings
 .vscode/

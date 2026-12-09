@@ -36,15 +36,84 @@
   --color-uv-very-high: oklch(70% 0.19 28);
   --color-uv-extreme: oklch(72% 0.17 330);
 
-  /* ─── Hero sky surfaces ───
-     Day stays deep enough for 4.5:1 secondary text on the lightest stop;
-     night sits just above base-100 so the card reads as a separate surface. */
-  --color-hero-day-start: oklch(27% 0.08 255);
-  --color-hero-day-mid: oklch(31% 0.09 240);
-  --color-hero-day-end: oklch(36% 0.1 228);
-  --color-hero-night-start: oklch(11% 0.025 255);
-  --color-hero-night-mid: oklch(14% 0.04 265);
-  --color-hero-night-end: oklch(18% 0.05 278);
+  /* ─── Weather condition accents ───
+     One hue per WMO family, day and night. Cards use it as a 2px line; the
+     hero derives its gradient stops from the same hue, so a condition has one
+     source of truth. Lightness stays in the day 22–36% / night 8–18% band that
+     the hero text contrast is checked against. */
+  --color-weather-clear-day: oklch(66% 0.15 235);
+  --color-weather-clear-night: oklch(58% 0.12 255);
+  --color-weather-cloudy-day: oklch(62% 0.05 250);
+  --color-weather-cloudy-night: oklch(50% 0.04 255);
+  --color-weather-fog-day: oklch(64% 0.025 240);
+  --color-weather-fog-night: oklch(48% 0.02 245);
+  --color-weather-rain-day: oklch(60% 0.14 258);
+  --color-weather-rain-night: oklch(54% 0.12 260);
+  --color-weather-snow-day: oklch(66% 0.08 225);
+  --color-weather-snow-night: oklch(58% 0.06 228);
+  --color-weather-storm-day: oklch(56% 0.14 285);
+  --color-weather-storm-night: oklch(46% 0.12 288);
+}
+
+/* ─── Condition-aware hero sky ───
+   The hero gradient is built from the condition accent itself: each stop is
+   the accent darkened to the same day (22–36% lightness) or night (8–18%)
+   band the previous day/night surfaces used. Contrast is therefore a property
+   of the band, not of the condition, and /70 text stays above 4.5:1. */
+.hero-sky {
+  --hero-accent: var(--color-weather-clear-day);
+  background-image: linear-gradient(
+    to bottom,
+    color-mix(in oklab, var(--hero-accent) 40%, black),
+    color-mix(in oklab, var(--hero-accent) 47%, black),
+    color-mix(in oklab, var(--hero-accent) 55%, black)
+  );
+}
+
+.hero-sky[data-period="night"] {
+  background-image: linear-gradient(
+    to bottom,
+    color-mix(in oklab, var(--hero-accent) 18%, black),
+    color-mix(in oklab, var(--hero-accent) 24%, black),
+    color-mix(in oklab, var(--hero-accent) 31%, black)
+  );
+}
+
+.hero-sky[data-condition="clear"] {
+  --hero-accent: var(--color-weather-clear-day);
+}
+.hero-sky[data-condition="clear"][data-period="night"] {
+  --hero-accent: var(--color-weather-clear-night);
+}
+.hero-sky[data-condition="cloudy"] {
+  --hero-accent: var(--color-weather-cloudy-day);
+}
+.hero-sky[data-condition="cloudy"][data-period="night"] {
+  --hero-accent: var(--color-weather-cloudy-night);
+}
+.hero-sky[data-condition="fog"] {
+  --hero-accent: var(--color-weather-fog-day);
+}
+.hero-sky[data-condition="fog"][data-period="night"] {
+  --hero-accent: var(--color-weather-fog-night);
+}
+.hero-sky[data-condition="rain"] {
+  --hero-accent: var(--color-weather-rain-day);
+}
+.hero-sky[data-condition="rain"][data-period="night"] {
+  --hero-accent: var(--color-weather-rain-night);
+}
+.hero-sky[data-condition="snow"] {
+  --hero-accent: var(--color-weather-snow-day);
+}
+.hero-sky[data-condition="snow"][data-period="night"] {
+  --hero-accent: var(--color-weather-snow-night);
+}
+.hero-sky[data-condition="storm"] {
+  --hero-accent: var(--color-weather-storm-day);
+}
+.hero-sky[data-condition="storm"][data-period="night"] {
+  --hero-accent: var(--color-weather-storm-night);
 }
 
 @keyframes fade-in {
@@ -245,6 +314,18 @@ body.sky-fullscreen-fallback .animate-fade-in {
 
 .leaflet-bar a:hover {
   background-color: var(--color-base-300);
+}
+
+/* Leaflet's own `:focus` turns the control near-white, hiding the light icon. */
+.leaflet-bar a:focus {
+  background-color: var(--color-base-200);
+  color: var(--color-base-content);
+}
+
+.leaflet-bar a:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+  z-index: 1;
 }
 
 .leaflet-popup-content-wrapper,

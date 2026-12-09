@@ -237,7 +237,11 @@ function AqiTrendChart({
           ReferenceLine,
         } = recharts;
         return (
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer
+            width="100%"
+            height="100%"
+            initialDimension={{ width: 320, height: 90 }}
+          >
             <AreaChart data={sparkline} margin={{ top: 4, right: 6, left: 6, bottom: 0 }}>
               <defs>
                 <linearGradient id="aqiGradEU" x1="0" y1="0" x2="0" y2="1">
@@ -290,7 +294,13 @@ function AqiTrendChart({
           NAQI {aqi}
         </span>
       </div>
-      <div className="h-[90px] w-full">{chart}</div>
+      <div
+        className="h-[90px] w-full"
+        role="img"
+        aria-label={`Air quality trend over 48 hours; current NAQI ${aqi}`}
+      >
+        {chart}
+      </div>
     </div>
   );
 }
