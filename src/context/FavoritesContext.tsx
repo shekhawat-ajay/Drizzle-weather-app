@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react";
 import type { ResultType } from "@/schema/location";
 
 const STORAGE_KEY = "drizzle-favorites";
@@ -55,7 +55,10 @@ export function FavoritesProvider({ children }: { children: React.ReactNode }) {
     setFavs((prev) => prev.filter((f) => f.id !== id));
   }, []);
 
-  const value = { favs, isFav, toggle, remove, max: MAX_FAVS };
+  const value = useMemo(
+    () => ({ favs, isFav, toggle, remove, max: MAX_FAVS }),
+    [favs, isFav, toggle, remove],
+  );
   return <FavoritesContext.Provider value={value}>{children}</FavoritesContext.Provider>;
 }
 
@@ -64,5 +67,3 @@ export function useFavoritesContext() {
   if (!ctx) throw new Error("useFavorites must be used within FavoritesProvider");
   return ctx;
 }
-
-export default FavoritesContext;

@@ -1,6 +1,6 @@
 import useHourlyForecast from "@/hooks/weather/useHourlyForecast";
 import useDailyForecast from "@/hooks/weather/useDailyForecast";
-import { useContext } from "react";
+import { useContext, useMemo } from "react";
 import { LocationContext } from "@/context/LocationContext";
 import { uvIndexImageMap } from "@/utils/maps/uvIndexImageMap";
 import { getWindDirection } from "@/utils/maps/getWindDirection";
@@ -87,12 +87,19 @@ export default function TodaysForecast() {
 
   // Resolve today index in location timezone (not hardcoded [1])
   const tz = location.timezone ?? "UTC";
-  const todayStr = new Intl.DateTimeFormat("en-CA", {
-    timeZone: tz,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+  // Intl constructors are expensive; keep one per timezone and format the
+  // current date on each render so the value still rolls over at midnight.
+  const todayFormatter = useMemo(
+    () =>
+      new Intl.DateTimeFormat("en-CA", {
+        timeZone: tz,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }),
+    [tz],
+  );
+  const todayStr = todayFormatter.format(new Date());
   const todayIdx = getTodayIndex(data?.daily?.time, tz);
 
   // Find min/max cloud cover for today

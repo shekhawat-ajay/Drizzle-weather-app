@@ -105,8 +105,8 @@ export default function ComparePage() {
   let selected: ResultType[] = favs.slice(0, 2);
   const idsParam = params.get("ids");
   if (idsParam) {
-    const ids = idsParam.split(",").map(Number);
-    const matched = favs.filter((f) => ids.includes(f.id)).slice(0, 2);
+    const ids = new Set(idsParam.split(",").map(Number));
+    const matched = favs.filter((f) => ids.has(f.id)).slice(0, 2);
     if (matched.length === 2) selected = matched;
   }
 

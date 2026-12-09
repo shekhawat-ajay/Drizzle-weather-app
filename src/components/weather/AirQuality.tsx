@@ -9,7 +9,7 @@ import {
 import { cn } from "@/utils/cn";
 import { ResultType } from "@/schema/location";
 import ErrorRetry from "@/components/ErrorRetry";
-import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, ReferenceLine } from "recharts";
+import useRecharts from "@/hooks/useRecharts";
 import { fmtTimeFromISO, parseAsUTC, getNowAsUTC } from "@/utils/formatters";
 import { chartPalette } from "@/utils/chartPalette";
 import type { NAQIResult, PollutantResult } from "@/types/naqi";
@@ -223,6 +223,56 @@ function AqiTrendChart({
   aqi: number;
   palette: ReturnType<typeof chartPalette>;
 }) {
+  const recharts = useRecharts();
+
+  const chart = recharts
+    ? (() => {
+        const {
+          ResponsiveContainer,
+          AreaChart,
+          Area,
+          XAxis,
+          YAxis,
+          Tooltip,
+          ReferenceLine,
+        } = recharts;
+        return (
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={sparkline} margin={{ top: 4, right: 6, left: 6, bottom: 0 }}>
+              <defs>
+                <linearGradient id="aqiGradEU" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor={palette.seriesA} stopOpacity={0.35} />
+                  <stop offset="95%" stopColor={palette.seriesA} stopOpacity={0} />
+                </linearGradient>
+                <linearGradient id="aqiGradUS" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor={palette.seriesB} stopOpacity={0.30} />
+                  <stop offset="95%" stopColor={palette.seriesB} stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <XAxis dataKey="ts" type="number" domain={["dataMin","dataMax"]} hide />
+              <YAxis hide domain={[0, "dataMax + 2"]} />
+                <Tooltip
+                content={({ active, payload }) => {
+                  if (!active || !payload?.length) return null;
+                  const p = payload[0]!.payload as AqiTrendPoint;
+                  return (
+                    <div className="bg-base-300 border border-base-content/10 rounded-lg px-2 py-1 text-xs shadow">
+                      <p className="text-base-content/60">{fmtTimeFromISO(p.time)}</p>
+                      <p className="font-mono font-semibold text-primary">EU {p.eu ?? "--"}</p>
+                      <p className="font-mono font-semibold text-warning">US {p.us ?? "--"}</p>
+                    </div>
+                  );
+                }}
+              />
+              <ReferenceLine y={aqi} stroke={palette.seriesA} strokeOpacity={0.5} strokeDasharray="6 4" strokeWidth={1} />
+              <Area type="monotone" dataKey="eu" stroke={palette.seriesA} strokeWidth={1.5} fill="url(#aqiGradEU)" dot={false} connectNulls isAnimationActive={false} />
+              <Area type="monotone" dataKey="us" stroke={palette.seriesB} strokeWidth={1.5} fill="url(#aqiGradUS)" dot={false} connectNulls isAnimationActive={false} />
+            </AreaChart>
+          </ResponsiveContainer>
+        );
+      })()
+    : null;
+
   return (
     <div className="mt-6">
       <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -240,40 +290,7 @@ function AqiTrendChart({
           NAQI {aqi}
         </span>
       </div>
-      <div className="h-[90px] w-full">
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={sparkline} margin={{ top: 4, right: 6, left: 6, bottom: 0 }}>
-            <defs>
-              <linearGradient id="aqiGradEU" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor={palette.seriesA} stopOpacity={0.35} />
-                <stop offset="95%" stopColor={palette.seriesA} stopOpacity={0} />
-              </linearGradient>
-              <linearGradient id="aqiGradUS" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor={palette.seriesB} stopOpacity={0.30} />
-                <stop offset="95%" stopColor={palette.seriesB} stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <XAxis dataKey="ts" type="number" domain={["dataMin","dataMax"]} hide />
-            <YAxis hide domain={[0, "dataMax + 2"]} />
-              <Tooltip
-              content={({ active, payload }) => {
-                if (!active || !payload?.length) return null;
-                const p = payload[0]!.payload as AqiTrendPoint;
-                return (
-                  <div className="bg-base-300 border border-base-content/10 rounded-lg px-2 py-1 text-xs shadow">
-                    <p className="text-base-content/60">{fmtTimeFromISO(p.time)}</p>
-                    <p className="font-mono font-semibold text-primary">EU {p.eu ?? "--"}</p>
-                    <p className="font-mono font-semibold text-warning">US {p.us ?? "--"}</p>
-                  </div>
-                );
-              }}
-            />
-            <ReferenceLine y={aqi} stroke={palette.seriesA} strokeOpacity={0.5} strokeDasharray="6 4" strokeWidth={1} />
-            <Area type="monotone" dataKey="eu" stroke={palette.seriesA} strokeWidth={1.5} fill="url(#aqiGradEU)" dot={false} connectNulls isAnimationActive={false} />
-            <Area type="monotone" dataKey="us" stroke={palette.seriesB} strokeWidth={1.5} fill="url(#aqiGradUS)" dot={false} connectNulls isAnimationActive={false} />
-          </AreaChart>
-        </ResponsiveContainer>
-      </div>
+      <div className="h-[90px] w-full">{chart}</div>
     </div>
   );
 }

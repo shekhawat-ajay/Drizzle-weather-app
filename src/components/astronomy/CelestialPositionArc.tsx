@@ -1,15 +1,5 @@
 import { useMemo, useId } from "react";
-import {
-  ResponsiveContainer,
-  LineChart,
-  Line,
-  YAxis,
-  XAxis,
-  ReferenceDot,
-  ReferenceLine,
-  ReferenceArea,
-  Tooltip,
-} from "recharts";
+import useRecharts from "@/hooks/useRecharts";
 import { fmtTime, fmtAzimuth } from "@/utils/formatters";
 import { alpha, chartPalette } from "@/utils/chartPalette";
 
@@ -106,6 +96,12 @@ export interface CelestialPositionArcProps {
   timezone?: string | undefined;
 }
 
+type ArcPoint = {
+  x: number;
+  y: number;
+  transitLabel?: string | undefined;
+};
+
 /* ── Tooltip (internal) ── */
 
 function ArcTooltip({
@@ -115,7 +111,7 @@ function ArcTooltip({
   theme,
 }: {
   active?: boolean | undefined;
-  payload?: readonly { payload: { x: number; y: number; transitLabel?: string } }[] | undefined;
+  payload?: readonly { payload: ArcPoint }[] | undefined;
   timezone?: string | undefined;
   theme: CelestialTheme;
 }) {
@@ -145,6 +141,334 @@ function ArcTooltip({
     );
   }
   return null;
+}
+
+/* ── Chart body ── */
+
+function ArcChart({
+  chartData,
+  glowId,
+  gradId,
+  theme,
+  timezone,
+  startOffset,
+  activeOffset,
+  yDomain,
+  startEvent,
+  endEvent,
+  transitEvent,
+  current,
+  palette,
+}: {
+  chartData: ArcPoint[];
+  glowId: string;
+  gradId: string;
+  theme: CelestialTheme;
+  timezone?: string | undefined;
+  startOffset: number;
+  activeOffset: number;
+  yDomain: number[];
+  startEvent: ArcEventMarker;
+  endEvent: ArcEventMarker;
+  transitEvent?: ArcTransitEvent | undefined;
+  current: ArcCurrentPosition;
+  palette: ReturnType<typeof chartPalette>;
+}) {
+  const recharts = useRecharts();
+  if (!recharts) {
+    return <div className="-mt-2 -mb-4 h-64 w-full" aria-hidden="true" />;
+  }
+
+  const {
+    ResponsiveContainer,
+    LineChart,
+    Line,
+    YAxis,
+    XAxis,
+    ReferenceDot,
+    ReferenceLine,
+    ReferenceArea,
+    Tooltip,
+  } = recharts;
+
+  return (
+    <div className="-mt-2 -mb-4 h-64 w-full">
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart
+          data={chartData}
+          margin={{ top: 10, right: 30, bottom: 60, left: 30 }}
+        >
+          <defs>
+            <filter id={glowId} x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="3" result="coloredBlur" />
+              <feMerge>
+                <feMergeNode in="coloredBlur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+
+            <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor={palette.text} stopOpacity={0.15} />
+              <stop
+                offset={`${startOffset}%`}
+                stopColor={palette.text}
+                stopOpacity={0.15}
+              />
+              <stop
+                offset={`${startOffset}%`}
+                stopColor={
+                  current.isAboveHorizon
+                    ? theme.arcStart
+                    : alpha(palette.text, 15)
+                }
+                stopOpacity={1}
+              />
+              <stop
+                offset={`${activeOffset}%`}
+                stopColor={
+                  current.isAboveHorizon
+                    ? theme.arcEnd
+                    : alpha(palette.text, 15)
+                }
+                stopOpacity={1}
+              />
+              <stop
+                offset={`${activeOffset}%`}
+                stopColor={palette.text}
+                stopOpacity={0.15}
+              />
+              <stop offset="100%" stopColor={palette.text} stopOpacity={0.15} />
+            </linearGradient>
+          </defs>
+
+          <XAxis
+            dataKey="x"
+            hide
+            type="number"
+            domain={["dataMin", "dataMax"]}
+          />
+          <YAxis hide type="number" domain={yDomain} />
+
+          <Tooltip
+            content={({ active, payload }) => (
+              <ArcTooltip
+                active={active}
+                payload={payload}
+                timezone={timezone}
+                theme={theme}
+              />
+            )}
+            cursor={{
+              stroke: alpha(palette.text, 10),
+              strokeWidth: 1,
+              strokeDasharray: "4 4",
+            }}
+          />
+
+          <ReferenceArea
+            y1={Number(yDomain[0])}
+            y2={0}
+            fill={palette.base100}
+            fillOpacity={0.35}
+          />
+
+          <ReferenceLine
+            y={0}
+            stroke={alpha(palette.text, 20)}
+            strokeWidth={1}
+          />
+
+          <Line
+            type="monotone"
+            dataKey="y"
+            stroke={`url(#${gradId})`}
+            strokeWidth={3}
+            dot={false}
+            activeDot={{
+              r: 6,
+              fill: theme.activeDotFill,
+              stroke: theme.activeDotStroke,
+              strokeWidth: 2,
+            }}
+            isAnimationActive={false}
+          />
+
+          {/* ── Start Event Marker ── */}
+          <ReferenceDot
+            x={startEvent.timeMs}
+            y={0}
+            r={5}
+            fill={theme.eventDotFill}
+            stroke={palette.base100}
+            strokeWidth={1.5}
+          />
+          <ReferenceDot
+            x={startEvent.timeMs}
+            y={0}
+            r={0}
+            label={{
+              position: "bottom",
+              value: startEvent.title,
+              fill: palette.text,
+              fontSize: 11,
+              dy: 20,
+            }}
+          />
+          <ReferenceDot
+            x={startEvent.timeMs}
+            y={0}
+            r={0}
+            label={{
+              position: "bottom",
+              value: startEvent.mainLabel,
+              fill: palette.text,
+              fontSize: 13,
+              fontWeight: 600,
+              dy: 34,
+            }}
+          />
+          {startEvent.subLabel ? (
+            <ReferenceDot
+              x={startEvent.timeMs}
+              y={0}
+              r={0}
+              label={{
+                position: "bottom",
+                value: startEvent.subLabel,
+                fill: theme.subLabelColor,
+                fontSize: 11,
+                dy: 50,
+              }}
+            />
+          ) : null}
+
+          {/* ── End Event Marker ── */}
+          <ReferenceDot
+            x={endEvent.timeMs}
+            y={0}
+            r={5}
+            fill={theme.eventDotFill}
+            stroke={palette.base100}
+            strokeWidth={1.5}
+          />
+          <ReferenceDot
+            x={endEvent.timeMs}
+            y={0}
+            r={0}
+            label={{
+              position: "bottom",
+              value: endEvent.title,
+              fill: palette.text,
+              fontSize: 11,
+              dy: 20,
+            }}
+          />
+          <ReferenceDot
+            x={endEvent.timeMs}
+            y={0}
+            r={0}
+            label={{
+              position: "bottom",
+              value: endEvent.mainLabel,
+              fill: palette.text,
+              fontSize: 13,
+              fontWeight: 600,
+              dy: 34,
+            }}
+          />
+          {endEvent.subLabel ? (
+            <ReferenceDot
+              x={endEvent.timeMs}
+              y={0}
+              r={0}
+              label={{
+                position: "bottom",
+                value: endEvent.subLabel,
+                fill: theme.subLabelColor,
+                fontSize: 11,
+                dy: 50,
+              }}
+            />
+          ) : null}
+
+          {/* ── Transit Dot (no line, tooltip-only info) ── */}
+          {transitEvent ? (
+            <ReferenceDot
+              x={transitEvent.timeMs}
+              y={transitEvent.altitude}
+              r={5}
+              fill={theme.eventDotFill}
+              stroke={palette.base100}
+              strokeWidth={1.5}
+            />
+          ) : null}
+
+          {/* ── Current Position Icon ── */}
+          <ReferenceDot
+            shape={({ cx, cy }: { cx: number; cy: number }) => (
+              <g
+                filter={
+                  current.isAboveHorizon ? `url(#${glowId})` : undefined
+                }
+              >
+                <image
+                  href={current.iconUrl}
+                  x={cx - 14}
+                  y={cy - 14}
+                  width={28}
+                  height={28}
+                  opacity={current.isAboveHorizon ? 1 : 0.4}
+                />
+              </g>
+            )}
+            x={current.timeMs}
+            y={current.altitude}
+            r={12}
+            fill="none"
+            stroke="none"
+          />
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+/* ── Status footer ── */
+
+function ArcFooter({
+  status,
+  current,
+  peakAltitude,
+  minAltitude,
+}: {
+  status: ArcStatusLine;
+  current: ArcCurrentPosition;
+  peakAltitude: number;
+  minAltitude: number;
+}) {
+  return (
+    <div
+      className={`mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-base-content/10 bg-base-300 px-6 pt-5 pb-4 text-xs`}
+    >
+      <span className={status.colorClass}>{status.text}</span>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 font-medium">
+        <span className="text-base-content/60">
+          Azimuth {Math.round(current.azimuth)}&deg;{" "}
+          {fmtAzimuth(current.azimuth)}
+        </span>
+        {Math.abs(Math.round(peakAltitude)) > 1 ? (
+          <span className="text-base-content/60">
+            Peak {Math.round(peakAltitude)}°
+          </span>
+        ) : null}
+        {Math.abs(Math.round(minAltitude)) > 1 ? (
+          <span className="text-base-content/60">
+            Low {Math.round(minAltitude)}°
+          </span>
+        ) : null}
+      </div>
+    </div>
+  );
 }
 
 /* ── Main component ── */
@@ -227,266 +551,28 @@ export default function CelestialPositionArc({
         <span className="text-xs text-base-content/70 uppercase">{title}</span>
       </div>
 
-      <div className="-mt-2 -mb-4 h-64 w-full">
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart
-            data={chartData}
-            margin={{ top: 10, right: 30, bottom: 60, left: 30 }}
-          >
-            <defs>
-              <filter id={glowId} x="-50%" y="-50%" width="200%" height="200%">
-                <feGaussianBlur stdDeviation="3" result="coloredBlur" />
-                <feMerge>
-                  <feMergeNode in="coloredBlur" />
-                  <feMergeNode in="SourceGraphic" />
-                </feMerge>
-              </filter>
+      <ArcChart
+        chartData={chartData}
+        glowId={glowId}
+        gradId={gradId}
+        theme={theme}
+        timezone={timezone}
+        startOffset={startOffset}
+        activeOffset={activeOffset}
+        yDomain={yDomain}
+        startEvent={startEvent}
+        endEvent={endEvent}
+        transitEvent={transitEvent}
+        current={current}
+        palette={palette}
+      />
 
-              <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stopColor={palette.text} stopOpacity={0.15} />
-                <stop
-                  offset={`${startOffset}%`}
-                  stopColor={palette.text}
-                  stopOpacity={0.15}
-                />
-                <stop
-                  offset={`${startOffset}%`}
-                  stopColor={
-                    current.isAboveHorizon
-                      ? theme.arcStart
-                      : alpha(palette.text, 15)
-                  }
-                  stopOpacity={1}
-                />
-                <stop
-                  offset={`${activeOffset}%`}
-                  stopColor={
-                    current.isAboveHorizon
-                      ? theme.arcEnd
-                      : alpha(palette.text, 15)
-                  }
-                  stopOpacity={1}
-                />
-                <stop
-                  offset={`${activeOffset}%`}
-                  stopColor={palette.text}
-                  stopOpacity={0.15}
-                />
-                <stop offset="100%" stopColor={palette.text} stopOpacity={0.15} />
-              </linearGradient>
-            </defs>
-
-            <XAxis
-              dataKey="x"
-              hide
-              type="number"
-              domain={["dataMin", "dataMax"]}
-            />
-            <YAxis hide type="number" domain={yDomain} />
-
-            <Tooltip
-              content={({ active, payload }) => (
-                <ArcTooltip
-                  active={active}
-                  payload={payload}
-                  timezone={timezone}
-                  theme={theme}
-                />
-              )}
-              cursor={{
-                stroke: alpha(palette.text, 10),
-                strokeWidth: 1,
-                strokeDasharray: "4 4",
-              }}
-            />
-
-            <ReferenceArea
-              y1={Number(yDomain[0])}
-              y2={0}
-              fill={palette.base100}
-              fillOpacity={0.35}
-            />
-
-            <ReferenceLine
-              y={0}
-              stroke={alpha(palette.text, 20)}
-              strokeWidth={1}
-            />
-
-            <Line
-              type="monotone"
-              dataKey="y"
-              stroke={`url(#${gradId})`}
-              strokeWidth={3}
-              dot={false}
-              activeDot={{
-                r: 6,
-                fill: theme.activeDotFill,
-                stroke: theme.activeDotStroke,
-                strokeWidth: 2,
-              }}
-              isAnimationActive={false}
-            />
-
-            {/* ── Start Event Marker ── */}
-            <ReferenceDot
-              x={startEvent.timeMs}
-              y={0}
-              r={5}
-              fill={theme.eventDotFill}
-              stroke={palette.base100}
-              strokeWidth={1.5}
-            />
-            <ReferenceDot
-              x={startEvent.timeMs}
-              y={0}
-              r={0}
-              label={{
-                position: "bottom",
-                value: startEvent.title,
-                fill: palette.text,
-                fontSize: 11,
-                dy: 20,
-              }}
-            />
-            <ReferenceDot
-              x={startEvent.timeMs}
-              y={0}
-              r={0}
-              label={{
-                position: "bottom",
-                value: startEvent.mainLabel,
-                fill: palette.text,
-                fontSize: 13,
-                fontWeight: 600,
-                dy: 34,
-              }}
-            />
-            {startEvent.subLabel ? (
-              <ReferenceDot
-                x={startEvent.timeMs}
-                y={0}
-                r={0}
-                label={{
-                  position: "bottom",
-                  value: startEvent.subLabel,
-                  fill: theme.subLabelColor,
-                  fontSize: 11,
-                  dy: 50,
-                }}
-              />
-            ) : null}
-
-            {/* ── End Event Marker ── */}
-            <ReferenceDot
-              x={endEvent.timeMs}
-              y={0}
-              r={5}
-              fill={theme.eventDotFill}
-              stroke={palette.base100}
-              strokeWidth={1.5}
-            />
-            <ReferenceDot
-              x={endEvent.timeMs}
-              y={0}
-              r={0}
-              label={{
-                position: "bottom",
-                value: endEvent.title,
-                fill: palette.text,
-                fontSize: 11,
-                dy: 20,
-              }}
-            />
-            <ReferenceDot
-              x={endEvent.timeMs}
-              y={0}
-              r={0}
-              label={{
-                position: "bottom",
-                value: endEvent.mainLabel,
-                fill: palette.text,
-                fontSize: 13,
-                fontWeight: 600,
-                dy: 34,
-              }}
-            />
-            {endEvent.subLabel ? (
-              <ReferenceDot
-                x={endEvent.timeMs}
-                y={0}
-                r={0}
-                label={{
-                  position: "bottom",
-                  value: endEvent.subLabel,
-                  fill: theme.subLabelColor,
-                  fontSize: 11,
-                  dy: 50,
-                }}
-              />
-            ) : null}
-
-            {/* ── Transit Dot (no line, tooltip-only info) ── */}
-            {transitEvent ? (
-              <ReferenceDot
-                x={transitEvent.timeMs}
-                y={transitEvent.altitude}
-                r={5}
-                fill={theme.eventDotFill}
-                stroke={palette.base100}
-                strokeWidth={1.5}
-              />
-            ) : null}
-
-            {/* ── Current Position Icon ── */}
-            <ReferenceDot
-              shape={({ cx, cy }: { cx: number; cy: number }) => (
-                <g
-                  filter={
-                    current.isAboveHorizon ? `url(#${glowId})` : undefined
-                  }
-                >
-                  <image
-                    href={current.iconUrl}
-                    x={cx - 14}
-                    y={cy - 14}
-                    width={28}
-                    height={28}
-                    opacity={current.isAboveHorizon ? 1 : 0.4}
-                  />
-                </g>
-              )}
-              x={current.timeMs}
-              y={current.altitude}
-              r={12}
-              fill="none"
-              stroke="none"
-            />
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
-
-      <div
-        className={`mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-base-content/10 bg-base-300 px-6 pt-5 pb-4 text-xs`}
-      >
-        <span className={status.colorClass}>{status.text}</span>
-        <div className="flex flex-wrap gap-x-4 gap-y-1 font-medium">
-          <span className="text-base-content/60">
-            Azimuth {Math.round(current.azimuth)}&deg;{" "}
-            {fmtAzimuth(current.azimuth)}
-          </span>
-          {Math.abs(Math.round(peakAltitude)) > 1 ? (
-            <span className="text-base-content/60">
-              Peak {Math.round(peakAltitude)}°
-            </span>
-          ) : null}
-          {Math.abs(Math.round(minAltitude)) > 1 ? (
-            <span className="text-base-content/60">
-              Low {Math.round(minAltitude)}°
-            </span>
-          ) : null}
-        </div>
-      </div>
+      <ArcFooter
+        status={status}
+        current={current}
+        peakAltitude={peakAltitude}
+        minAltitude={minAltitude}
+      />
       </div>
     </div>
   );

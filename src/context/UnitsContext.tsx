@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { UnitSystem, UnitsContextType } from "@/types/units";
 
 const STORAGE_KEY = "drizzle-units";
@@ -26,20 +26,22 @@ const UnitsContext = createContext<UnitsContextType>({
 export function UnitsProvider({ children }: { children: React.ReactNode }) {
   const [units, setUnitsState] = useState<UnitSystem>(getStoredUnits);
 
-  const setUnits: UnitsContextType["setUnits"] = (value) => {
-    setUnitsState((prev) => {
-      const next = typeof value === "function" ? value(prev) : value;
-      try {
-        localStorage.setItem(STORAGE_KEY, next);
-      } catch {
-        // storage unavailable
-      }
-      return next;
-    });
-  };
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, units);
+    } catch {
+      // storage unavailable
+    }
+  }, [units]);
+
+  const setUnits = useCallback<UnitsContextType["setUnits"]>((value) => {
+    setUnitsState((prev) => (typeof value === "function" ? value(prev) : value));
+  }, []);
+
+  const value = useMemo(() => ({ units, setUnits }), [units, setUnits]);
 
   return (
-    <UnitsContext.Provider value={{ units, setUnits }}>
+    <UnitsContext.Provider value={value}>
       {children}
     </UnitsContext.Provider>
   );
@@ -48,5 +50,3 @@ export function UnitsProvider({ children }: { children: React.ReactNode }) {
 export function useUnits() {
   return useContext(UnitsContext);
 }
-
-export default UnitsContext;

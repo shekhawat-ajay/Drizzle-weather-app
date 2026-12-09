@@ -1,13 +1,5 @@
 import { use, useMemo } from "react";
-import {
-  AreaChart,
-  Area,
-  ResponsiveContainer,
-  XAxis,
-  YAxis,
-  Tooltip,
-  CartesianGrid,
-} from "recharts";
+import useRecharts from "@/hooks/useRecharts";
 import { Star, Cloud, Clock, Info, ExternalLink } from "lucide-react";
 import { LocationContext } from "@/context/LocationContext";
 import { ResultType } from "@/schema/location";
@@ -195,6 +187,228 @@ function NightSkySummary({
 
 // ── Main Component ─────────────────────────────────────────────
 
+function ScoreExplainer() {
+  return (
+    <details className="collapse collapse-arrow border border-base-content/10 bg-base-200 text-xs">
+      <summary className="collapse-title flex items-center gap-1.5 font-medium">
+        <Info size={12} /> How is the stargazing score calculated?
+      </summary>
+      <div className="collapse-content">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <ul className="space-y-1 text-base-content/70 leading-relaxed list-disc pl-4">
+            <li>Starts at 100. Daylight (sun above horizon) forces 0; twilight penalizes −45 civil, −15 nautical, −5 astronomical.</li>
+            <li>Clouds: weighted low×50% + mid×30% + high×20%, times 0.40 (up to −40).</li>
+            <li>Moonlight scaled by moon altitude: a full moon below the horizon costs 0; overhead bright moon costs −20.</li>
+            <li>Humidity &gt;80% (−0.5/pt), low pressure &lt;1005 (−10), wind &gt;25 km/h (−0.3/pt), visibility &lt;10 km (−15), rain chance &gt;50% (−0.3/pt), dew spread &lt;3° (−15).</li>
+          </ul>
+          <div>
+            <p className="text-xs font-semibold mb-2">Score scale</p>
+            <ul className="space-y-1.5">
+              {[
+                { label: "Excellent", range: "80+", cls: "bg-primary" },
+                { label: "Good", range: "60+", cls: "bg-primary/60" },
+                { label: "Fair", range: "40+", cls: "bg-accent" },
+                { label: "Poor", range: "20+", cls: "bg-accent/60" },
+                { label: "Very Poor", range: "<20", cls: "bg-base-content/30" },
+              ].map((r) => (
+                <li key={r.label} className="flex items-center gap-2 text-xs">
+                  <span className={`h-2 w-2 rounded-full ${r.cls}`} />
+                  <span className="font-medium">{r.label}</span>
+                  <span className="text-base-content/60 font-mono">{r.range}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="text-base-content/60 mt-2">The page header uses this same score.</p>
+          </div>
+        </div>
+      </div>
+    </details>
+  );
+}
+
+function NightSkyChart({
+  chartPoints,
+  cards,
+  palette,
+}: {
+  chartPoints: HourPoint[];
+  cards: HourPoint[];
+  palette: ReturnType<typeof chartPalette>;
+}) {
+  const recharts = useRecharts();
+  const chart = recharts ? (
+    (() => {
+      const {
+        ResponsiveContainer,
+        AreaChart,
+        Area,
+        XAxis,
+        YAxis,
+        Tooltip,
+        CartesianGrid,
+      } = recharts;
+      return (
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart
+            data={chartPoints}
+            margin={{ top: 8, right: 10, left: 10, bottom: 0 }}
+          >
+            <defs>
+              <linearGradient
+                id="cloudGrad"
+                x1="0"
+                y1="0"
+                x2="0"
+                y2="1"
+              >
+                <stop offset="5%" stopColor={palette.primary} stopOpacity={0.4} />
+                <stop offset="95%" stopColor={palette.primary} stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid
+              vertical={false}
+              stroke={alpha(palette.text, 8)}
+            />
+            <XAxis
+              dataKey="ts"
+              type="number"
+              domain={["dataMin", "dataMax"]}
+              hide
+            />
+            <YAxis domain={[0, 100]} hide />
+            <Tooltip
+              content={(props) => (
+                <CloudTooltip
+                  active={props.active ?? false}
+                  payload={
+                    (props.payload as { payload: HourPoint }[] | undefined) ?? []
+                  }
+                />
+              )}
+              cursor={{
+                stroke: palette.primary,
+                strokeWidth: 1,
+                strokeDasharray: "4 4",
+              }}
+            />
+            <Area
+              type="monotone"
+              dataKey="cloudCover"
+              stroke={palette.primary}
+              strokeWidth={2}
+              fill="url(#cloudGrad)"
+              dot={false}
+              activeDot={{
+                r: 4,
+                fill: palette.primary,
+                stroke: palette.base100,
+                strokeWidth: 2,
+              }}
+              isAnimationActive={false}
+            />
+          </AreaChart>
+        </ResponsiveContainer>
+      );
+    })()
+  ) : null;
+
+  return (
+    <div className="card border border-base-content/10 bg-base-200">
+      <div className="card-body gap-4 p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h4 className="text-base-content text-base font-semibold">
+            Cloud Cover{" "}
+            <span className="text-base-content/60 text-sm font-normal">
+              (Next 24-Hours)
+            </span>
+          </h4>
+          <p className="text-base-content/60 text-xs">
+            Star = stargazing score for that hour (0–100, higher is better)
+          </p>
+        </div>
+
+        <div className="h-[120px] w-full">{chart}</div>
+
+        {/* ── Scrollable hourly cards ── */}
+        <div
+          className="carousel -mx-5 gap-3 px-5 pb-1"
+          role="region"
+          tabIndex={0}
+          aria-label="Hourly cloud cover and stargazing score"
+        >
+          {cards.map((card) => (
+            <div
+              key={card.time}
+              className="carousel-item flex w-[100px] flex-col items-center rounded-field border border-base-content/10 bg-base-300 px-3 py-4"
+            >
+              <p className="text-base-content/60 text-xs font-medium">
+                {fmtTimeFromISO(card.time)}
+              </p>
+              <img
+                className="my-2 size-8"
+                src={getCloudSvg(card.cloudCover, card.isDay)}
+                alt={getCloudLabel(card.cloudCover)}
+              />
+              <p className="font-mono text-sm font-semibold">
+                {card.cloudCover}%
+              </p>
+              <p className="text-xs text-base-content/60">cloud</p>
+              <div className={`flex items-center gap-0.5 mt-1.5 text-xs font-bold ${getScoreColor(card.score)}`}>
+                <Star className="size-2.5" />
+                <span>{card.score}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <p className="text-base-content/70 text-xs">
+          Swipe to see the next 24 hours.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function LightPollutionCard({
+  name,
+  latitude,
+  longitude,
+}: {
+  name: string;
+  latitude: number;
+  longitude: number;
+}) {
+  return (
+    <a
+      href={`https://www.lightpollutionmap.info/#zoom=9&lat=${latitude}&lon=${longitude}&state=eyJiYXNlbWFwIjoiTGF5ZXJCaW5nUm9hZCIsIm92ZXJsYXkiOiJ3YTIwMTUiLCJmZWF0dXJlcyI6W10sIm92ZXJsYXljb2xvciI6ZmFsc2UsIm92ZXJsYXlvcGFjaXR5Ijo2MCwiZmVhdHVyZXNvcGFjaXR5Ijo2MH0=`}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="card group block border border-base-content/10 bg-base-200 transition-colors duration-150 hover:bg-base-300"
+    >
+      <div className="card-body gap-2 p-5">
+        <div className="flex items-center justify-between gap-2">
+          <h4 className="text-base-content text-base font-semibold">
+            Light Pollution{" "}
+            <span className="text-base-content/60 text-sm font-normal">
+              (Bortle Scale)
+            </span>
+          </h4>
+          <span className="text-primary inline-flex items-center gap-1 text-xs font-medium">
+            Open map
+            <ExternalLink size={12} aria-hidden="true" />
+          </span>
+        </div>
+        <p className="text-sm text-base-content/70">
+          View the interactive light pollution map for{" "}
+          <span className="text-base-content font-medium">{name}</span>.
+          Darker areas on the Bortle scale indicate ideal stargazing locations
+          with minimal artificial sky glow.
+        </p>
+      </div>
+    </a>
+  );
+}
+
 export default function NightSky() {
   const { location } = use(LocationContext) as unknown as {
     location: ResultType;
@@ -347,185 +561,17 @@ export default function NightSky() {
         />
 
         {/* ── How the score is calculated ── */}
-        <details className="collapse collapse-arrow border border-base-content/10 bg-base-200 text-xs">
-          <summary className="collapse-title flex items-center gap-1.5 font-medium">
-            <Info size={12} /> How is the stargazing score calculated?
-          </summary>
-          <div className="collapse-content">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <ul className="space-y-1 text-base-content/70 leading-relaxed list-disc pl-4">
-                <li>Starts at 100. Daylight (sun above horizon) forces 0; twilight penalizes −45 civil, −15 nautical, −5 astronomical.</li>
-                <li>Clouds: weighted low×50% + mid×30% + high×20%, times 0.40 (up to −40).</li>
-                <li>Moonlight scaled by moon altitude: a full moon below the horizon costs 0; overhead bright moon costs −20.</li>
-                <li>Humidity &gt;80% (−0.5/pt), low pressure &lt;1005 (−10), wind &gt;25 km/h (−0.3/pt), visibility &lt;10 km (−15), rain chance &gt;50% (−0.3/pt), dew spread &lt;3° (−15).</li>
-              </ul>
-              <div>
-                <p className="text-xs font-semibold mb-2">Score scale</p>
-                <ul className="space-y-1.5">
-                  {[
-                    { label: "Excellent", range: "80+", cls: "bg-primary" },
-                    { label: "Good", range: "60+", cls: "bg-primary/60" },
-                    { label: "Fair", range: "40+", cls: "bg-accent" },
-                    { label: "Poor", range: "20+", cls: "bg-accent/60" },
-                    { label: "Very Poor", range: "<20", cls: "bg-base-content/30" },
-                  ].map((r) => (
-                    <li key={r.label} className="flex items-center gap-2 text-xs">
-                      <span className={`h-2 w-2 rounded-full ${r.cls}`} />
-                      <span className="font-medium">{r.label}</span>
-                      <span className="text-base-content/60 font-mono">{r.range}</span>
-                    </li>
-                  ))}
-                </ul>
-                <p className="text-base-content/60 mt-2">The page header uses this same score.</p>
-              </div>
-            </div>
-          </div>
-        </details>
+        <ScoreExplainer />
 
         {/* ── 24h Cloud Cover Chart ── */}
-        <div className="card border border-base-content/10 bg-base-200">
-          <div className="card-body gap-4 p-5">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h4 className="text-base-content text-base font-semibold">
-                Cloud Cover{" "}
-                <span className="text-base-content/60 text-sm font-normal">
-                  (Next 24-Hours)
-                </span>
-              </h4>
-              <p className="text-base-content/60 text-xs">
-                Star = stargazing score for that hour (0–100, higher is better)
-              </p>
-            </div>
-
-            <div className="h-[120px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart
-                  data={chartPoints}
-                  margin={{ top: 8, right: 10, left: 10, bottom: 0 }}
-                >
-                  <defs>
-                    <linearGradient
-                      id="cloudGrad"
-                      x1="0"
-                      y1="0"
-                      x2="0"
-                      y2="1"
-                    >
-                      <stop offset="5%" stopColor={palette.primary} stopOpacity={0.4} />
-                      <stop offset="95%" stopColor={palette.primary} stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid
-                    vertical={false}
-                    stroke={alpha(palette.text, 8)}
-                  />
-                  <XAxis
-                    dataKey="ts"
-                    type="number"
-                    domain={["dataMin", "dataMax"]}
-                    hide
-                  />
-                  <YAxis domain={[0, 100]} hide />
-                  <Tooltip
-                    content={(props) => (
-                      <CloudTooltip
-                        active={props.active ?? false}
-                        payload={
-                          (props.payload as { payload: HourPoint }[] | undefined) ?? []
-                        }
-                      />
-                    )}
-                    cursor={{
-                      stroke: palette.primary,
-                      strokeWidth: 1,
-                      strokeDasharray: "4 4",
-                    }}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="cloudCover"
-                    stroke={palette.primary}
-                    strokeWidth={2}
-                    fill="url(#cloudGrad)"
-                    dot={false}
-                    activeDot={{
-                      r: 4,
-                      fill: palette.primary,
-                      stroke: palette.base100,
-                      strokeWidth: 2,
-                    }}
-                    isAnimationActive={false}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-
-            {/* ── Scrollable hourly cards ── */}
-            <div
-              className="carousel -mx-5 gap-3 px-5 pb-1"
-              role="region"
-              tabIndex={0}
-              aria-label="Hourly cloud cover and stargazing score"
-            >
-              {cards.map((card) => (
-                <div
-                  key={card.time}
-                  className="carousel-item flex w-[100px] flex-col items-center rounded-field border border-base-content/10 bg-base-300 px-3 py-4"
-                >
-                  <p className="text-base-content/60 text-xs font-medium">
-                    {fmtTimeFromISO(card.time)}
-                  </p>
-                  <img
-                    className="my-2 size-8"
-                    src={getCloudSvg(card.cloudCover, card.isDay)}
-                    alt={getCloudLabel(card.cloudCover)}
-                  />
-                  <p className="font-mono text-sm font-semibold">
-                    {card.cloudCover}%
-                  </p>
-                  <p className="text-xs text-base-content/60">cloud</p>
-                  <div className={`flex items-center gap-0.5 mt-1.5 text-xs font-bold ${getScoreColor(card.score)}`}>
-                    <Star className="size-2.5" />
-                    <span>{card.score}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <p className="text-base-content/70 text-xs">
-              Swipe to see the next 24 hours.
-            </p>
-          </div>
-        </div>
+        <NightSkyChart chartPoints={chartPoints} cards={cards} palette={palette} />
 
         {/* ── Light Pollution ── */}
-        <a
-          href={`https://www.lightpollutionmap.info/#zoom=9&lat=${location.latitude}&lon=${location.longitude}&state=eyJiYXNlbWFwIjoiTGF5ZXJCaW5nUm9hZCIsIm92ZXJsYXkiOiJ3YTIwMTUiLCJmZWF0dXJlcyI6W10sIm92ZXJsYXljb2xvciI6ZmFsc2UsIm92ZXJsYXlvcGFjaXR5Ijo2MCwiZmVhdHVyZXNvcGFjaXR5Ijo2MH0=`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="card group block border border-base-content/10 bg-base-200 transition-colors duration-150 hover:bg-base-300"
-        >
-          <div className="card-body gap-2 p-5">
-            <div className="flex items-center justify-between gap-2">
-              <h4 className="text-base-content text-base font-semibold">
-                Light Pollution{" "}
-                <span className="text-base-content/60 text-sm font-normal">
-                  (Bortle Scale)
-                </span>
-              </h4>
-              <span className="text-primary inline-flex items-center gap-1 text-xs font-medium">
-                Open map
-                <ExternalLink size={12} aria-hidden="true" />
-              </span>
-            </div>
-            <p className="text-sm text-base-content/70">
-              View the interactive light pollution map for{" "}
-              <span className="text-base-content font-medium">{location.name}</span>.
-              Darker areas on the Bortle scale indicate ideal stargazing locations
-              with minimal artificial sky glow.
-            </p>
-          </div>
-        </a>
+        <LightPollutionCard
+          name={location.name}
+          latitude={location.latitude}
+          longitude={location.longitude}
+        />
       </div>
     </section>
   );

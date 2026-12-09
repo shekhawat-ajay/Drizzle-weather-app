@@ -174,7 +174,7 @@ function heatIndexC(tC: number, rh: number): number {
   return (hiF - 32) * 5 / 9;
 }
 
-export default function WeatherAlerts() {
+function useWeatherAlerts(): Alert[] {
   const { location } = useContext(LocationContext) as unknown as { location: ResultType };
   const tz = location.timezone ?? "UTC";
   const { units } = useUnits();
@@ -183,12 +183,17 @@ export default function WeatherAlerts() {
   const { data: hourlyData } = useHourlyForecast(location.latitude, location.longitude);
   const { data: aqiData } = useAQI(location.latitude, location.longitude);
 
-  const alerts = useMemo<Alert[]>(() => {
+  return useMemo<Alert[]>(() => {
     const list: Alert[] = [];
+    const presentTags = new Set<AlertTag>();
+    const pushAlert = (alert: Alert) => {
+      list.push(alert);
+      presentTags.add(alert.tag);
+    };
     const d = daily?.daily;
     const minutely = hourlyData?.minutely15;
     const hourly = hourlyData?.hourly;
-    const hasTag = (...tags: AlertTag[]) => list.some(a => tags.includes(a.tag));
+    const hasTag = (...tags: AlertTag[]) => tags.some((tag) => presentTags.has(tag));
 
     // ——— Today index ———
     const todayIdx = getTodayIndex(d?.time, tz);
@@ -224,15 +229,15 @@ export default function WeatherAlerts() {
     // ════════════════════════════════════════════════════════
     const STORM = new Set([95, 96, 99]);
     if (w && STORM.has(w.weatherCode)) {
-      list.push({ icon: TriangleAlert, text: "Thunderstorm right now · stay indoors if possible", kind: "error", priority: 100, tag: "storm" });
+      pushAlert({ icon: TriangleAlert, text: "Thunderstorm right now · stay indoors if possible", kind: "error", priority: 100, tag: "storm" });
     }
     if (d && !hasTag("storm")) {
       const futureStorm = futureHasMinutelyCode(STORM, 6);
       if (futureStorm) {
-        list.push({ icon: TriangleAlert, text: `Thunderstorm around ${fmtTimeFromISO(futureStorm)} · stay indoors if possible`, kind: "error", priority: 99, tag: "storm" });
+        pushAlert({ icon: TriangleAlert, text: `Thunderstorm around ${fmtTimeFromISO(futureStorm)} · stay indoors if possible`, kind: "error", priority: 99, tag: "storm" });
       } else if ((d.weatherCode?.[todayIdx] !== undefined && STORM.has(d.weatherCode[todayIdx]!)) && actionableDay) {
         // Daily fallback only while storm is still possible today (not after it passed)
-        list.push({ icon: TriangleAlert, text: "Thunderstorm expected today · stay indoors if possible", kind: "error", priority: 99, tag: "storm" });
+        pushAlert({ icon: TriangleAlert, text: "Thunderstorm expected today · stay indoors if possible", kind: "error", priority: 99, tag: "storm" });
       }
     }
 
@@ -247,10 +252,10 @@ export default function WeatherAlerts() {
       }
       if (minVis < 800) {
         const visText = units === "imperial" ? `${(minVis / 1609.34).toFixed(1)} mi` : `${(minVis / 1000).toFixed(1)} km`;
-        list.push({ icon: Eye, text: `Dense fog until ${fmtTimeFromISO(minVisTime)} · visibility ${visText}`, kind: "error", priority: 98, tag: "fog" });
+        pushAlert({ icon: Eye, text: `Dense fog until ${fmtTimeFromISO(minVisTime)} · visibility ${visText}`, kind: "error", priority: 98, tag: "fog" });
       } else if (minVis < 1500) {
         const visText = units === "imperial" ? `${(minVis / 1609.34).toFixed(1)} mi` : `${(minVis / 1000).toFixed(1)} km`;
-        list.push({ icon: Eye, text: `Foggy next few hours · visibility ${visText} around ${fmtTimeFromISO(minVisTime)}`, kind: "warning", priority: 72, tag: "fog" });
+        pushAlert({ icon: Eye, text: `Foggy next few hours · visibility ${visText} around ${fmtTimeFromISO(minVisTime)}`, kind: "warning", priority: 72, tag: "fog" });
       }
       if (minutely && !hasTag("fog")) {
         const nowMsFog = getNowAsUTC(tz);
@@ -263,10 +268,10 @@ export default function WeatherAlerts() {
         const nowVis = minutely.visibility[closestIdx] ?? 99999;
         if (nowVis < 800) {
           const visText = units === "imperial" ? `${(nowVis / 1609.34).toFixed(1)} mi` : `${(nowVis / 1000).toFixed(1)} km`;
-          list.push({ icon: Eye, text: `Fog now · visibility ${visText}`, kind: "error", priority: 96, tag: "fog" });
+          pushAlert({ icon: Eye, text: `Fog now · visibility ${visText}`, kind: "error", priority: 96, tag: "fog" });
         } else if (nowVis < 1500 && nowVis < minVis) {
           const visText = units === "imperial" ? `${(nowVis / 1609.34).toFixed(1)} mi` : `${(nowVis / 1000).toFixed(1)} km`;
-          list.push({ icon: Eye, text: `Low visibility now ${visText}`, kind: "warning", priority: 73, tag: "fog" });
+          pushAlert({ icon: Eye, text: `Low visibility now ${visText}`, kind: "warning", priority: 73, tag: "fog" });
         }
       }
     }
@@ -278,10 +283,10 @@ export default function WeatherAlerts() {
       const stillRelevant = actionableDay || futureRain >= 50;
       if (sum >= 20 && stillRelevant) {
         const conv = convertPrecipitation(sum, units);
-        list.push({ icon: CloudRain, text: `Heavy rain today · ${conv} ${precipUnit(units)} expected`, kind: "error", priority: 95, tag: "rain" });
+        pushAlert({ icon: CloudRain, text: `Heavy rain today · ${conv} ${precipUnit(units)} expected`, kind: "error", priority: 95, tag: "rain" });
       } else if (sum >= 10 && sum < 20 && stillRelevant) {
         const conv = convertPrecipitation(sum, units);
-        list.push({ icon: CloudRain, text: `Wet day ahead · ${conv} ${precipUnit(units)} rainfall today`, kind: "warning", priority: 58, tag: "rain" });
+        pushAlert({ icon: CloudRain, text: `Wet day ahead · ${conv} ${precipUnit(units)} rainfall today`, kind: "warning", priority: 58, tag: "rain" });
       }
     }
 
@@ -290,15 +295,15 @@ export default function WeatherAlerts() {
       const ICE = new Set([56, 57, 66, 67]);
       const iceHourly = futureHasMinutelyCode(ICE, 6);
       if (iceHourly) {
-        list.push({ icon: Snowflake, text: `Freezing rain around ${fmtTimeFromISO(iceHourly)} · ice risk, avoid travel`, kind: "error", priority: 92, tag: "ice" });
+        pushAlert({ icon: Snowflake, text: `Freezing rain around ${fmtTimeFromISO(iceHourly)} · ice risk, avoid travel`, kind: "error", priority: 92, tag: "ice" });
       } else if (d && ICE.has(d.weatherCode?.[todayIdx] ?? 999) && (actionableDay || maxProbNextHours(6) >= 40) && !hasTag("ice", "storm")) {
-        list.push({ icon: Snowflake, text: `Freezing rain expected today · ice risk`, kind: "warning", priority: 89, tag: "ice" });
+        pushAlert({ icon: Snowflake, text: `Freezing rain expected today · ice risk`, kind: "warning", priority: 89, tag: "ice" });
       }
       // Drizzle 51/53/55 · low severity info
       const DRIZZLE = new Set([51, 53, 55]);
       if (!hasTag("ice", "storm", "rain") && d && DRIZZLE.has(d.weatherCode?.[todayIdx] ?? 999) && actionableDay) {
         const dz = futureHasMinutelyCode(DRIZZLE, 3);
-        list.push({
+        pushAlert({
           icon: Droplets,
           text: dz ? `Drizzle around ${fmtTimeFromISO(dz)} · damp roads` : `Drizzle expected today · damp roads`,
           kind: "info", priority: 48, tag: "drizzle",
@@ -312,10 +317,10 @@ export default function WeatherAlerts() {
       const wind = d.windSpeed10mMax?.[todayIdx] ?? 0;
       if (wind >= 50 && actionableDay) {
         const conv = convertWindSpeed(wind, units);
-        list.push({ icon: Wind, text: `Damaging wind · ${conv} ${speedUnit(units)} gusts expected today`, kind: "error", priority: 90, tag: "wind" });
+        pushAlert({ icon: Wind, text: `Damaging wind · ${conv} ${speedUnit(units)} gusts expected today`, kind: "error", priority: 90, tag: "wind" });
       } else if (wind >= 40 && actionableDay) {
         const conv = convertWindSpeed(wind, units);
-        list.push({ icon: Wind, text: `Strong wind ${conv} ${speedUnit(units)} expected`, kind: "warning", priority: 70, tag: "wind" });
+        pushAlert({ icon: Wind, text: `Strong wind ${conv} ${speedUnit(units)} expected`, kind: "warning", priority: 70, tag: "wind" });
       }
     }
     if (hourly && !hasDenseFog && !hasTag("storm")) {
@@ -334,7 +339,7 @@ export default function WeatherAlerts() {
           dup.text = `Strong wind up to ${conv} ${speedUnit(units)} around ${fmtTimeFromISO(maxWindTime)}`;
           dup.priority = 71;
         } else {
-          list.push({ icon: Wind, text: `Gusty around ${fmtTimeFromISO(maxWindTime)} · up to ${conv} ${speedUnit(units)} in next 6h`, kind: "warning", priority: 64, tag: "wind" });
+          pushAlert({ icon: Wind, text: `Gusty around ${fmtTimeFromISO(maxWindTime)} · up to ${conv} ${speedUnit(units)} in next 6h`, kind: "warning", priority: 64, tag: "wind" });
         }
       }
     }
@@ -348,9 +353,9 @@ export default function WeatherAlerts() {
       const prom = aqiData.prominentPollutant?.trim() ?? "";
       const promText = prom ? ` (${prom})` : "";
       if (aqi >= 301) {
-        list.push({ icon: TriangleAlert, text: `Very poor air · AQI ${aqi}${promText} · avoid outdoor`, kind: "error", priority: 82, tag: "aqi" });
+        pushAlert({ icon: TriangleAlert, text: `Very poor air · AQI ${aqi}${promText} · avoid outdoor`, kind: "error", priority: 82, tag: "aqi" });
       } else if (aqi >= 201) {
-        list.push({ icon: Eye, text: `Poor air · AQI ${aqi}${promText} · limit outdoor`, kind: "warning", priority: 61, tag: "aqi" });
+        pushAlert({ icon: Eye, text: `Poor air · AQI ${aqi}${promText} · limit outdoor`, kind: "warning", priority: 61, tag: "aqi" });
       }
     }
 
@@ -365,9 +370,9 @@ export default function WeatherAlerts() {
         for (const i of idx3) if (snowCodes.has(minutely.weatherCode[i]!)) { snowTime = minutely.time[i]!; break; }
       }
       if (snowTime) {
-        list.push({ icon: CloudRain, text: `Snow expected around ${fmtTimeFromISO(snowTime)} · dress warm`, kind: "warning", priority: 85, tag: "snow" });
+        pushAlert({ icon: CloudRain, text: `Snow expected around ${fmtTimeFromISO(snowTime)} · dress warm`, kind: "warning", priority: 85, tag: "snow" });
       } else if (snowDaily && actionableDay && !hasTag("storm")) {
-        list.push({ icon: CloudRain, text: `Snow expected today · dress warm`, kind: "info", priority: 63, tag: "snow" });
+        pushAlert({ icon: CloudRain, text: `Snow expected today · dress warm`, kind: "info", priority: 63, tag: "snow" });
       }
     }
 
@@ -392,7 +397,7 @@ export default function WeatherAlerts() {
             else if (hh >= 6 && hh < 12) when = "this afternoon";
             else if (hh >= 12 && hh < 18) when = "this evening";
             else when = "tonight";
-            list.push({ icon: Gauge, text: `Pressure dropping ${netDrop.toFixed(1)} hPa in 6h · change coming ${when}`, kind: "warning", priority: 78, tag: "pressure" });
+            pushAlert({ icon: Gauge, text: `Pressure dropping ${netDrop.toFixed(1)} hPa in 6h · change coming ${when}`, kind: "warning", priority: 78, tag: "pressure" });
           }
         }
       }
@@ -408,11 +413,11 @@ export default function WeatherAlerts() {
       for (const i of idx6h) { const p = minutely.precipitationProbability[i]!; if (p > maxProb6) maxProb6 = p; }
 
       if (maxProb3 >= 70) {
-        list.push({ icon: Umbrella, text: `Rain likely around ${fmtTimeFromISO(maxProb3Time)} · ${maxProb3}% in next 3h`, kind: "warning", priority: 75, tag: "rain" });
+        pushAlert({ icon: Umbrella, text: `Rain likely around ${fmtTimeFromISO(maxProb3Time)} · ${maxProb3}% in next 3h`, kind: "warning", priority: 75, tag: "rain" });
       } else if (maxProb3 >= 50) {
-        list.push({ icon: CloudRain, text: `Slight rain chance ${maxProb3}% around ${fmtTimeFromISO(maxProb3Time)} (next 3h)`, kind: "info", priority: 62, tag: "rain" });
+        pushAlert({ icon: CloudRain, text: `Slight rain chance ${maxProb3}% around ${fmtTimeFromISO(maxProb3Time)} (next 3h)`, kind: "info", priority: 62, tag: "rain" });
       } else if (maxProb6 >= 70) {
-        list.push({ icon: Umbrella, text: `Rain expected later · up to ${maxProb6}% in next 6h`, kind: "info", priority: 57, tag: "rain" });
+        pushAlert({ icon: Umbrella, text: `Rain expected later · up to ${maxProb6}% in next 6h`, kind: "info", priority: 57, tag: "rain" });
       }
     }
 
@@ -420,7 +425,7 @@ export default function WeatherAlerts() {
     if (d && !hasTag("storm", "ice", "snow", "rain") && actionableDay) {
       const prob = d.precipitationProbabilityMax?.[todayIdx] ?? 0;
       if (prob >= 70) {
-        list.push({ icon: CloudRain, text: `High rain chance ${prob}% today`, kind: "info", priority: 66, tag: "rain" });
+        pushAlert({ icon: CloudRain, text: `High rain chance ${prob}% today`, kind: "info", priority: 66, tag: "rain" });
       }
     }
 
@@ -438,7 +443,7 @@ export default function WeatherAlerts() {
         if (h >= 5 && h < 12) { textAfternoon = "Overcast this morning · cloudy for hours"; }
         else if (h >= 18) { textAfternoon = "Overcast this evening · no clearing yet"; }
         if (overCount >= 4) {
-          list.push({ icon: CloudSun, text: textAfternoon, kind: "info", priority: 65, tag: "overcast" });
+          pushAlert({ icon: CloudSun, text: textAfternoon, kind: "info", priority: 65, tag: "overcast" });
         }
       }
     }
@@ -454,9 +459,9 @@ export default function WeatherAlerts() {
       }
       const appMin = d?.apparentTemperatureMin?.[todayIdx] ?? 999;
       if (minT <= 0 && minTTime) {
-        list.push({ icon: Snowflake, text: `Freezing ${Math.round(convertTemp(minT, units) ?? minT)}${tempUnit(units)} around ${fmtTimeFromISO(minTTime)} · frost/ice risk`, kind: "warning", priority: 84, tag: "cold" });
+        pushAlert({ icon: Snowflake, text: `Freezing ${Math.round(convertTemp(minT, units) ?? minT)}${tempUnit(units)} around ${fmtTimeFromISO(minTTime)} · frost/ice risk`, kind: "warning", priority: 84, tag: "cold" });
       } else if (appMin <= -10 && !hasTag("cold")) {
-        list.push({ icon: Thermometer, text: `Extreme cold ${Math.round(convertTemp(appMin, units) ?? appMin)}${tempUnit(units)} today · limit exposure`, kind: "error", priority: 91, tag: "cold" });
+        pushAlert({ icon: Thermometer, text: `Extreme cold ${Math.round(convertTemp(appMin, units) ?? appMin)}${tempUnit(units)} today · limit exposure`, kind: "error", priority: 91, tag: "cold" });
       }
     }
 
@@ -471,7 +476,7 @@ export default function WeatherAlerts() {
         const rh = hourly.relativeHumidity2M[i]!;
         const muggy = (dp >= 20 && t >= 26) || (rh >= 80 && t >= 28) || (rh >= 85 && (t - dp) <= 2 && t >= 22);
         if (muggy && !hasStrongWind) {
-          list.push({ icon: Droplets, text: `Muggy now · dew point ${Math.round(convertTemp(dp, units) ?? dp)}° near ${Math.round(convertTemp(t, units) ?? t)}°, humidity ${rh}%`, kind: "info", priority: 59, tag: "muggy" });
+          pushAlert({ icon: Droplets, text: `Muggy now · dew point ${Math.round(convertTemp(dp, units) ?? dp)}° near ${Math.round(convertTemp(t, units) ?? t)}°, humidity ${rh}%`, kind: "info", priority: 59, tag: "muggy" });
           break;
         }
       }
@@ -487,7 +492,7 @@ export default function WeatherAlerts() {
         }
         if (maxHI >= 35 || maxT >= 35) {
           const show = Math.round(convertTemp(Math.max(maxHI, maxT), units) ?? Math.max(maxHI, maxT));
-          list.push({ icon: Thermometer, text: `Heat peak ${show}${tempUnit(units)} around ${fmtTimeFromISO(maxHITime)} · stay hydrated`, kind: "warning", priority: 69, tag: "heat" });
+          pushAlert({ icon: Thermometer, text: `Heat peak ${show}${tempUnit(units)} around ${fmtTimeFromISO(maxHITime)} · stay hydrated`, kind: "warning", priority: 69, tag: "heat" });
         }
       }
     }
@@ -527,16 +532,16 @@ export default function WeatherAlerts() {
         const nowTier = nowUv >= 8 ? 2 : nowUv >= 6 ? 1 : 0;
         const futTier = futUv >= 8 ? 2 : futUv >= 6 ? 1 : 0;
         if (nowTier === 2) {
-          list.push({ icon: Sun, text: `Very high UV ${nowUv.toFixed(1)} now · limit sun`, kind: "warning", priority: 68, tag: "uv" });
+          pushAlert({ icon: Sun, text: `Very high UV ${nowUv.toFixed(1)} now · limit sun`, kind: "warning", priority: 68, tag: "uv" });
         } else if (futTier === 2 && futTime) {
-          list.push({ icon: Sun, text: `Very high UV ${futUv.toFixed(1)} around ${fmtTimeFromISO(futTime)} · limit sun`, kind: "warning", priority: 67, tag: "uv" });
+          pushAlert({ icon: Sun, text: `Very high UV ${futUv.toFixed(1)} around ${fmtTimeFromISO(futTime)} · limit sun`, kind: "warning", priority: 67, tag: "uv" });
         } else if (nowTier === 1) {
-          list.push({ icon: Sun, text: `High UV ${nowUv.toFixed(1)} now · sunglasses & sunscreen`, kind: "info", priority: 60, tag: "uv" });
+          pushAlert({ icon: Sun, text: `High UV ${nowUv.toFixed(1)} now · sunglasses & sunscreen`, kind: "info", priority: 60, tag: "uv" });
         } else if (futTier === 1 && futTime) {
           if (attenuated(futUv, futClear, futCloud)) {
-            list.push({ icon: Sun, text: `UV ${futUv.toFixed(1)} around ${fmtTimeFromISO(futTime)} but cloudy · burn risk lower`, kind: "info", priority: 50, tag: "uv" });
+            pushAlert({ icon: Sun, text: `UV ${futUv.toFixed(1)} around ${fmtTimeFromISO(futTime)} but cloudy · burn risk lower`, kind: "info", priority: 50, tag: "uv" });
           } else {
-            list.push({ icon: Sun, text: `High UV ${futUv.toFixed(1)} around ${fmtTimeFromISO(futTime)} · sunglasses & sunscreen`, kind: "info", priority: 52, tag: "uv" });
+            pushAlert({ icon: Sun, text: `High UV ${futUv.toFixed(1)} around ${fmtTimeFromISO(futTime)} · sunglasses & sunscreen`, kind: "info", priority: 52, tag: "uv" });
           }
         }
       }
@@ -553,9 +558,9 @@ export default function WeatherAlerts() {
       const tMaxDisp = Math.round(convertTemp(tMax, units) ?? tMax);
       const tMinDisp = Math.round(convertTemp(tMin, units) ?? tMin);
       if (isDaytimeNow && !hasCloud && swing >= 12) {
-        list.push({ icon: Thermometer, text: `Wide temp swing ${tMinDisp}° → ${tMaxDisp}° · layers recommended`, kind: "info", priority: 54, tag: "swing" });
+        pushAlert({ icon: Thermometer, text: `Wide temp swing ${tMinDisp}° → ${tMaxDisp}° · layers recommended`, kind: "info", priority: 54, tag: "swing" });
       } else if (!isDaytimeNow && !hasCloud && swing >= 15) {
-        list.push({ icon: Thermometer, text: `Wide temp swing ${tMinDisp}° → ${tMaxDisp}° tomorrow · layers`, kind: "info", priority: 54, tag: "swing" });
+        pushAlert({ icon: Thermometer, text: `Wide temp swing ${tMinDisp}° → ${tMaxDisp}° tomorrow · layers`, kind: "info", priority: 54, tag: "swing" });
       }
     }
 
@@ -631,9 +636,9 @@ export default function WeatherAlerts() {
       }
       delight.sort((a, b) => b.priority - a.priority);
       const top = delight[0]!;
-      list.push(top);
+      pushAlert(top);
       if (delight.length >= 2 && top.priority === 20 && delight[1]!.priority >= 17) {
-        list.push(delight[1]!);
+        pushAlert(delight[1]!);
       }
     }
 
@@ -647,6 +652,10 @@ export default function WeatherAlerts() {
     const errCount = uniq.filter(a => a.kind === "error").length;
     return uniq.slice(0, errCount >= 2 ? 3 : 2);
   }, [daily, current, hourlyData, aqiData, tz, units]);
+}
+
+export default function WeatherAlerts() {
+  const alerts = useWeatherAlerts();
 
   if (alerts.length === 0) return null;
 
@@ -665,7 +674,7 @@ export default function WeatherAlerts() {
     >
       {alerts.map((alert, idx) => (
         <AlertCard
-          key={`${alert.tag}-${idx}`}
+          key={alert.text}
           alert={alert}
           index={idx}
           single={isSingle}

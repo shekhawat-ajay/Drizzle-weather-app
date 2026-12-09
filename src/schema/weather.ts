@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const CurrentWeatherSchema = z.object({
+export const CurrentWeatherSchema = z.looseObject({
   latitude: z.number(),
   longitude: z.number(),
   generationtimeMs: z.number().optional(),
@@ -20,7 +20,7 @@ export const CurrentWeatherSchema = z.object({
     windDirection10M: z.string(),
     uvIndex: z.string(),
   }),
-  current: z.object({
+  current: z.looseObject({
     time: z.string(),
     interval: z.number(),
     temperature2M: z.number(),
@@ -31,12 +31,12 @@ export const CurrentWeatherSchema = z.object({
     windSpeed10M: z.number(),
     windDirection10M: z.number(),
     uvIndex: z.number(),
-  }).passthrough(),
-}).passthrough();
+  }),
+});
 
 export type CurrentWeatherType = z.infer<typeof CurrentWeatherSchema>;
 
-export const DailyForecastSchema = z.object({
+export const DailyForecastSchema = z.looseObject({
   latitude: z.number(),
   longitude: z.number(),
   generationtimeMs: z.number().optional(),
@@ -58,7 +58,7 @@ export const DailyForecastSchema = z.object({
     windSpeed10mMax: z.string(),
     sunshineDuration: z.string(),
   }),
-  daily: z.object({
+  daily: z.looseObject({
     time: z.array(z.string()),
     weatherCode: z.array(z.number()),
     apparentTemperatureMax: z.array(z.number()),
@@ -71,12 +71,12 @@ export const DailyForecastSchema = z.object({
     windDirection10mDominant: z.array(z.number()),
     windSpeed10mMax: z.array(z.number()),
     sunshineDuration: z.array(z.number()),
-  }).passthrough(),
-}).passthrough();
+  }),
+});
 
 export type DailyForecastType = z.infer<typeof DailyForecastSchema>;
 
-export const AirQualitySchema = z.object({
+export const AirQualitySchema = z.looseObject({
   latitude: z.number(),
   longitude: z.number(),
   generationtimeMs: z.number().optional(),
@@ -96,7 +96,7 @@ export const AirQualitySchema = z.object({
     europeanAqi: z.string(),
     usAqi: z.string(),
   }),
-  hourly: z.object({
+  hourly: z.looseObject({
     time: z.array(z.string()),
     pm10: z.array(z.number().nullable()),
     pm25: z.array(z.number().nullable()),
@@ -107,12 +107,12 @@ export const AirQualitySchema = z.object({
     ozone: z.array(z.number().nullable()),
     europeanAqi: z.array(z.number().nullable()),
     usAqi: z.array(z.number().nullable()),
-  }).passthrough(),
-}).passthrough();
+  }),
+});
 
 export type AirQualityType = z.infer<typeof AirQualitySchema>;
 
-export const HourlyForecastSchema = z.object({
+export const HourlyForecastSchema = z.looseObject({
   latitude: z.number(),
   longitude: z.number(),
   generationtimeMs: z.number().optional(),
@@ -151,7 +151,7 @@ export const HourlyForecastSchema = z.object({
     uvIndex: z.string().optional(),
     uvIndexClearSky: z.string().optional(),
   }).optional(),
-  hourly: z.object({
+  hourly: z.looseObject({
     time: z.array(z.string()),
     cloudCover: z.array(z.number()),
     cloudCoverLow: z.array(z.number()),
@@ -165,12 +165,12 @@ export const HourlyForecastSchema = z.object({
     temperature2M: z.array(z.number()),
     uvIndex: z.array(z.number()).optional(),
     uvIndexClearSky: z.array(z.number()).optional(),
-  }).passthrough().optional(),
-}).passthrough();
+  }).optional(),
+});
 
 export type HourlyForecastType = z.infer<typeof HourlyForecastSchema>;
 
-export const CombinedForecastSchema = z.object({
+export const CombinedForecastSchema = z.looseObject({
   latitude: z.number(),
   longitude: z.number(),
   generationtimeMs: z.number().optional(),
@@ -212,6 +212,6 @@ export const CombinedForecastSchema = z.object({
   minutely15: HourlyForecastSchema.shape.minutely15.optional(),
   hourlyUnits: HourlyForecastSchema.shape.hourlyUnits.optional(),
   hourly: HourlyForecastSchema.shape.hourly.optional(),
-}).passthrough();
+});
 
 export type CombinedForecastType = z.infer<typeof CombinedForecastSchema>;

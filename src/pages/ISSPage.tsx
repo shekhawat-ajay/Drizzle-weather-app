@@ -135,14 +135,11 @@ export default function ISSPage() {
   const { points } = useISSTrajectory();
   const [activeTile, setActiveTile] = useState<TileKey>("Street");
   const [showPicker, setShowPicker] = useState(false);
-  let passLat = 28.6, passLon = 77.2, passTz: string | undefined, passElev = 0;
-  try {
-    const ctx = useOutletContext<AstronomyOutletContext>();
-    passLat = ctx.location.latitude;
-    passLon = ctx.location.longitude;
-    passTz = ctx.tz;
-    passElev = ctx.elevationM ?? 0;
-  } catch { /* standalone */ }
+  const ctx = useOutletContext<AstronomyOutletContext>();
+  const passLat = ctx.location.latitude;
+  const passLon = ctx.location.longitude;
+  const passTz = ctx.tz;
+  const passElev = ctx.elevationM;
 
   // Split trajectory into segments if it crosses the Date Line
   const pathSegments = useMemo(() => {
@@ -196,9 +193,9 @@ export default function ISSPage() {
             url={tile.url}
             attribution={tile.attribution}
           />
-          {pathSegments.map((seg, idx) => (
+          {pathSegments.map((seg) => (
             <Polyline
-              key={seg[0] ? `${seg[0][0]}-${seg[0][1]}` : idx}
+              key={`${seg[0]?.[0]},${seg[0]?.[1]}:${seg.length}`}
               positions={seg}
               pathOptions={{
                 color: chartPalette().primary,

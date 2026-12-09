@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { PointerEvent as ReactPointerEvent } from "react";
+import type {
+  KeyboardEvent as ReactKeyboardEvent,
+  MutableRefObject,
+  PointerEvent as ReactPointerEvent,
+} from "react";
 import { Compass, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 import { raDecToAltAz } from "../skyMath";
 import {
@@ -40,7 +44,7 @@ import {
   type Vec3,
 } from "./geometry";
 import { layoutLabels, type LabelCandidate } from "./labels";
-import { useDeviceOrientation } from "./useDeviceOrientation";
+import { useDeviceOrientation, type DeviceOrientationResult, type DevicePose } from "./useDeviceOrientation";
 
 export interface SkyImmersivePlanet {
   name: string;
@@ -418,83 +422,29 @@ function scenePosition(scene: Scene, id: string): Vec3 | null {
   return null;
 }
 
-export default function SkyImmersiveView({
+function buildScene({
   stars,
-  constellations,
   dso,
+  constellations,
   showers,
   planets,
   sun,
   moon,
+  now,
   latitude,
   longitude,
-  now,
-  layers,
-  selectedId,
-  focus,
-  onSelect,
-  fullscreen = false,
-  onToggleFullscreen,
-}: SkyImmersiveViewProps) {
-  const wrapRef = useRef<HTMLDivElement | null>(null);
-  const skyCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const glRef = useRef<GlResources | null>(null);
-  const sceneRef = useRef<Scene>({
-    stars: [],
-    dso: [],
-    bodies: [],
-    lines: [],
-    constellationLabels: [],
-    showers: [],
-    ecliptic: [],
-  });
-  const viewRef = useRef<ViewPose>({ ...DEFAULT_POSE });
-  const hitsRef = useRef<HitTarget[]>([]);
-  const selectedRef = useRef<string | null>(null);
-  const arrowRef = useRef<{ id: string; x: number; y: number } | null>(null);
-  const appliedFocusRef = useRef(-1);
-
-  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
-  const dragRef = useRef<{
-    x: number;
-    y: number;
-    heading: number;
-    pitch: number;
-    moved: boolean;
-  } | null>(null);
-  const pinchRef = useRef<{ distance: number; fov: number } | null>(null);
-
-  const orientation = useDeviceOrientation();
-  const { poseRef, stop: stopOrientation } = orientation;
-  const sensorActiveRef = useRef(false);
-
-  const [glReady, setGlReady] = useState(false);
-  const [webglError, setWebglError] = useState(false);
-
-  useEffect(() => {
-    sensorActiveRef.current = orientation.active;
-  }, [orientation.active]);
-
-  // Keep the controlled selection in sync with the render loop.
-  useEffect(() => {
-    selectedRef.current = selectedId;
-  }, [selectedId]);
-
-  const focusOn = useCallback(
-    (id: string) => {
-      const target = scenePosition(sceneRef.current, id);
-      if (!target) return;
-      const { alt, az } = azAltFromEnu(target);
-      stopOrientation();
-      viewRef.current.heading = az;
-      viewRef.current.pitch = clamp(alt, -88, 88);
-    },
-    [stopOrientation],
-  );
-
-  // ── Build the scene from equatorial catalog coordinates ──────────
-  const scene = useMemo<Scene>(() => {
+}: {
+  stars: SkyStar[];
+  dso: SkyDso[];
+  constellations: SkyConstellation[];
+  showers: SkyShower[];
+  planets: SkyImmersivePlanet[];
+  sun: { alt: number; az: number } | null;
+  moon: SkyImmersiveMoon | null;
+  now: Date;
+  latitude: number;
+  longitude: number;
+}): Scene {
     const sceneStars: SceneStar[] = [];
     for (const star of stars) {
       const { alt, az } = raDecToAltAz(
@@ -664,206 +614,37 @@ export default function SkyImmersiveView({
       showers: sceneShowers,
       ecliptic,
     };
-  }, [
-    stars,
-    dso,
-    constellations,
-    showers,
-    planets,
-    sun,
-    moon,
-    now,
-    latitude,
-    longitude,
-  ]);
+}
 
-  // ── WebGL resources ──────────────────────────────────────────────
-  useEffect(() => {
-    const canvas = skyCanvasRef.current;
-    if (!canvas) return;
-    const gl = canvas.getContext("webgl2", {
-      alpha: true,
-      antialias: true,
-      premultipliedAlpha: true,
-    });
-    if (!gl) {
-      setWebglError(true);
-      return;
-    }
-
-    const pointProgram = createProgram(gl, POINT_VERTEX, POINT_FRAGMENT);
-    const lineProgram = createProgram(gl, LINE_VERTEX, LINE_FRAGMENT);
-    if (!pointProgram || !lineProgram) {
-      setWebglError(true);
-      return;
-    }
-
-    const pointVao = gl.createVertexArray();
-    const lineVao = gl.createVertexArray();
-    const pointPos = gl.createBuffer();
-    const pointSize = gl.createBuffer();
-    const pointColor = gl.createBuffer();
-    const linePos = gl.createBuffer();
-    if (
-      !pointVao ||
-      !lineVao ||
-      !pointPos ||
-      !pointSize ||
-      !pointColor ||
-      !linePos
-    ) {
-      setWebglError(true);
-      return;
-    }
-
-    gl.bindVertexArray(pointVao);
-    const posLoc = gl.getAttribLocation(pointProgram, "aPos");
-    gl.bindBuffer(gl.ARRAY_BUFFER, pointPos);
-    gl.enableVertexAttribArray(posLoc);
-    gl.vertexAttribPointer(posLoc, 3, gl.FLOAT, false, 0, 0);
-
-    const sizeLoc = gl.getAttribLocation(pointProgram, "aSize");
-    gl.bindBuffer(gl.ARRAY_BUFFER, pointSize);
-    gl.enableVertexAttribArray(sizeLoc);
-    gl.vertexAttribPointer(sizeLoc, 1, gl.FLOAT, false, 0, 0);
-
-    const colorLoc = gl.getAttribLocation(pointProgram, "aColor");
-    gl.bindBuffer(gl.ARRAY_BUFFER, pointColor);
-    gl.enableVertexAttribArray(colorLoc);
-    gl.vertexAttribPointer(colorLoc, 4, gl.FLOAT, false, 0, 0);
-
-    gl.bindVertexArray(lineVao);
-    const lineLoc = gl.getAttribLocation(lineProgram, "aPos");
-    gl.bindBuffer(gl.ARRAY_BUFFER, linePos);
-    gl.enableVertexAttribArray(lineLoc);
-    gl.vertexAttribPointer(lineLoc, 3, gl.FLOAT, false, 0, 0);
-
-    gl.bindVertexArray(null);
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.disable(gl.DEPTH_TEST);
-    gl.clearColor(0, 0, 0, 0);
-
-    glRef.current = {
-      gl,
-      pointProgram,
-      lineProgram,
-      pointVao,
-      lineVao,
-      pointPos,
-      pointSize,
-      pointColor,
-      linePos,
-      uPointVP: gl.getUniformLocation(pointProgram, "uVP"),
-      uPointScale: gl.getUniformLocation(pointProgram, "uPointScale"),
-      uLineVP: gl.getUniformLocation(lineProgram, "uVP"),
-      uLineColor: gl.getUniformLocation(lineProgram, "uColor"),
-      pointCount: 0,
-      lineVertexCount: 0,
-    };
-    setGlReady(true);
-
-    return () => {
-      gl.deleteBuffer(pointPos);
-      gl.deleteBuffer(pointSize);
-      gl.deleteBuffer(pointColor);
-      gl.deleteBuffer(linePos);
-      gl.deleteVertexArray(pointVao);
-      gl.deleteVertexArray(lineVao);
-      gl.deleteProgram(pointProgram);
-      gl.deleteProgram(lineProgram);
-      glRef.current = null;
-    };
-  }, []);
-
-  // ── Upload the scene when it changes ─────────────────────────────
-  useEffect(() => {
-    sceneRef.current = scene;
-    const resources = glRef.current;
-    if (!resources || !glReady) return;
-    const { gl } = resources;
-
-    const visibleStars = layers.stars ? scene.stars : [];
-    const visibleDso = layers.dso ? scene.dso : [];
-    const visibleBodies = layers.solarSystem ? scene.bodies : [];
-    const visibleLines = layers.constellations ? scene.lines : [];
-
-    const total =
-      visibleStars.length + visibleDso.length + visibleBodies.length;
-    const positions = new Float32Array(total * 3);
-    const sizes = new Float32Array(total);
-    const colors = new Float32Array(total * 4);
-
-    let index = 0;
-    const pushPoint = (
-      pos: Vec3,
-      size: number,
-      color: readonly [number, number, number, number],
-    ) => {
-      positions[index * 3] = pos[0];
-      positions[index * 3 + 1] = pos[1];
-      positions[index * 3 + 2] = pos[2];
-      sizes[index] = size;
-      colors[index * 4] = color[0];
-      colors[index * 4 + 1] = color[1];
-      colors[index * 4 + 2] = color[2];
-      colors[index * 4 + 3] = color[3];
-      index += 1;
-    };
-
-    for (const star of visibleStars) {
-      pushPoint(star.pos, starSize(star.mag), starColor(star.mag));
-    }
-    for (const object of visibleDso) {
-      pushPoint(object.pos, 3.2, DSO_LINE_COLOR);
-    }
-    for (const body of visibleBodies) {
-      const size =
-        body.kind === "sun" ? 16 : body.kind === "moon" ? 11 : 7;
-      pushPoint(body.pos, size, body.color);
-    }
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, resources.pointPos);
-    gl.bufferData(gl.ARRAY_BUFFER, positions, gl.DYNAMIC_DRAW);
-    gl.bindBuffer(gl.ARRAY_BUFFER, resources.pointSize);
-    gl.bufferData(gl.ARRAY_BUFFER, sizes, gl.DYNAMIC_DRAW);
-    gl.bindBuffer(gl.ARRAY_BUFFER, resources.pointColor);
-    gl.bufferData(gl.ARRAY_BUFFER, colors, gl.DYNAMIC_DRAW);
-    resources.pointCount = total;
-
-    const linePositions = new Float32Array(visibleLines.length * 6);
-    let cursor = 0;
-    for (const line of visibleLines) {
-      linePositions[cursor] = line.a[0];
-      linePositions[cursor + 1] = line.a[1];
-      linePositions[cursor + 2] = line.a[2];
-      linePositions[cursor + 3] = line.b[0];
-      linePositions[cursor + 4] = line.b[1];
-      linePositions[cursor + 5] = line.b[2];
-      cursor += 6;
-    }
-    gl.bindBuffer(gl.ARRAY_BUFFER, resources.linePos);
-    gl.bufferData(gl.ARRAY_BUFFER, linePositions, gl.DYNAMIC_DRAW);
-    resources.lineVertexCount = visibleLines.length * 2;
-  }, [scene, glReady, layers]);
-
-  // A search hit asks the camera to swing onto the object. Tap selections do
-  // not recenter, so looking around never fights the user's finger. Declared
-  // after the scene upload so `sceneRef` already holds the current scene,
-  // which also covers a selection made before this view mounted.
-  useEffect(() => {
-    if (!focus) return;
-    if (appliedFocusRef.current === focus.nonce) return;
-    appliedFocusRef.current = focus.nonce;
-    focusOn(focus.id);
-  }, [focus, focusOn]);
-
-  // ── Frame loop: WebGL sky + Canvas2D labels/HUD ──────────────────
-  const drawFrame = useCallback(
-    (withOverlay: boolean) => {
-      const wrap = wrapRef.current;
-      const sky = skyCanvasRef.current;
-      const overlay = overlayCanvasRef.current;
+function renderImmersiveFrame({
+  wrap,
+  sky,
+  overlay,
+  viewRef,
+  poseRef,
+  sensorActiveRef,
+  glRef,
+  sceneRef,
+  layers,
+  hitsRef,
+  arrowRef,
+  selectedRef,
+  withOverlay,
+}: {
+  wrap: HTMLDivElement | null;
+  sky: HTMLCanvasElement | null;
+  overlay: HTMLCanvasElement | null;
+  viewRef: MutableRefObject<ViewPose>;
+  poseRef: MutableRefObject<DevicePose | null>;
+  sensorActiveRef: MutableRefObject<boolean>;
+  glRef: MutableRefObject<GlResources | null>;
+  sceneRef: MutableRefObject<Scene>;
+  layers: SkyLayers;
+  hitsRef: MutableRefObject<HitTarget[]>;
+  arrowRef: MutableRefObject<{ id: string; x: number; y: number } | null>;
+  selectedRef: MutableRefObject<string | null>;
+  withOverlay: boolean;
+}): void {
       if (!wrap || !sky || !overlay) return;
 
       const width = wrap.clientWidth;
@@ -1372,66 +1153,319 @@ export default function SkyImmersiveView({
         `${Math.round(view.fov)}° FOV`,
         "right",
       );
-    },
-    [poseRef, layers],
+}
+
+function createGlResources(gl: WebGL2RenderingContext): GlResources | null {
+  const pointProgram = createProgram(gl, POINT_VERTEX, POINT_FRAGMENT);
+  const lineProgram = createProgram(gl, LINE_VERTEX, LINE_FRAGMENT);
+  if (!pointProgram || !lineProgram) return null;
+
+  const pointVao = gl.createVertexArray();
+  const lineVao = gl.createVertexArray();
+  const pointPos = gl.createBuffer();
+  const pointSize = gl.createBuffer();
+  const pointColor = gl.createBuffer();
+  const linePos = gl.createBuffer();
+  if (
+    !pointVao ||
+    !lineVao ||
+    !pointPos ||
+    !pointSize ||
+    !pointColor ||
+    !linePos
+  ) {
+    return null;
+  }
+
+  gl.bindVertexArray(pointVao);
+  const posLoc = gl.getAttribLocation(pointProgram, "aPos");
+  gl.bindBuffer(gl.ARRAY_BUFFER, pointPos);
+  gl.enableVertexAttribArray(posLoc);
+  gl.vertexAttribPointer(posLoc, 3, gl.FLOAT, false, 0, 0);
+
+  const sizeLoc = gl.getAttribLocation(pointProgram, "aSize");
+  gl.bindBuffer(gl.ARRAY_BUFFER, pointSize);
+  gl.enableVertexAttribArray(sizeLoc);
+  gl.vertexAttribPointer(sizeLoc, 1, gl.FLOAT, false, 0, 0);
+
+  const colorLoc = gl.getAttribLocation(pointProgram, "aColor");
+  gl.bindBuffer(gl.ARRAY_BUFFER, pointColor);
+  gl.enableVertexAttribArray(colorLoc);
+  gl.vertexAttribPointer(colorLoc, 4, gl.FLOAT, false, 0, 0);
+
+  gl.bindVertexArray(lineVao);
+  const lineLoc = gl.getAttribLocation(lineProgram, "aPos");
+  gl.bindBuffer(gl.ARRAY_BUFFER, linePos);
+  gl.enableVertexAttribArray(lineLoc);
+  gl.vertexAttribPointer(lineLoc, 3, gl.FLOAT, false, 0, 0);
+
+  gl.bindVertexArray(null);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.disable(gl.DEPTH_TEST);
+  gl.clearColor(0, 0, 0, 0);
+
+  return {
+    gl,
+    pointProgram,
+    lineProgram,
+    pointVao,
+    lineVao,
+    pointPos,
+    pointSize,
+    pointColor,
+    linePos,
+    uPointVP: gl.getUniformLocation(pointProgram, "uVP"),
+    uPointScale: gl.getUniformLocation(pointProgram, "uPointScale"),
+    uLineVP: gl.getUniformLocation(lineProgram, "uVP"),
+    uLineColor: gl.getUniformLocation(lineProgram, "uColor"),
+    pointCount: 0,
+    lineVertexCount: 0,
+  };
+}
+
+function disposeGlResources(resources: GlResources) {
+  const { gl } = resources;
+  gl.deleteBuffer(resources.pointPos);
+  gl.deleteBuffer(resources.pointSize);
+  gl.deleteBuffer(resources.pointColor);
+  gl.deleteBuffer(resources.linePos);
+  gl.deleteVertexArray(resources.pointVao);
+  gl.deleteVertexArray(resources.lineVao);
+  gl.deleteProgram(resources.pointProgram);
+  gl.deleteProgram(resources.lineProgram);
+}
+
+function uploadScene(
+  resources: GlResources,
+  scene: Scene,
+  layers: SkyLayers,
+) {
+  const { gl } = resources;
+
+  const visibleStars = layers.stars ? scene.stars : [];
+  const visibleDso = layers.dso ? scene.dso : [];
+  const visibleBodies = layers.solarSystem ? scene.bodies : [];
+  const visibleLines = layers.constellations ? scene.lines : [];
+
+  const total =
+    visibleStars.length + visibleDso.length + visibleBodies.length;
+  const positions = new Float32Array(total * 3);
+  const sizes = new Float32Array(total);
+  const colors = new Float32Array(total * 4);
+
+  let index = 0;
+  const pushPoint = (
+    pos: Vec3,
+    size: number,
+    color: readonly [number, number, number, number],
+  ) => {
+    positions[index * 3] = pos[0];
+    positions[index * 3 + 1] = pos[1];
+    positions[index * 3 + 2] = pos[2];
+    sizes[index] = size;
+    colors[index * 4] = color[0];
+    colors[index * 4 + 1] = color[1];
+    colors[index * 4 + 2] = color[2];
+    colors[index * 4 + 3] = color[3];
+    index += 1;
+  };
+
+  for (const star of visibleStars) {
+    pushPoint(star.pos, starSize(star.mag), starColor(star.mag));
+  }
+  for (const object of visibleDso) {
+    pushPoint(object.pos, 3.2, DSO_LINE_COLOR);
+  }
+  for (const body of visibleBodies) {
+    const size =
+      body.kind === "sun" ? 16 : body.kind === "moon" ? 11 : 7;
+    pushPoint(body.pos, size, body.color);
+  }
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, resources.pointPos);
+  gl.bufferData(gl.ARRAY_BUFFER, positions, gl.DYNAMIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, resources.pointSize);
+  gl.bufferData(gl.ARRAY_BUFFER, sizes, gl.DYNAMIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, resources.pointColor);
+  gl.bufferData(gl.ARRAY_BUFFER, colors, gl.DYNAMIC_DRAW);
+  resources.pointCount = total;
+
+  const linePositions = new Float32Array(visibleLines.length * 6);
+  let cursor = 0;
+  for (const line of visibleLines) {
+    linePositions[cursor] = line.a[0];
+    linePositions[cursor + 1] = line.a[1];
+    linePositions[cursor + 2] = line.a[2];
+    linePositions[cursor + 3] = line.b[0];
+    linePositions[cursor + 4] = line.b[1];
+    linePositions[cursor + 5] = line.b[2];
+    cursor += 6;
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER, resources.linePos);
+  gl.bufferData(gl.ARRAY_BUFFER, linePositions, gl.DYNAMIC_DRAW);
+  resources.lineVertexCount = visibleLines.length * 2;
+}
+
+function getSensorStatusText(orientation: DeviceOrientationResult): string {
+  switch (orientation.status) {
+    case "unsupported":
+      return "No compass";
+    case "insecure":
+      return "Compass needs HTTPS";
+    case "denied":
+      return "Compass blocked";
+    case "requesting":
+      return "Compass…";
+    case "active":
+      if (!orientation.hasData) return "Compass…";
+      return orientation.absolute ? "Compass · true N" : "Compass · relative";
+    default:
+      return "Drag to look";
+  }
+}
+
+function ImmersiveHud({
+  statusText,
+  webglError,
+  orientation,
+  zoom,
+  reset,
+  fullscreen,
+  onToggleFullscreen,
+}: {
+  statusText: string;
+  webglError: boolean;
+  orientation: DeviceOrientationResult;
+  zoom: (factor: number) => void;
+  reset: () => void;
+  fullscreen: boolean;
+  onToggleFullscreen?: (() => void) | undefined;
+}) {
+  const compassOn = orientation.active;
+
+  return (
+    <>
+      <div className="pointer-events-none absolute top-12 left-3 flex max-w-[60%] flex-col gap-1">
+        <span className="w-fit rounded-full bg-base-100/65 px-2.5 py-1 text-xs font-medium tracking-wide text-base-content/90 backdrop-blur">
+          {statusText}
+        </span>
+        {webglError && (
+          <span className="w-fit rounded-full bg-warning/15 px-2.5 py-1 text-xs font-medium text-warning backdrop-blur">
+            WebGL2 unavailable: labels only
+          </span>
+        )}
+      </div>
+
+      <div
+        className="absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-center gap-2 p-3 pr-14"
+        onPointerDown={(event) => event.stopPropagation()}
+        onPointerUp={(event) => event.stopPropagation()}
+      >
+        <button
+          type="button"
+          aria-pressed={compassOn}
+          onClick={() => {
+            if (orientation.active) orientation.stop();
+            else void orientation.start();
+          }}
+          disabled={
+            orientation.status === "unsupported" ||
+            orientation.status === "insecure" ||
+            orientation.status === "requesting"
+          }
+          className={`pointer-events-auto inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium backdrop-blur transition-colors disabled:opacity-40 ${
+            compassOn
+              ? "border-accent/60 bg-accent/10 text-accent"
+              : "border-base-content/20 bg-base-200/80 text-base-content hover:bg-base-300"
+          }`}
+        >
+          <Compass className="h-3.5 w-3.5" />
+          {orientation.status === "requesting"
+            ? "Requesting…"
+            : orientation.status === "insecure"
+              ? "HTTPS required"
+              : compassOn
+                ? "Compass on"
+                : "Use compass"}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => zoom(1.2)}
+          aria-label="Zoom out"
+          className="pointer-events-auto inline-flex h-7 w-7 items-center justify-center rounded-full border border-base-content/20 bg-base-200/80 text-base-content backdrop-blur transition-colors hover:bg-base-300"
+        >
+          <ZoomOut className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => zoom(0.8)}
+          aria-label="Zoom in"
+          className="pointer-events-auto inline-flex h-7 w-7 items-center justify-center rounded-full border border-base-content/20 bg-base-200/80 text-base-content backdrop-blur transition-colors hover:bg-base-300"
+        >
+          <ZoomIn className="h-3.5 w-3.5" />
+        </button>
+
+        <button
+          type="button"
+          onClick={reset}
+          aria-label="Reset view"
+          className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-base-content/20 bg-base-200/80 px-3 py-1.5 text-xs font-medium text-base-content backdrop-blur transition-colors hover:bg-base-300"
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+          Reset
+        </button>
+      </div>
+
+      {onToggleFullscreen && (
+        <SkyFullscreenButton active={fullscreen} onToggle={onToggleFullscreen} />
+      )}
+    </>
   );
+}
 
-  // Draw once whenever the scene changes so a throttled or background tab
-  // still shows a correct frame, even before the animation loop resumes.
-  useEffect(() => {
-    drawFrame(true);
-  }, [drawFrame, scene, glReady]);
-
-  useEffect(() => {
-    const wrap = wrapRef.current;
-    if (!wrap) return;
-    const observer = new ResizeObserver(() => drawFrame(true));
-    observer.observe(wrap);
-    return () => observer.disconnect();
-  }, [drawFrame]);
-
-  useEffect(() => {
-    let raf = 0;
-    let lastOverlay = 0;
-    const loop = (time: number) => {
-      raf = requestAnimationFrame(loop);
-      if (document.hidden) return;
-      const overlayDue = time - lastOverlay >= 32;
-      if (overlayDue) lastOverlay = time;
-      drawFrame(overlayDue);
-    };
-    drawFrame(true);
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
-  }, [drawFrame]);
-
-  // ── Interaction: drag, pinch, wheel, keyboard, tap-to-identify ───
-  const zoom = useCallback((factor: number) => {
-    viewRef.current.fov = clamp(
-      viewRef.current.fov * factor,
-      MIN_FOV,
-      MAX_FOV,
-    );
-  }, []);
-
-  // Native listener so the wheel zooms the sky instead of scrolling the page.
-  useEffect(() => {
-    const wrap = wrapRef.current;
-    if (!wrap) return;
-    const onWheel = (event: WheelEvent) => {
-      event.preventDefault();
-      zoom(event.deltaY > 0 ? 1.08 : 0.92);
-    };
-    wrap.addEventListener("wheel", onWheel, { passive: false });
-    return () => wrap.removeEventListener("wheel", onWheel);
-  }, [zoom]);
-
+function useImmersiveGestures({
+  wrapRef,
+  viewRef,
+  pointersRef,
+  dragRef,
+  pinchRef,
+  arrowRef,
+  hitsRef,
+  selectedRef,
+  sensorActiveRef,
+  focusOn,
+  stopOrientation,
+  onSelect,
+  zoom,
+}: {
+  wrapRef: MutableRefObject<HTMLDivElement | null>;
+  viewRef: MutableRefObject<ViewPose>;
+  pointersRef: MutableRefObject<Map<number, { x: number; y: number }>>;
+  dragRef: MutableRefObject<{
+    x: number;
+    y: number;
+    heading: number;
+    pitch: number;
+    moved: boolean;
+  } | null>;
+  pinchRef: MutableRefObject<{ distance: number; fov: number } | null>;
+  arrowRef: MutableRefObject<{ id: string; x: number; y: number } | null>;
+  hitsRef: MutableRefObject<HitTarget[]>;
+  selectedRef: MutableRefObject<string | null>;
+  sensorActiveRef: MutableRefObject<boolean>;
+  focusOn: (id: string) => void;
+  stopOrientation: () => void;
+  onSelect: (id: string | null) => void;
+  zoom: (factor: number) => void;
+}) {
   const reset = useCallback(() => {
     stopOrientation();
     viewRef.current = { ...DEFAULT_POSE };
     selectedRef.current = null;
     onSelect(null);
-  }, [stopOrientation, onSelect]);
+  }, [stopOrientation, onSelect, selectedRef, viewRef]);
 
   const pickHit = (clientX: number, clientY: number): HitTarget | null => {
     const wrap = wrapRef.current;
@@ -1561,25 +1595,300 @@ export default function SkyImmersiveView({
     }
   };
 
-  const sensorStatusText = (() => {
-    switch (orientation.status) {
-      case "unsupported":
-        return "No compass";
-      case "insecure":
-        return "Compass needs HTTPS";
-      case "denied":
-        return "Compass blocked";
-      case "requesting":
-        return "Compass…";
-      case "active":
-        if (!orientation.hasData) return "Compass…";
-        return orientation.absolute ? "Compass · true N" : "Compass · relative";
-      default:
-        return "Drag to look";
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const step = 4;
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      viewRef.current.heading = normalizeDegrees(
+        viewRef.current.heading - step,
+      );
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      viewRef.current.heading = normalizeDegrees(
+        viewRef.current.heading + step,
+      );
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      viewRef.current.pitch = clamp(
+        viewRef.current.pitch + step,
+        -88,
+        88,
+      );
+    } else if (event.key === "ArrowDown") {
+      event.preventDefault();
+      viewRef.current.pitch = clamp(
+        viewRef.current.pitch - step,
+        -88,
+        88,
+      );
+    } else if (event.key === "+" || event.key === "=") {
+      zoom(0.9);
+    } else if (event.key === "-") {
+      zoom(1.1);
+    } else if (event.key === "Escape") {
+      selectedRef.current = null;
+      onSelect(null);
     }
-  })();
+  };
 
-  const compassOn = orientation.active;
+  return {
+    reset,
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+    onPointerCancel,
+    onKeyDown,
+  };
+}
+
+export default function SkyImmersiveView({
+  stars,
+  constellations,
+  dso,
+  showers,
+  planets,
+  sun,
+  moon,
+  latitude,
+  longitude,
+  now,
+  layers,
+  selectedId,
+  focus,
+  onSelect,
+  fullscreen = false,
+  onToggleFullscreen,
+}: SkyImmersiveViewProps) {
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const skyCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const glRef = useRef<GlResources | null>(null);
+  const sceneRef = useRef<Scene>({
+    stars: [],
+    dso: [],
+    bodies: [],
+    lines: [],
+    constellationLabels: [],
+    showers: [],
+    ecliptic: [],
+  });
+  const viewRef = useRef<ViewPose>({ ...DEFAULT_POSE });
+  const hitsRef = useRef<HitTarget[]>([]);
+  const selectedRef = useRef<string | null>(null);
+  const arrowRef = useRef<{ id: string; x: number; y: number } | null>(null);
+  const appliedFocusRef = useRef(-1);
+
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const dragRef = useRef<{
+    x: number;
+    y: number;
+    heading: number;
+    pitch: number;
+    moved: boolean;
+  } | null>(null);
+  const pinchRef = useRef<{ distance: number; fov: number } | null>(null);
+
+  const orientation = useDeviceOrientation();
+  const { poseRef, stop: stopOrientation } = orientation;
+  const sensorActiveRef = useRef(false);
+
+  const [glReady, setGlReady] = useState(false);
+  const [webglError, setWebglError] = useState(false);
+
+  useEffect(() => {
+    sensorActiveRef.current = orientation.active;
+  }, [orientation.active]);
+
+  // Keep the controlled selection in sync with the render loop.
+  useEffect(() => {
+    selectedRef.current = selectedId;
+  }, [selectedId]);
+
+  const focusOn = useCallback(
+    (id: string) => {
+      const target = scenePosition(sceneRef.current, id);
+      if (!target) return;
+      const { alt, az } = azAltFromEnu(target);
+      stopOrientation();
+      viewRef.current.heading = az;
+      viewRef.current.pitch = clamp(alt, -88, 88);
+    },
+    [stopOrientation],
+  );
+
+  // ── Build the scene from equatorial catalog coordinates ──────────
+  const scene = useMemo<Scene>(
+    () =>
+      buildScene({
+        stars,
+        dso,
+        constellations,
+        showers,
+        planets,
+        sun,
+        moon,
+        now,
+        latitude,
+        longitude,
+      }),
+    [
+      stars,
+      dso,
+      constellations,
+      showers,
+      planets,
+      sun,
+      moon,
+      now,
+      latitude,
+      longitude,
+    ],
+  );
+
+  // ── WebGL resources ──────────────────────────────────────────────
+  useEffect(() => {
+    const canvas = skyCanvasRef.current;
+    if (!canvas) return;
+    const gl = canvas.getContext("webgl2", {
+      alpha: true,
+      antialias: true,
+      premultipliedAlpha: true,
+    });
+    if (!gl) {
+      setWebglError(true);
+      return;
+    }
+
+    const resources = createGlResources(gl);
+    if (!resources) {
+      setWebglError(true);
+      return;
+    }
+
+    glRef.current = resources;
+    setGlReady(true);
+
+    return () => {
+      disposeGlResources(resources);
+      glRef.current = null;
+    };
+  }, []);
+
+  // ── Upload the scene when it changes ─────────────────────────────
+  useEffect(() => {
+    sceneRef.current = scene;
+    const resources = glRef.current;
+    if (!resources || !glReady) return;
+    uploadScene(resources, scene, layers);
+  }, [scene, glReady, layers]);
+
+  // A search hit asks the camera to swing onto the object. Tap selections do
+  // not recenter, so looking around never fights the user's finger. Declared
+  // after the scene upload so `sceneRef` already holds the current scene,
+  // which also covers a selection made before this view mounted.
+  useEffect(() => {
+    if (!focus) return;
+    if (appliedFocusRef.current === focus.nonce) return;
+    appliedFocusRef.current = focus.nonce;
+    focusOn(focus.id);
+  }, [focus, focusOn]);
+
+  // ── Frame loop: WebGL sky + Canvas2D labels/HUD ──────────────────
+  const drawFrame = useCallback(
+    (withOverlay: boolean) => {
+      renderImmersiveFrame({
+        wrap: wrapRef.current,
+        sky: skyCanvasRef.current,
+        overlay: overlayCanvasRef.current,
+        viewRef,
+        poseRef,
+        sensorActiveRef,
+        glRef,
+        sceneRef,
+        layers,
+        hitsRef,
+        arrowRef,
+        selectedRef,
+        withOverlay,
+      });
+    },
+    [poseRef, layers],
+  );
+
+  // Draw once whenever the scene changes so a throttled or background tab
+  // still shows a correct frame, even before the animation loop resumes.
+  useEffect(() => {
+    drawFrame(true);
+  }, [drawFrame, scene, glReady]);
+
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const observer = new ResizeObserver(() => drawFrame(true));
+    observer.observe(wrap);
+    return () => observer.disconnect();
+  }, [drawFrame]);
+
+  useEffect(() => {
+    let raf = 0;
+    let lastOverlay = 0;
+    const loop = (time: number) => {
+      raf = requestAnimationFrame(loop);
+      if (document.hidden) return;
+      const overlayDue = time - lastOverlay >= 32;
+      if (overlayDue) lastOverlay = time;
+      drawFrame(overlayDue);
+    };
+    drawFrame(true);
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [drawFrame]);
+
+  // ── Interaction: drag, pinch, wheel, keyboard, tap-to-identify ───
+  const zoom = useCallback((factor: number) => {
+    viewRef.current.fov = clamp(
+      viewRef.current.fov * factor,
+      MIN_FOV,
+      MAX_FOV,
+    );
+  }, []);
+
+  // Native listener so the wheel zooms the sky instead of scrolling the page.
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      zoom(event.deltaY > 0 ? 1.08 : 0.92);
+    };
+    wrap.addEventListener("wheel", onWheel, { passive: false });
+    return () => wrap.removeEventListener("wheel", onWheel);
+  }, [zoom]);
+
+  const {
+    reset,
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+    onPointerCancel,
+    onKeyDown,
+  } = useImmersiveGestures({
+    wrapRef,
+    viewRef,
+    pointersRef,
+    dragRef,
+    pinchRef,
+    arrowRef,
+    hitsRef,
+    selectedRef,
+    sensorActiveRef,
+    focusOn,
+    stopOrientation,
+    onSelect,
+    zoom,
+  });
+
+  const sensorStatusText = getSensorStatusText(orientation);
 
   return (
     <div className={fullscreen ? "h-full" : undefined}>
@@ -1596,41 +1905,7 @@ export default function SkyImmersiveView({
         role="application"
         aria-label={`Immersive sky view for the current location. ${scene.stars.length} stars, ${scene.dso.length} deep-sky objects and ${scene.bodies.length} solar-system bodies in the catalog, with below-horizon objects dimmed. Drag to look around, pinch or scroll to zoom, and tap an object to identify it.`}
         tabIndex={0}
-        onKeyDown={(event) => {
-          const step = 4;
-          if (event.key === "ArrowLeft") {
-            event.preventDefault();
-            viewRef.current.heading = normalizeDegrees(
-              viewRef.current.heading - step,
-            );
-          } else if (event.key === "ArrowRight") {
-            event.preventDefault();
-            viewRef.current.heading = normalizeDegrees(
-              viewRef.current.heading + step,
-            );
-          } else if (event.key === "ArrowUp") {
-            event.preventDefault();
-            viewRef.current.pitch = clamp(
-              viewRef.current.pitch + step,
-              -88,
-              88,
-            );
-          } else if (event.key === "ArrowDown") {
-            event.preventDefault();
-            viewRef.current.pitch = clamp(
-              viewRef.current.pitch - step,
-              -88,
-              88,
-            );
-          } else if (event.key === "+" || event.key === "=") {
-            zoom(0.9);
-          } else if (event.key === "-") {
-            zoom(1.1);
-          } else if (event.key === "Escape") {
-            selectedRef.current = null;
-            onSelect(null);
-          }
-        }}
+        onKeyDown={onKeyDown}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -1645,84 +1920,15 @@ export default function SkyImmersiveView({
           className="pointer-events-none absolute inset-0 h-full w-full"
         />
 
-        <div className="pointer-events-none absolute top-12 left-3 flex max-w-[60%] flex-col gap-1">
-          <span className="w-fit rounded-full bg-base-100/65 px-2.5 py-1 text-xs font-medium tracking-wide text-base-content/90 backdrop-blur">
-            {sensorStatusText}
-          </span>
-          {webglError && (
-            <span className="w-fit rounded-full bg-warning/15 px-2.5 py-1 text-xs font-medium text-warning backdrop-blur">
-              WebGL2 unavailable: labels only
-            </span>
-          )}
-        </div>
-
-        <div
-          className="absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-center gap-2 p-3 pr-14"
-          onPointerDown={(event) => event.stopPropagation()}
-          onPointerUp={(event) => event.stopPropagation()}
-        >
-          <button
-            type="button"
-            aria-pressed={compassOn}
-            onClick={() => {
-              if (orientation.active) orientation.stop();
-              else void orientation.start();
-            }}
-            disabled={
-              orientation.status === "unsupported" ||
-              orientation.status === "insecure" ||
-              orientation.status === "requesting"
-            }
-            className={`pointer-events-auto inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium backdrop-blur transition-colors disabled:opacity-40 ${
-              compassOn
-                ? "border-accent/60 bg-accent/10 text-accent"
-                : "border-base-content/20 bg-base-200/80 text-base-content hover:bg-base-300"
-            }`}
-          >
-            <Compass className="h-3.5 w-3.5" />
-            {orientation.status === "requesting"
-              ? "Requesting…"
-              : orientation.status === "insecure"
-                ? "HTTPS required"
-                : compassOn
-                  ? "Compass on"
-                  : "Use compass"}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => zoom(1.2)}
-            aria-label="Zoom out"
-            className="pointer-events-auto inline-flex h-7 w-7 items-center justify-center rounded-full border border-base-content/20 bg-base-200/80 text-base-content backdrop-blur transition-colors hover:bg-base-300"
-          >
-            <ZoomOut className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => zoom(0.8)}
-            aria-label="Zoom in"
-            className="pointer-events-auto inline-flex h-7 w-7 items-center justify-center rounded-full border border-base-content/20 bg-base-200/80 text-base-content backdrop-blur transition-colors hover:bg-base-300"
-          >
-            <ZoomIn className="h-3.5 w-3.5" />
-          </button>
-
-          <button
-            type="button"
-            onClick={reset}
-            aria-label="Reset view"
-            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-base-content/20 bg-base-200/80 px-3 py-1.5 text-xs font-medium text-base-content backdrop-blur transition-colors hover:bg-base-300"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            Reset
-          </button>
-        </div>
-
-        {onToggleFullscreen && (
-          <SkyFullscreenButton
-            active={fullscreen}
-            onToggle={onToggleFullscreen}
-          />
-        )}
+        <ImmersiveHud
+          statusText={sensorStatusText}
+          webglError={webglError}
+          orientation={orientation}
+          zoom={zoom}
+          reset={reset}
+          fullscreen={fullscreen}
+          onToggleFullscreen={onToggleFullscreen}
+        />
       </div>
 
       {!fullscreen && (

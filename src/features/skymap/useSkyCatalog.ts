@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import useSWR from "swr";
+import { fetcher } from "@/utils/api/apiDataFetcher";
 import type {
   SkyConstellation,
   SkyDso,
@@ -16,6 +17,27 @@ interface SkyCatalog {
   loading: boolean;
   error: string | null;
 }
+
+interface CatalogData {
+  bright: SkyStar[];
+  dso: SkyDso[];
+  constellations: SkyConstellation[];
+  showers: SkyShower[];
+}
+
+const BASE = import.meta.env.BASE_URL;
+const CATALOG_KEY = [
+  `${BASE}data/skymap/stars.bright.json`,
+  `${BASE}data/skymap/dso.json`,
+  `${BASE}data/skymap/constellations.json`,
+  `${BASE}data/skymap/objects.json`,
+] as const;
+
+const STATIC_OPTIONS = {
+  revalidateOnFocus: false,
+  revalidateOnReconnect: false,
+  dedupingInterval: 3600_000,
+} as const;
 
 function showersFromRegistry(registry: SkyObjectRegistry): SkyShower[] {
   const showers: SkyShower[] = [];
@@ -43,75 +65,44 @@ function showersFromRegistry(registry: SkyObjectRegistry): SkyShower[] {
   return showers.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export default function useSkyCatalog(): SkyCatalog {
-  const [bright, setBright] = useState<SkyStar[]>([]);
-  const [full, setFull] = useState<SkyStar[] | null>(null);
-  const [dso, setDso] = useState<SkyDso[]>([]);
-  const [constellations, setConstellations] = useState<SkyConstellation[]>([]);
-  const [showers, setShowers] = useState<SkyShower[]>([]);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      try {
-        const [b, d, c, o] = await Promise.all([
-          fetch(
-            `${import.meta.env.BASE_URL}data/skymap/stars.bright.json`,
-          ).then((r) => {
-            if (!r.ok) throw new Error(`stars.bright ${r.status}`);
-            return r.json();
-          }),
-          fetch(`${import.meta.env.BASE_URL}data/skymap/dso.json`).then((r) => {
-            if (!r.ok) throw new Error(`dso ${r.status}`);
-            return r.json();
-          }),
-          fetch(
-            `${import.meta.env.BASE_URL}data/skymap/constellations.json`,
-          ).then((r) => {
-            if (!r.ok) throw new Error(`constellations ${r.status}`);
-            return r.json();
-          }),
-          fetch(`${import.meta.env.BASE_URL}data/skymap/objects.json`).then(
-            (r) => {
-              if (!r.ok) throw new Error(`objects ${r.status}`);
-              return r.json();
-            },
-          ),
-        ]);
-        if (cancelled) return;
-        setBright(b as SkyStar[]);
-        setDso(d as SkyDso[]);
-        setConstellations(
-          (c as { constellations: SkyConstellation[] }).constellations ?? [],
-        );
-        setShowers(showersFromRegistry(o as SkyObjectRegistry));
-        // Stream the full catalog after first paint (tiered loading).
-        fetch(`${import.meta.env.BASE_URL}data/skymap/stars.full.json`)
-          .then((r) => (r.ok ? r.json() : null))
-          .then((f) => {
-            if (!cancelled && f) setFull(f as SkyStar[]);
-          })
-          .catch(() => undefined);
-      } catch (e) {
-        if (!cancelled)
-          setError(e instanceof Error ? e.message : "catalog load failed");
-      }
-    }
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
+async function loadCatalog(): Promise<CatalogData> {
+  const [brightUrl, dsoUrl, constellationsUrl, objectsUrl] = CATALOG_KEY;
+  const [b, d, c, o] = await Promise.all([
+    fetcher(brightUrl),
+    fetcher(dsoUrl),
+    fetcher(constellationsUrl),
+    fetcher(objectsUrl),
+  ]);
   return {
-    bright,
-    full,
-    dso,
-    constellations,
-    showers,
-    loading: bright.length === 0 && !error,
-    error,
+    bright: b as SkyStar[],
+    dso: d as SkyDso[],
+    constellations:
+      (c as { constellations: SkyConstellation[] }).constellations ?? [],
+    showers: showersFromRegistry(o as SkyObjectRegistry),
   };
 }
 
+export default function useSkyCatalog(): SkyCatalog {
+  const { data, error } = useSWR<CatalogData>(
+    CATALOG_KEY,
+    loadCatalog,
+    STATIC_OPTIONS,
+  );
+
+  // Stream the full catalog after the bright tier resolves (tiered loading).
+  const { data: full } = useSWR(
+    data ? `${BASE}data/skymap/stars.full.json` : null,
+    fetcher,
+    STATIC_OPTIONS,
+  );
+
+  return {
+    bright: data?.bright ?? [],
+    full: (full as SkyStar[] | undefined) ?? null,
+    dso: data?.dso ?? [],
+    constellations: data?.constellations ?? [],
+    showers: data?.showers ?? [],
+    loading: !data && !error,
+    error: error ? (error as Error).message : null,
+  };
+}

@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import useDailyForecast from "@/hooks/weather/useDailyForecast";
 import useCurrentWeather from "@/hooks/weather/useCurrentWeather";
 import useHourlyForecast from "@/hooks/weather/useHourlyForecast";
@@ -79,13 +79,26 @@ export default function usePushAlerts(latitude: number, longitude: number, timez
     else request();
   }, [enabled, request, disable]);
 
+  // Intl constructors are expensive; build one per timezone instead of on
+  // every alert check.
+  const todayFormatter = useMemo(
+    () =>
+      new Intl.DateTimeFormat("en-CA", {
+        timeZone: timezone ?? "UTC",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }),
+    [timezone],
+  );
+
   // Check alerts when data changes and when enabled · thresholds mirror in-app severe levels
   useEffect(() => {
     if (!enabled || !canNotify()) return;
     if (!daily?.daily) return;
 
     const tz = timezone ?? "UTC";
-    const todayStr = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const todayStr = todayFormatter.format(new Date());
     const idx = daily.daily.time.indexOf(todayStr);
     const i = idx >= 0 ? idx : 1;
     const prob = daily.daily.precipitationProbabilityMax?.[i] ?? 0;
@@ -188,7 +201,7 @@ export default function usePushAlerts(latitude: number, longitude: number, timez
       showNotification("Thunderstorm now", "Thunderstorm activity detected near you.", `current-storm-${todayStr}`);
       markNotified(`current-storm-${todayStr}`);
     }
-  }, [enabled, daily, current, hourlyData, aqiData, timezone]);
+  }, [enabled, daily, current, hourlyData, aqiData, timezone, todayFormatter]);
 
   // Meteor shower peaks within 2 days
   useEffect(() => {

@@ -1,5 +1,5 @@
 import useDailyForecast from "@/hooks/weather/useDailyForecast";
-import { useContext } from "react";
+import { useContext, useMemo } from "react";
 import { LocationContext } from "@/context/LocationContext";
 import { weatherImageMap } from "@/utils/maps/weatherImageMap";
 import { ResultType } from "@/schema/location";
@@ -42,14 +42,22 @@ export default function WeeklyForecast() {
 
   // ── Helpers ───────────────────────────────────────────────
 
+  // Intl constructors are expensive; keep one per timezone and format the
+  // current date on each render so the value still rolls over at midnight.
+  const tz = location.timezone ?? "UTC";
+  const todayFormatter = useMemo(
+    () =>
+      new Intl.DateTimeFormat("en-CA", {
+        timeZone: tz,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }),
+    [tz],
+  );
+  const todayStr = todayFormatter.format(new Date());
+
   const getWeekDay = (someDay: string) => {
-    const tz = location.timezone ?? "UTC";
-    const todayStr = new Intl.DateTimeFormat("en-CA", {
-      timeZone: tz,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(new Date());
     const dateStr = getDateOnlyFromISO(someDay);
 
     const todayDate = new Date(todayStr + "T00:00:00Z");

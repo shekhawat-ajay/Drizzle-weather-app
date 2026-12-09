@@ -13,8 +13,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     return "weather";
   }, [pathname]);
 
+  const value = useMemo(() => ({ theme }), [theme]);
+
   return (
-    <ThemeContext.Provider value={{ theme }}>
+    <ThemeContext.Provider value={value}>
       <div data-app-theme={theme}>{children}</div>
     </ThemeContext.Provider>
   );
@@ -23,5 +25,3 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 export function useAppTheme() {
   return useContext(ThemeContext);
 }
-
-export default ThemeContext;
