@@ -20,7 +20,9 @@ export default function useCombinedForecast(latitude: number, longitude: number)
       refreshInterval: 5 * 60_000,
       refreshWhenHidden: false,
       refreshWhenOffline: false,
-      keepPreviousData: true,
+      // No `keepPreviousData`: this key is a location, so a new location must not
+      // render the previous city's forecast while it loads. A refresh of the same
+      // key keeps its data; only a key change starts from nothing.
     },
   );
 

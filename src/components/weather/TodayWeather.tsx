@@ -122,8 +122,16 @@ export default function TodaysForecast() {
       )}
 
       {isLoading && (
-        <div className="absolute inset-0">
-          <div className="skeleton h-full w-full rounded-box"></div>
+        <div className="card-body min-h-[634px] p-5 md:min-h-[236px]">
+          <div className="mb-4 flex items-baseline justify-between">
+            <div className="skeleton h-5 w-40 rounded" />
+            <div className="skeleton h-4 w-24 rounded" />
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-8">
+            {Array.from({ length: 8 }, (_, tile) => (
+              <div key={tile} className="skeleton h-[124px] rounded-lg" />
+            ))}
+          </div>
         </div>
       )}
 

@@ -228,7 +228,14 @@ data-app-theme="astronomy"   → graphite / steel / amber
   information is body text, not an alert.
 
 ### 4.9 Loading and empty states
-- Use `skeleton` blocks that match the final layout's dimensions.
+- Loading states are built from daisyUI `skeleton` blocks, written inline at the call
+  site and shaped like the content they replace: the same rows, tiles and columns.
+  Do not wrap them in a custom skeleton component or a one-size-fits-all shape.
+- A card's loading state is drawn in flow, in place of its body, and reserves that
+  card's real height at each breakpoint. Never paint a skeleton as an overlay on top
+  of content that is still on screen.
+- A new location starts from nothing: no data hook may hand the previous location's
+  numbers to a card or an alert while the new one loads.
 - Empty states: one sentence of cause + one `btn` action. No illustration required.
 - Never show `0` or `--` without a label explaining what is missing.
 
@@ -308,6 +315,21 @@ Rules:
   The existing reduced-motion rules are correct; new motion must extend them.
 - No animation may run on data the user is reading (counters, charts) unless it is
   under 300ms and non-blocking.
+
+### 8.1 Route loading and switching
+- Every route paints its shell and skeleton in the first frame after navigation.
+  No route blocks the commit on synchronous compute.
+- The astronomy engine runs in a worker, so eclipse, rise/set and distance scans
+  never execute on the main thread. The route keeps its hero skeleton until the
+  engine returns both data sets, and the worker stays warm for the session.
+- Weather cards reserve their own height while loading and swap in place. A location
+  change shows skeletons, never the previous location's numbers or alerts.
+- A page switch commits on the click and gets one opacity entrance, 180ms, on the
+  route content. Astronomy sub-tabs do not animate. No slide, no stagger, and no
+  snapshot API standing between the click and the new page.
+- The alert row fades in as one group when its contents change; a removed row
+  reflows immediately.
+- `prefers-reduced-motion`: positional motion drops to opacity only.
 
 ---
 
@@ -475,5 +497,10 @@ Before merging any UI change:
 - [ ] Tap targets ≥44px on mobile; icon buttons have `aria-label`.
 - [ ] Renders correctly in both `mytheme` and `[data-app-theme="astronomy"]`.
 - [ ] `prefers-reduced-motion` path still communicates state.
+- [ ] A loading state never paints a skeleton over real content, and a location
+      change never shows the previous location's data.
+- [ ] Skeletons are daisyUI `skeleton` blocks inlined at the call site, not a custom
+      component or a shape that differs from the content it replaces.
+- [ ] Astronomy compute runs off the main thread; the page switch has no long task.
 - [ ] Visual check at 390px, 768px, and 1280px: no new low-contrast, nested-card,
       or undersized-text findings.

@@ -20,7 +20,8 @@ export default function useAQI(latitude: number, longitude: number) {
       refreshInterval: 10 * 60_000,
       refreshWhenHidden: false,
       refreshWhenOffline: false,
-      keepPreviousData: true,
+      // Same rule as the forecast hooks: the key is a location, so switching
+      // location must not show the previous city's air quality.
     },
   );
 

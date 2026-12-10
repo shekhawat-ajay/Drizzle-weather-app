@@ -352,8 +352,42 @@ export default function AirQuality() {
       )}
 
       {isLoading && (
-        <div className="absolute inset-0">
-          <div className="skeleton h-full w-full rounded-box"></div>
+        <div className="card-body min-h-[799px] p-5 md:min-h-[658px] xl:min-h-[494px]">
+          <div className="mb-4 flex items-baseline justify-between">
+            <div className="skeleton h-5 w-32 rounded" />
+            <div className="skeleton h-3 w-20 rounded" />
+          </div>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <div className="flex flex-col gap-4">
+              <div className="grid grid-cols-3 divide-x divide-base-content/10">
+                {Array.from({ length: 3 }, (_, index) => (
+                  <div key={index} className="flex flex-col items-center gap-2 py-4">
+                    <div className="skeleton h-3 w-12 rounded" />
+                    <div className="skeleton h-8 w-14 rounded" />
+                    <div className="skeleton h-3 w-16 rounded" />
+                  </div>
+                ))}
+              </div>
+              <div className="skeleton h-5 w-40 rounded" />
+            </div>
+            <div className="flex flex-col gap-3">
+              {Array.from({ length: 6 }, (_, row) => (
+                <div key={row} className="flex items-center justify-between gap-3 py-2">
+                  <div className="skeleton h-4 w-24 rounded" />
+                  <div className="skeleton h-4 w-16 rounded" />
+                  <div className="skeleton h-4 w-16 rounded" />
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="mt-6">
+            <div className="mb-2 flex items-center gap-3">
+              <div className="skeleton h-3 w-28 rounded" />
+              <div className="skeleton h-3 w-10 rounded" />
+              <div className="skeleton h-3 w-10 rounded" />
+            </div>
+            <div className="skeleton h-[90px] w-full rounded-field" />
+          </div>
         </div>
       )}
 

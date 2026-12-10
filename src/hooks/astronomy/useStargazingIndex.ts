@@ -15,10 +15,10 @@ export default function useStargazingIndex(
   latitude: number,
   longitude: number,
   timezone: string | undefined,
-  moonIllumination: number,
+  moonIllumination: number | null | undefined,
   liveSunAlt: number | null | undefined,
   liveMoonAlt: number | null | undefined,
-  sunUpNow: boolean,
+  sunUpNow: boolean | undefined,
 ): StargazingResult | null {
   const tz = timezone ?? "UTC";
   const { data } = useHourlyForecast(latitude, longitude);
@@ -26,7 +26,7 @@ export default function useStargazingIndex(
   return useMemo(() => {
     const hourly = data?.hourly;
     const minutely15 = data?.minutely15;
-    if (!hourly) return null;
+    if (!hourly || moonIllumination == null) return null;
 
     const nowMs = getNowAsUTC(tz);
     let idx = -1;
@@ -62,7 +62,7 @@ export default function useStargazingIndex(
       precipProb,
       temperature: hourly.temperature2M[idx]!,
       dewPoint: hourly.dewPoint2M[idx]!,
-      isDay: sunUpNow,
+      isDay: sunUpNow ?? false,
       moonIllumination,
       moonAltitudeDeg: liveMoonAlt ?? null,
       sunAltitudeDeg: liveSunAlt ?? null,

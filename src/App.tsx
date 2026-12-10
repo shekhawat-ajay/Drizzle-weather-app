@@ -1,5 +1,5 @@
-import { use, useEffect, useState, Suspense, useMemo, type ComponentType } from "react";
-import { Routes, Route, Navigate } from "react-router";
+import { use, useEffect, useRef, useState, Suspense, useMemo, type ComponentType } from "react";
+import { Routes, Route, Navigate, useLocation } from "react-router";
 import { ThemeProvider, useAppTheme } from "@/context/ThemeContext";
 import { UnitsProvider, useUnits } from "@/context/UnitsContext";
 import SearchBox from "@/components/SearchBox";
@@ -71,16 +71,13 @@ function AsyncRoute({ name }: { name: PageName }) {
 }
 
 function PageFallback() {
+  // A route shell, not a whole page: real content grows into place after its
+  // module loads, so over-promising height here only causes a collapse.
   return (
     <div className="grid grid-cols-12 gap-4">
-      {/* Hero */}
-      <div className="rounded-box skeleton col-span-12 h-32 opacity-60" />
-      {/* Sub-nav */}
-      <div className="rounded-field skeleton col-span-12 h-10 opacity-40" />
-      {/* Content cards */}
+      <div className="rounded-box skeleton col-span-12 h-40 opacity-60" />
+      <div className="rounded-field skeleton col-span-12 h-12 opacity-40" />
       <div className="rounded-box skeleton col-span-12 h-64 opacity-50" />
-      <div className="rounded-box skeleton col-span-12 h-48 opacity-50 md:col-span-6" />
-      <div className="rounded-box skeleton col-span-12 h-48 opacity-50 md:col-span-6" />
     </div>
   );
 }
@@ -227,26 +224,7 @@ function App() {
               <SearchRow />
               <FavoritesBar />
               <main id="main-content" tabIndex={-1}>
-                <ErrorBoundary>
-                  <Suspense fallback={<PageFallback />}>
-                    <Routes>
-                      <Route path="/" element={<AsyncRoute name="weather" />} />
-                      <Route path="/compare" element={<AsyncRoute name="compare" />} />
-                      <Route path="/astronomy" element={<AsyncRoute name="astronomy" />}>
-                        <Route index element={<Navigate to="overview" replace />} />
-                        <Route path="overview" element={<AsyncRoute name="overview" />} />
-                        <Route path="upcoming" element={<AsyncRoute name="upcoming" />} />
-                        <Route path="skymap" element={<AsyncRoute name="skymap" />} />
-                        <Route path="sun" element={<AsyncRoute name="sun" />} />
-                        <Route path="moon" element={<AsyncRoute name="moon" />} />
-                        <Route path="iss" element={<AsyncRoute name="iss" />} />
-                        <Route path=":planet" element={<AsyncRoute name="planet" />} />
-                      </Route>
-                      <Route path="/404" element={<AsyncRoute name="notFound" />} />
-                      <Route path="*" element={<AsyncRoute name="notFound" />} />
-                    </Routes>
-                  </Suspense>
-                </ErrorBoundary>
+                <RouteContent />
               </main>
               <Footer />
             </div>
@@ -254,6 +232,53 @@ function App() {
         </ThemeProvider>
       </FavoritesProvider>
     </LocationContext.Provider>
+  );
+}
+
+/**
+ * Weather ↔ Astronomy is a page swap, so it gets one opacity entrance. A new key
+ * per page restarts that entrance; switching astronomy sub-tabs keeps the key and
+ * does not animate, because tab content is read, not waited on. The first load is
+ * left alone — the shell already fades in, and doubling that only delays it.
+ */
+function RouteContent() {
+  const { pathname } = useLocation();
+  const page = pathname.startsWith("/astronomy")
+    ? "astronomy"
+    : pathname.startsWith("/compare")
+      ? "compare"
+      : "weather";
+
+  const [switched, setSwitched] = useState(false);
+  const previousPage = useRef(page);
+  if (previousPage.current !== page) {
+    previousPage.current = page;
+    setSwitched(true);
+  }
+
+  return (
+    <div key={page} className={switched ? "animate-route-enter" : undefined}>
+      <ErrorBoundary>
+        <Suspense fallback={<PageFallback />}>
+          <Routes>
+            <Route path="/" element={<AsyncRoute name="weather" />} />
+            <Route path="/compare" element={<AsyncRoute name="compare" />} />
+            <Route path="/astronomy" element={<AsyncRoute name="astronomy" />}>
+              <Route index element={<Navigate to="overview" replace />} />
+              <Route path="overview" element={<AsyncRoute name="overview" />} />
+              <Route path="upcoming" element={<AsyncRoute name="upcoming" />} />
+              <Route path="skymap" element={<AsyncRoute name="skymap" />} />
+              <Route path="sun" element={<AsyncRoute name="sun" />} />
+              <Route path="moon" element={<AsyncRoute name="moon" />} />
+              <Route path="iss" element={<AsyncRoute name="iss" />} />
+              <Route path=":planet" element={<AsyncRoute name="planet" />} />
+            </Route>
+            <Route path="/404" element={<AsyncRoute name="notFound" />} />
+            <Route path="*" element={<AsyncRoute name="notFound" />} />
+          </Routes>
+        </Suspense>
+      </ErrorBoundary>
+    </div>
   );
 }
 

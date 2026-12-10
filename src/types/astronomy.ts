@@ -196,6 +196,26 @@ export interface AstronomyData {
   upcomingEclipses: EclipseEvent[];
 }
 
+/**
+ * The two astronomy engine tiers, split so they can be computed off the main
+ * thread and combined later. Everything here is structured-cloneable.
+ */
+export type AstronomyStatic = Pick<
+  AstronomyData,
+  | "sun"
+  | "moon"
+  | "distanceExtremes"
+  | "lunarEclipseInfo"
+  | "supermoonInfo"
+  | "nextSeason"
+  | "upcomingEclipses"
+>;
+
+export type AstronomyPositions = Pick<
+  AstronomyData,
+  "sunPosition" | "moonPosition" | "planets" | "nextRiseSet" | "fullMoonCycle"
+>;
+
 export interface SunPositionData {
   /** Current altitude in degrees (negative = below horizon) */
   altitude: number;

@@ -491,8 +491,17 @@ export default function HourlyForecast() {
       )}
 
       {isLoading && (
-        <div className="absolute inset-0">
-          <div className="skeleton h-full w-full rounded-box"></div>
+        <div className="card-body min-h-[412px] p-5">
+          <div className="mb-4 flex items-baseline justify-between gap-3">
+            <div className="skeleton h-5 w-52 rounded" />
+            <div className="skeleton hidden h-3 w-16 rounded sm:block" />
+          </div>
+          <div className="skeleton mb-4 h-[140px] w-full rounded-field" />
+          <div className="flex gap-3 overflow-hidden pb-2">
+            {Array.from({ length: 8 }, (_, card) => (
+              <div key={card} className="skeleton h-[144px] min-w-[110px] shrink-0 rounded-field" />
+            ))}
+          </div>
         </div>
       )}
 

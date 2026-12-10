@@ -314,8 +314,24 @@ export default function CurrentWeather() {
         </div>
       ) : null}
       {isLoading ? (
-        <div className="absolute inset-0">
-          <div className="skeleton h-full w-full"></div>
+        <div className="card-body min-h-[596px] grid items-center gap-6 p-5 sm:p-6 md:min-h-[290px] md:grid-cols-12 xl:min-h-[278px]">
+          <div className="col-span-1 flex flex-col items-center gap-2 md:col-span-4 md:items-start">
+            <div className="skeleton h-3 w-28 rounded" />
+            <div className="skeleton h-8 w-40 rounded" />
+            <div className="skeleton h-3 w-24 rounded" />
+            <div className="skeleton mt-2 h-3 w-32 rounded" />
+          </div>
+          <div className="col-span-1 flex flex-col items-center gap-3 md:col-span-4">
+            <div className="skeleton size-24 rounded-full sm:size-28" />
+            <div className="skeleton h-3 w-24 rounded" />
+            <div className="skeleton h-12 w-24 rounded" />
+            <div className="skeleton h-3 w-28 rounded" />
+          </div>
+          <div className="col-span-1 grid grid-cols-3 gap-2.5 sm:gap-3 md:col-span-4">
+            {Array.from({ length: 6 }, (_, tile) => (
+              <div key={tile} className="skeleton rounded-field h-24" />
+            ))}
+          </div>
         </div>
       ) : (
         <div className="card-body grid items-center gap-6 p-5 sm:p-6 md:grid-cols-12">

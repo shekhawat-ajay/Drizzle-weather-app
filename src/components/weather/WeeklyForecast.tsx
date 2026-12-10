@@ -90,8 +90,16 @@ export default function WeeklyForecast() {
       )}
 
       {isLoading && (
-        <div className="absolute inset-0">
-          <div className="skeleton h-full w-full rounded-box"></div>
+        <div className="card-body min-h-[350px] p-5">
+          <div className="mb-4 flex items-center justify-between">
+            <div className="skeleton h-5 w-40 rounded" />
+            <div className="skeleton hidden h-3 w-16 rounded sm:block" />
+          </div>
+          <div className="flex gap-3 overflow-hidden px-2 pb-4 pt-2">
+            {Array.from({ length: 8 }, (_, day) => (
+              <div key={day} className="skeleton h-[212px] min-w-[140px] shrink-0 rounded-field" />
+            ))}
+          </div>
         </div>
       )}
 

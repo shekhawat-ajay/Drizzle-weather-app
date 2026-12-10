@@ -1,7 +1,4 @@
-import { useContext, lazy, Suspense } from "react";
-import { LocationContext } from "@/context/LocationContext";
-import type { ResultType } from "@/schema/location";
-import useCombinedForecast from "@/hooks/weather/useCombinedForecast";
+import { lazy, Suspense } from "react";
 import CurrentWeather from "@/components/weather/CurrentWeather";
 import HourlyForecast from "@/components/weather/HourlyForecast";
 import TodaysForecast from "@/components/weather/TodayWeather";
@@ -11,27 +8,7 @@ import WeatherAlerts from "@/components/weather/WeatherAlerts";
 
 const LocationMap = lazy(() => import("@/components/weather/LocationMap"));
 
-function WeatherSkeleton() {
-  return (
-    <div className="grid grid-cols-12 gap-4">
-      <div className="rounded-box skeleton col-span-12 h-48" />
-      <div className="rounded-box skeleton col-span-12 h-56" />
-      <div className="rounded-box skeleton col-span-12 h-40" />
-      <div className="rounded-box skeleton col-span-12 h-64" />
-      <div className="rounded-box skeleton col-span-12 h-48" />
-      <div className="rounded-box skeleton col-span-12 h-[350px]" />
-    </div>
-  );
-}
-
 export default function WeatherPage() {
-  const { location } = useContext(LocationContext) as unknown as { location: ResultType };
-  const { isLoading, data } = useCombinedForecast(location.latitude, location.longitude);
-
-  if (isLoading && !data) {
-    return <WeatherSkeleton />;
-  }
-
   return (
     <div className="grid grid-cols-12 gap-4">
       <div className="col-span-12">
@@ -53,7 +30,7 @@ export default function WeatherPage() {
         <WeeklyForecast />
       </div>
       <div className="col-span-12">
-        <Suspense fallback={<div className="rounded-box skeleton h-[350px]" />}>
+        <Suspense fallback={<div className="rounded-box skeleton h-[392px]" />}>
           <LocationMap />
         </Suspense>
       </div>

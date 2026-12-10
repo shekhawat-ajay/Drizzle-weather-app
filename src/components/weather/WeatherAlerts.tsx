@@ -659,9 +659,13 @@ export default function WeatherAlerts() {
   if (alerts.length === 0) return null;
 
   const isSingle = alerts.length === 1;
+  // One fade per alert set: the new key restarts the container entrance when the
+  // contents change, and the row reflows at once, without staggering the cards.
+  const signature = alerts.map((alert) => alert.text).join("|");
 
   return (
     <div
+      key={signature}
       className={cn(
         "animate-fade-in grid w-full gap-2.5",
         isSingle

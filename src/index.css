@@ -148,6 +148,19 @@
   }
 }
 
+/* Route page switch: one opacity-only entrance, no positional motion. The route
+   is committed on the click, so the new page is on screen at once; this only
+   softens the swap. */
+@keyframes route-enter {
+  from {
+    opacity: 0;
+  }
+}
+
+.animate-route-enter {
+  animation: route-enter 180ms ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* Opacity-only entrance — no positional motion */
   .animate-fade-in {

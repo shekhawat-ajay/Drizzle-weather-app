@@ -44,6 +44,11 @@ export default defineConfig({
 
   },
 
+  /* Astronomy compute runs in a module worker (see src/workers). */
+  worker: {
+    format: "es",
+  },
+
   /* Preview optimizations */
   preview: {
     port: 4173,

@@ -3,7 +3,7 @@ import { Outlet } from "react-router";
 import { LocationContext } from "@/context/LocationContext";
 import { ResultType } from "@/schema/location";
 import useAstronomy from "@/hooks/astronomy/useAstronomy";
-import useCelestial from "@/hooks/astronomy/useCelestial";
+import useAstronomyEngine from "@/hooks/astronomy/useAstronomyEngine";
 import useStargazingIndex from "@/hooks/astronomy/useStargazingIndex";
 import useElevation from "@/hooks/useElevation";
 import useHourlyForecast from "@/hooks/weather/useHourlyForecast";
@@ -25,6 +25,49 @@ export interface AstronomyOutletContext {
   liveStargazing: StargazingResult | null;
 }
 
+function AstronomySkeleton() {
+  return (
+    <div className="space-y-4" aria-busy="true">
+      <p className="sr-only">Loading astronomy…</p>
+
+      {/* Mirrors AstroHero: title block on the left, verdict block on the right. */}
+      <div
+        className="card border-base-content/10 bg-base-200 border"
+        aria-hidden="true"
+      >
+        <div className="card-body gap-6 p-5 sm:p-6 md:flex-row md:items-center md:justify-between">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2.5">
+              <div className="skeleton size-6 rounded-full" />
+              <div className="skeleton h-7 w-36 rounded" />
+            </div>
+            <div className="skeleton mt-3 h-4 w-40 rounded" />
+            <div className="skeleton mt-2 h-3 w-52 rounded" />
+          </div>
+
+          <div className="border-base-content/10 mt-1 w-full border-t pt-5 md:mt-0 md:w-56 md:border-t-0 md:border-l md:pt-0 md:pl-6">
+            <div className="skeleton h-3 w-24 rounded" />
+            <div className="skeleton mt-2 h-8 w-28 rounded" />
+            <div className="skeleton mt-2 h-4 w-full rounded" />
+            <div className="mt-3 flex gap-1.5">
+              <div className="skeleton h-5 w-16 rounded-full" />
+              <div className="skeleton h-5 w-16 rounded-full" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Mirrors CelestialNav's tab bar. */}
+      <div className="skeleton rounded-field h-12" aria-hidden="true" />
+    </div>
+  );
+}
+
+/**
+ * The astronomy engine runs in a worker, so the shell paints immediately and the
+ * main thread stays free while the year-scan work happens. This component holds
+ * the skeleton until the engine returns both data sets.
+ */
 export default function AstronomyPage() {
   const { location } = use(LocationContext) as unknown as {
     location: ResultType;
@@ -52,25 +95,28 @@ export default function AstronomyPage() {
   const { elevation } = useElevation(location.latitude, location.longitude);
   const elevationM = elevation ?? 0;
 
-  const astronomyData = useAstronomy(
+  const { staticData, positions, celestial } = useAstronomyEngine(
     location.latitude,
     location.longitude,
-    location.timezone,
-    cloudCover,
+    tz,
     elevationM
   );
 
-  const celestialData = useCelestial(location.latitude, location.longitude, elevationM);
+  const astronomyData = useAstronomy(staticData, positions, cloudCover);
 
   const liveStargazing = useStargazingIndex(
     location.latitude,
     location.longitude,
     tz,
-    astronomyData.moon.illuminationFraction,
-    astronomyData.sunPosition.altitude,
-    astronomyData.moonPosition.altitude,
-    astronomyData.sunPosition.isAboveHorizon,
+    astronomyData?.moon.illuminationFraction,
+    astronomyData?.sunPosition.altitude,
+    astronomyData?.moonPosition.altitude,
+    astronomyData?.sunPosition.isAboveHorizon,
   );
+
+  if (!astronomyData || !celestial) {
+    return <AstronomySkeleton />;
+  }
 
   const contextValue: AstronomyOutletContext = {
     location,
@@ -78,7 +124,7 @@ export default function AstronomyPage() {
     cloudCover,
     elevationM,
     astronomyData,
-    celestialData,
+    celestialData: celestial,
     liveStargazing,
   };
 
@@ -91,10 +137,10 @@ export default function AstronomyPage() {
         isDaytime={astronomyData.sunPosition.isAboveHorizon}
       />
 
-      {/* ── Tabs Navigation ── */}
+      {/* Tabs navigation */}
       <CelestialNav />
 
-      {/* ── Subpage Content ── */}
+      {/* Subpage content */}
       <div>
         <Outlet context={contextValue} />
       </div>
