@@ -1,9 +1,11 @@
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { NavLink, useLocation } from "react-router";
 import CelestialIcon from "@/components/astronomy/CelestialIcon";
 
 const PRIMARY = [
   { name: "Overview", path: "/astronomy/overview" },
+  { name: "Upcoming", path: "/astronomy/upcoming" },
   { name: "Sky Map", path: "/astronomy/skymap" },
   { name: "Sun", path: "/astronomy/sun" },
   { name: "Moon", path: "/astronomy/moon" },
@@ -28,6 +30,31 @@ function tabClass({ isActive }: { isActive: boolean }) {
 export default function CelestialNav() {
   const { pathname } = useLocation();
   const planetsActive = PLANETS.some((planet) => pathname === planet.path);
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  const previousPath = useRef(pathname);
+  const [planetsOpen, setPlanetsOpen] = useState(false);
+
+  // A route change should dismiss the disclosure and move focus to the new
+  // page heading, never leave focus stranded inside a popup.
+  useEffect(() => {
+    if (previousPath.current === pathname) return;
+    previousPath.current = pathname;
+    setPlanetsOpen(false);
+    detailsRef.current?.removeAttribute("open");
+    document.getElementById("astronomy-heading")?.focus();
+  }, [pathname]);
+
+  // Clicking elsewhere closes the popup; selecting a planet is handled above.
+  useEffect(() => {
+    if (!planetsOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!detailsRef.current?.contains(event.target as Node)) {
+        setPlanetsOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [planetsOpen]);
 
   return (
     <nav
@@ -46,18 +73,36 @@ export default function CelestialNav() {
         </NavLink>
       ))}
 
-      <div className="dropdown">
-        <button
-          type="button"
-          tabIndex={0}
-          aria-haspopup="menu"
-          className={`tab min-h-11 gap-1.5 ${planetsActive ? "tab-active" : ""}`}
+      <details
+        ref={detailsRef}
+        open={planetsOpen}
+        onToggle={(event) => setPlanetsOpen(event.currentTarget.open)}
+        onKeyDown={(event) => {
+          if (event.key !== "Escape" || !planetsOpen) return;
+          event.preventDefault();
+          setPlanetsOpen(false);
+          detailsRef.current?.querySelector("summary")?.focus();
+        }}
+        className="dropdown"
+      >
+        <summary
+          aria-controls="planets-menu"
+          className={`tab min-h-11 list-none gap-1.5 [&::-webkit-details-marker]:hidden ${
+            planetsActive ? "tab-active" : ""
+          }`}
         >
           <CelestialIcon name="saturn" size={14} />
           Planets
-          <ChevronDown size={12} aria-hidden="true" />
-        </button>
+          <ChevronDown
+            size={12}
+            aria-hidden="true"
+            className={`transition-transform duration-150 ${
+              planetsOpen ? "rotate-180" : ""
+            }`}
+          />
+        </summary>
         <ul
+          id="planets-menu"
           className="dropdown-content menu bg-base-200 border-base-content/10 z-[100] mt-1 w-44 rounded-box border p-2 shadow-lg"
         >
           {PLANETS.map((planet) => (
@@ -72,7 +117,7 @@ export default function CelestialNav() {
             </li>
           ))}
         </ul>
-      </div>
+      </details>
 
       <NavLink to={ISS.path} className={tabClass}>
         <CelestialIcon name={ISS.name} size={14} />

@@ -5,8 +5,12 @@ import SectionHeader from "@/components/astronomy/SectionHeader";
 import CountdownBadge from "@/components/astronomy/CountdownBadge";
 import CelestialIcon from "@/components/astronomy/CelestialIcon";
 import { fmtShortDate } from "@/utils/formatters";
+import {
+  describeEvent,
+  type PlanetaryEventKind,
+} from "@/utils/planetaryEvents";
 
-type EventKind = "Opposition" | "Conjunction" | "Max Elongation";
+type EventKind = PlanetaryEventKind;
 
 interface PlanetEvent {
   kind: EventKind;
@@ -26,34 +30,6 @@ const BODY_BY_NAME: Record<string, Body> = {
   Uranus: Body.Uranus,
   Neptune: Body.Neptune,
 };
-
-function describeEvent(
-  planet: string,
-  kind: EventKind,
-  elongation: number,
-): { description: string; viewing: string } {
-  if (kind === "Opposition") {
-    return {
-      description: `${planet} opposite the Sun: rises at sunset, visible all night high in the sky.`,
-      viewing: elongation > 170 ? "Excellent" : "Good",
-    };
-  }
-  if (kind === "Max Elongation") {
-    return {
-      description: `${planet} farthest from the Sun: best chance low near horizon at dawn/dusk.`,
-      viewing:
-        elongation >= 30
-          ? "Prominent"
-          : elongation >= 18
-            ? "Best window"
-            : "Low",
-    };
-  }
-  return {
-    description: `${planet} behind the Sun: not observable.`,
-    viewing: "Not visible",
-  };
-}
 
 function computeForPlanet(planet: string, body: Body): PlanetEvent[] {
   const now = new Date();
@@ -92,7 +68,7 @@ function computeForPlanet(planet: string, body: Body): PlanetEvent[] {
     } catch {
       /* ignore */
     }
-    const { description, viewing } = describeEvent(planet, kind, cur);
+    const { description, viewing } = describeEvent(kind, cur);
     found.push({
       kind,
       date,
@@ -156,7 +132,7 @@ export default function PlanetNextEvents({
                 key={`${ev.kind}-${ev.date.toISOString()}`}
                 className="flex min-w-0 flex-wrap items-start gap-3 px-4 py-3 sm:px-5"
               >
-                <span className="bg-primary/12 text-primary mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
+                <span className="bg-primary/10 text-primary mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
                   <CelestialIcon name={planetName} size={14} />
                 </span>
                 <div className="min-w-0 flex-1">

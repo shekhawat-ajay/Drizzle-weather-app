@@ -119,7 +119,7 @@ export default function MoonPage() {
               </p>
               <p className="text-base-content/70 mt-2 text-sm">
                 {nextFullMoon
-                  ? `Next full moon ${fmtShortDate(nextFullMoon.time)}, in ${Math.max(0, Math.round(nextFullMoon.daysFromNow))} days.`
+                  ? `Next full moon ${fmtShortDate(nextFullMoon.time)} · ${Math.max(0, Math.round(nextFullMoon.daysFromNow))} days.`
                   : "Next full moon date unavailable."}
               </p>
 
@@ -191,7 +191,7 @@ export default function MoonPage() {
             value={(distanceExtremes.nextPerigee.distanceKm / 1000).toFixed(0)}
             unit="k km"
             sub={fmtShortDate(distanceExtremes.nextPerigee.time)}
-            info="The point in the Moon's orbit closest to Earth."
+            info="Closest point in the Moon's orbit."
           >
             {distanceExtremes.nextPerigee.isClosest ? (
               <div>
@@ -209,7 +209,7 @@ export default function MoonPage() {
             value={(distanceExtremes.nextApogee.distanceKm / 1000).toFixed(0)}
             unit="k km"
             sub={fmtShortDate(distanceExtremes.nextApogee.time)}
-            info="The point in the Moon's orbit farthest from Earth."
+            info="Farthest point in the Moon's orbit."
           />
 
           {lunarEclipses.map((eclipse, i) => (

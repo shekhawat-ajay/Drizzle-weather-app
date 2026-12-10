@@ -2,7 +2,6 @@ import { use, useMemo } from "react";
 import { Body, Observer, Equator, Horizon, Illumination } from "astronomy-engine";
 import { useOutletContext } from "react-router";
 import { CalendarDays, Star, Moon, Cloud } from "lucide-react";
-import SectionHeader from "@/components/astronomy/SectionHeader";
 import { LocationContext } from "@/context/LocationContext";
 import { ResultType } from "@/schema/location";
 import type { AstronomyOutletContext } from "@/pages/AstronomyPage";
@@ -139,8 +138,8 @@ export default function SevenNightOutlook() {
       if (!prev || result.score > prev.score) {
         bestByNight.set(nightKey, {
           nightKey,
-          displayDate: fmtDateShortFromISO(hourly.time[i]!),
-          weekday: fmtWeekdayFromISO(hourly.time[i]!),
+          displayDate: fmtDateShortFromISO(nightKey),
+          weekday: fmtWeekdayFromISO(nightKey),
           bestTime: hourly.time[i]!,
           bestTs: ms,
           ts: ms,
@@ -164,54 +163,67 @@ export default function SevenNightOutlook() {
   const bestNight = nights.reduce((a, b) => (b.score > a.score ? b : a), nights[0]!);
 
   return (
-    <section className="card border border-base-content/10 bg-base-200">
-      <div className="card-body gap-3 p-5">
-        <SectionHeader
-          icon={CalendarDays}
-          label="7-night outlook: best score"
-          color="text-primary"
-        />
-
-        <div
-          className="carousel -mx-5 gap-3 px-5 pb-1"
-          role="region"
-          tabIndex={0}
-          aria-label="Best stargazing score for each of the next seven nights"
+    <div
+      role="group"
+      aria-labelledby="seven-night-outlook"
+      className="border-base-content/10 border-t pt-4"
+    >
+      <div className="mb-3 flex flex-wrap items-baseline gap-2">
+        <h4
+          id="seven-night-outlook"
+          className="text-base-content flex items-center gap-2 text-sm font-semibold"
         >
-          {nights.map((n) => {
-            const isBest = n.nightKey === bestNight.nightKey;
-            return (
-              <div
-                key={n.nightKey}
-                className={`carousel-item flex w-[132px] flex-col items-center rounded-field border px-3 py-3 text-center ${
-                  isBest
-                    ? "border-primary/40 bg-primary/10"
-                    : "border-base-content/10 bg-base-300"
-                }`}
-              >
-                <p className="text-base-content/60 text-xs">{n.weekday}</p>
-                <p className="text-base-content text-xs font-medium">{n.displayDate}</p>
-                <p className={`mt-1 font-mono text-xl font-bold ${getScoreColor(n.score)}`}>
-                  {n.score}
-                </p>
-                <p className="text-base-content/60 text-xs">{n.label}</p>
-                <p className="text-base-content mt-1 font-mono text-xs">{fmtTimeFromISO(n.bestTime)}</p>
-                <div className="text-base-content/60 mt-1.5 flex items-center gap-2 text-xs">
-                  <span className="inline-flex items-center gap-0.5"><Cloud size={10} />{n.cloud}%</span>
-                  <span className="inline-flex items-center gap-0.5"><Moon size={10} />{n.moonPct}%</span>
-                </div>
-                {isBest ? (
-                  <span className="badge badge-sm badge-primary mt-1.5 gap-1"><Star size={8} />Best</span>
-                ) : null}
-              </div>
-            );
-          })}
-        </div>
-
-        <p className="text-base-content/70 text-xs">
-          Swipe for the full week. Best dark-hour score per night, with cloud and moon at that hour.
-        </p>
+          <CalendarDays
+            size={14}
+            className="text-primary"
+            aria-hidden="true"
+          />
+          7-night outlook
+        </h4>
+        <span className="text-base-content/60 text-xs">
+          Best dark-hour score
+        </span>
       </div>
-    </section>
+
+      <div
+        className="carousel -mx-4 w-[calc(100%+2rem)] gap-3 px-4 pb-1 sm:-mx-5 sm:w-[calc(100%+2.5rem)] sm:px-5"
+        role="region"
+        tabIndex={0}
+        aria-label="Best stargazing score for each of the next seven nights"
+      >
+        {nights.map((n) => {
+          const isBest = n.nightKey === bestNight.nightKey;
+          return (
+            <div
+              key={n.nightKey}
+              className={`carousel-item flex w-[132px] flex-col items-center rounded-field border px-3 py-3 text-center ${
+                isBest
+                  ? "border-primary/40 bg-primary/10"
+                  : "border-base-content/10 bg-base-300"
+              }`}
+            >
+              <p className="text-base-content/60 text-xs">{n.weekday}</p>
+              <p className="text-base-content text-xs font-medium">{n.displayDate}</p>
+              <p className={`mt-1 font-mono text-xl font-bold ${getScoreColor(n.score)}`}>
+                {n.score}
+              </p>
+              <p className="text-base-content/60 text-xs">{n.label}</p>
+              <p className="text-base-content mt-1 font-mono text-xs">{fmtTimeFromISO(n.bestTime)}</p>
+              <div className="text-base-content/60 mt-1.5 flex items-center gap-2 text-xs">
+                <span className="inline-flex items-center gap-0.5"><Cloud size={10} />{n.cloud}%</span>
+                <span className="inline-flex items-center gap-0.5"><Moon size={10} />{n.moonPct}%</span>
+              </div>
+              {isBest ? (
+                <span className="badge badge-sm badge-primary mt-1.5 gap-1"><Star size={8} />Best</span>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+
+      <p className="text-base-content/70 mt-2 text-xs">
+        Swipe for the week. Best dark-hour score, cloud and moon each night.
+      </p>
+    </div>
   );
 }

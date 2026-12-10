@@ -5,6 +5,7 @@ import { fmtTime, fmtAzimuth, fmtDurationMs } from "@/utils/formatters";
 import {
   ArrowUp,
   ArrowDown,
+  ChevronDown,
   Compass,
   Info,
   Star,
@@ -15,16 +16,16 @@ import {
 import CelestialIcon from "@/components/astronomy/CelestialIcon";
 
 const MAG_TOOLTIP =
-  "Visual magnitude measures brightness as seen from Earth. Lower = brighter. Negative values are very bright (e.g. Venus at −4). Above +6 needs a telescope.";
+  "Brightness as seen from Earth. Lower is brighter; negative is very bright. Above +6 needs a telescope.";
 
 const ELEV_TOOLTIP =
-  "Elevation angle: the height of the object in degrees relative to your horizon. 90° is directly overhead, 0° is on the horizon, and negative values are below the horizon.";
+  "Height above the horizon in degrees. 90° is overhead, 0° is the horizon, negative is below.";
 
 const AZIMUTH_TOOLTIP =
-  "Compass direction of the object in degrees. 0° is North (0°), 90° is East (90°), 180° is South (180°), and 270° is West (270°).";
+  "Compass direction in degrees. 0° north, 90° east, 180° south, 270° west.";
 
 const VISIBILITY_TOOLTIP =
-  "Observational conditions based on angular separation (elongation) from the Sun, altitude, and twilight phases.";
+  "Conditions from elongation from the Sun, altitude, and twilight.";
 
 /** Merged data for a single row */
 interface MergedPlanet {
@@ -79,7 +80,7 @@ function mergePlanetData(
     futureTimestamp: futureSun?.ts || null,
     futureLabel: futureSun ? `in ${fmtDurationMs(futureSun.ts.getTime() - nowMs)}` : "--",
     elongation: null,
-    visibilityNote: "Our closest star. NEVER look directly without a solar filter.",
+    visibilityNote: "Nearest star. Never look directly without a solar filter.",
   };
 
   // 2. Synthesize Moon
@@ -106,7 +107,7 @@ function mergePlanetData(
     futureTimestamp: nextMoon,
     futureLabel: futureMoonLabel,
     elongation: null,
-    visibilityNote: "Visible consistently except during New Moon phases.",
+    visibilityNote: "Visible most nights except around new moon.",
   };
 
   // 3. Process Planets
@@ -236,12 +237,12 @@ export default function CelestialTable({
             {merged.map((p) => (
               <tr
                 key={p.name}
-                className="hover:bg-base-200/60 border-b border-primary/5 transition-colors"
+                className="hover:bg-base-200/40 border-b border-primary/5 transition-colors"
               >
                 {/* Body name */}
                 <td className="pl-5">
                   <div className="flex items-center gap-2">
-                    <CelestialIcon name={p.name} className="text-primary/80" size={16} />
+                    <CelestialIcon name={p.name} className="text-primary" size={16} />
                     <span className="text-base-content font-medium">
                       {p.name}
                     </span>
@@ -346,22 +347,33 @@ export default function CelestialTable({
         </table>
       </div>
 
-      {/* ── Mobile: compact definition list (hidden on desktop) ── */}
+      {/* ── Mobile: compact disclosure per body (hidden on desktop) ── */}
       <div className="divide-y divide-base-content/10 md:hidden">
         {merged.map((p) => (
-          <div key={p.name} className="py-4 first:pt-0 last:pb-0">
-            {/* Header: name + state */}
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <CelestialIcon name={p.name} className="text-primary/80" size={18} />
-                <span className="text-base-content text-base font-semibold">
+          <details
+            key={p.name}
+            className="py-3 first:pt-0 last:pb-0 [&[open]>summary_svg]:rotate-180"
+          >
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-field [&::-webkit-details-marker]:hidden">
+              <CelestialIcon name={p.name} className="text-primary shrink-0" size={18} />
+              <span className="min-w-0 flex-1">
+                <span className="text-base-content block text-sm font-semibold">
                   {p.name}
+                </span>{" "}
+                <span className="text-base-content/60 block truncate text-xs">
+                  {p.futureLabel}
+                  {p.futureTimestamp ? ` · ${fmtTime(p.futureTimestamp, timezone)}` : ""}
                 </span>
-              </div>
+              </span>
               <StateBadge state={p.state} />
-            </div>
+              <ChevronDown
+                size={16}
+                aria-hidden="true"
+                className="text-base-content/60 shrink-0 transition-transform duration-150"
+              />
+            </summary>
 
-            <dl className="grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-2 text-xs">
+            <dl className="mt-3 grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-2 text-xs">
               <dt className="text-base-content/60">Last event</dt>
               <dd className="text-base-content/70">
                 {p.pastTimestamp ? (
@@ -374,21 +386,6 @@ export default function CelestialTable({
                   </span>
                 ) : (
                   <span className="text-base-content/60">{p.pastLabel || "--"}</span>
-                )}
-              </dd>
-
-              <dt className="text-base-content/60">Next event</dt>
-              <dd className="text-primary font-medium">
-                {p.futureTimestamp ? (
-                  <span className="inline-flex flex-wrap items-baseline gap-x-1.5">
-                    <span>
-                      {p.futureType === "RISE" ? "↑" : "↓"}{" "}
-                      {fmtTime(p.futureTimestamp, timezone)}
-                    </span>
-                    <span>{p.futureLabel}</span>
-                  </span>
-                ) : (
-                  <span>{p.futureLabel || "--"}</span>
                 )}
               </dd>
 
@@ -433,7 +430,7 @@ export default function CelestialTable({
                 {p.visibilityNote || "--"}
               </dd>
             </dl>
-          </div>
+          </details>
         ))}
       </div>
     </>
@@ -445,7 +442,7 @@ export default function CelestialTable({
 function StateBadge({ state }: { state: "ABOVE" | "BELOW" | null }) {
   if (state === "ABOVE") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-primary/12 px-2.5 py-1 text-xs font-medium text-primary">
+      <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
         Above
       </span>
     );
@@ -458,7 +455,7 @@ function StateBadge({ state }: { state: "ABOVE" | "BELOW" | null }) {
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-accent/12 px-2.5 py-1 text-xs font-medium text-accent">
+    <span className="inline-flex items-center gap-1 rounded-full bg-accent/10 px-2.5 py-1 text-xs font-medium text-accent">
       Unknown
     </span>
   );

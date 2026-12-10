@@ -166,36 +166,30 @@ function descriptionFor(
   name: string,
 ): string {
   if (entry.id.startsWith("planet/")) {
-    return `${name} is currently ${horizonPhrase(alt, az)}.`;
+    return `${name} is ${horizonPhrase(alt, az)}.`;
   }
   if (entry.kind === "star") {
     return `A ${magnitudePhrase(mag)} star${
-      mag != null ? ` of apparent magnitude ${mag.toFixed(1)}` : ""
+      mag != null ? `, magnitude ${mag.toFixed(1)}` : ""
     }.`;
   }
   if (entry.kind === "dso") {
-    const size = sizeArcmin ? `, about ${sizeArcmin}′ across` : "";
-    const brightness = mag != null ? ` and magnitude ${mag.toFixed(1)}` : "";
+    const size = sizeArcmin ? `, ~${sizeArcmin}′ across` : "";
+    const brightness = mag != null ? `, magnitude ${mag.toFixed(1)}` : "";
     return `${subtitle}${size}${brightness}.`;
   }
   if (entry.kind === "constellation") {
-    return `The constellation ${name}. Its catalog centre is ${horizonPhrase(
-      alt,
-      az,
-    )}.`;
+    return `${name} constellation. Centre is ${horizonPhrase(alt, az)}.`;
   }
   if (entry.kind === "shower") {
     const peak = entry.activity?.peak
-      ? ` It peaks around ${formatMonthDay(entry.activity.peak)}`
+      ? ` Peaks around ${formatMonthDay(entry.activity.peak)}`
       : "";
     const zhr =
       entry.activity?.peakZhr != null
-        ? `, with a peak ZHR near ${entry.activity.peakZhr} meteors per hour`
+        ? `, ZHR near ${entry.activity.peakZhr}/h`
         : "";
-    return `The radiant of the ${name} meteor shower is ${horizonPhrase(
-      alt,
-      az,
-    )}.${peak}${zhr}.`;
+    return `${name} radiant is ${horizonPhrase(alt, az)}.${peak}${zhr}.`;
   }
   return `${subtitle} in the current sky.`;
 }

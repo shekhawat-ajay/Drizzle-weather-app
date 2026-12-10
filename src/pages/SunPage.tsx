@@ -54,7 +54,7 @@ export default function SunPage() {
                 First light {fmtTime(sun.civilDawn, tz)}
               </p>
               <div className="mt-2">
-                <CountdownBadge target={sunriseBadgeTarget} />
+                <CountdownBadge target={sunriseBadgeTarget} className="badge-accent" />
               </div>
             </div>
 
@@ -77,7 +77,7 @@ export default function SunPage() {
                 Last light {fmtTime(sun.civilDusk, tz)}
               </p>
               <div className="mt-2">
-                <CountdownBadge target={sunsetBadgeTarget} />
+                <CountdownBadge target={sunsetBadgeTarget} className="badge-accent" />
               </div>
             </div>
 
@@ -103,6 +103,7 @@ export default function SunPage() {
                 <CountdownBadge
                   target={sun.goldenHourStart}
                   label="Golden hr"
+                  className="badge-accent"
                 />
               </div>
             </div>

@@ -59,8 +59,7 @@ export default function TwilightTable({
       {
         id: "day",
         name: "Daytime",
-        tooltip:
-          "The sun is completely above the horizon. Full daylight conditions.",
+        tooltip: "Sun above horizon. Full daylight.",
         elevation: "> 0°",
         isActive: alt > 0,
         morning: sun.sunrise ? fmtTime(sun.sunrise, timezone) : "--",
@@ -71,7 +70,7 @@ export default function TwilightTable({
         id: "civil",
         name: "Civil Twilight",
         tooltip:
-          "Enough light for most outdoor activities without artificial lighting. Only the brightest stars/planets are visible.",
+          "Outdoor light not needed. Only the brightest stars and planets show.",
         elevation: "0° to -6°",
         isActive: alt <= 0 && alt > -6,
         morning:
@@ -88,7 +87,7 @@ export default function TwilightTable({
         id: "nautical",
         name: "Nautical Twilight",
         tooltip:
-          "Horizon remains visible. General outlines of shapes are visible, but outdoor activities require artificial light.",
+          "Horizon still visible. Shapes are outlines only; use artificial light outside.",
         elevation: "-6° to -12°",
         isActive: alt <= -6 && alt > -12,
         morning:
@@ -105,7 +104,7 @@ export default function TwilightTable({
         id: "astronomical",
         name: "Astronomical Twilight",
         tooltip:
-          "The sky starts to look truly dark. Excellent for stargazing, except for faint deep-sky objects depending on light pollution.",
+          "Sky looks truly dark. Great for stargazing; faint objects depend on light pollution.",
         elevation: "-12° to -18°",
         isActive: alt <= -12 && alt > -18,
         morning:
@@ -121,8 +120,7 @@ export default function TwilightTable({
       {
         id: "night",
         name: "True Night",
-        tooltip:
-          "The sun does not contribute any light to the sky. Optimal conditions for astronomical observations.",
+        tooltip: "No sunlight in the sky. Best conditions for astronomy.",
         elevation: "< -18°",
         isActive: alt <= -18,
         morning: sun.astronomicalDawn

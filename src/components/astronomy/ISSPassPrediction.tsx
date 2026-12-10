@@ -77,10 +77,10 @@ function NextPassCard({
   timezone: string | undefined;
 }) {
   const outlook = pass.visible
-    ? "Look up: dark sky and a sunlit station make this pass naked-eye visible."
+    ? "Look up: dark sky, sunlit station — visible."
     : pass.issSunlit
-      ? "Station is sunlit but your sky is bright. Try a night pass below."
-      : "Station is in Earth's shadow for this pass, so it is not visible.";
+      ? "Sunlit station, bright sky. Try a night pass below."
+      : "Station in Earth's shadow; not visible.";
 
   return (
     <StatusCard gap="gap-3">
@@ -300,8 +300,8 @@ function PassWeekCard({
       <PassesMobileList passes={passes} timezone={timezone} />
 
       <p className="text-base-content/60 text-xs leading-relaxed">
-        SGP4 propagation from CelesTrak TLE · elevation ≥10° · visible means dark
-        sky plus a sunlit station.
+        SGP4 from CelesTrak TLE · elevation ≥10° · visible = dark sky + sunlit
+        station.
       </p>
     </StatusCard>
   );
@@ -334,7 +334,7 @@ export default function ISSPassPrediction({
       })
       .catch(() => {
         if (!cancelled)
-          setError("Prediction failed: TLE unavailable. Check connection.");
+          setError("Prediction failed: no TLE. Check your connection.");
       });
     return () => {
       cancelled = true;
@@ -386,7 +386,7 @@ export default function ISSPassPrediction({
           <div className="skeleton h-16 w-full" />
           <p className="text-base-content/60 flex items-center gap-1.5 text-xs">
             <Clock size={12} />
-            Propagating orbit (SGP4), this takes a moment.
+            Propagating orbit (SGP4)…
           </p>
         </StatusCard>
       </section>
@@ -399,10 +399,10 @@ export default function ISSPassPrediction({
         {header}
         <StatusCard>
           <p className="text-base-content/70 text-sm">
-            No passes above 10° elevation in the next 7 days.
+            No passes above 10° in the next 7 days.
           </p>
           <p className="text-base-content/60 text-xs">
-            TLE {tleAge}. High-latitude locations see fewer passes.
+            TLE {tleAge}. High latitudes see fewer passes.
           </p>
         </StatusCard>
       </section>

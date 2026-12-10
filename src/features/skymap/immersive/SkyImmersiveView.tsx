@@ -1903,7 +1903,7 @@ export default function SkyImmersiveView({
             : { height: "min(72vh, 720px)", minHeight: 420 }
         }
         role="application"
-        aria-label={`Immersive sky view for the current location. ${scene.stars.length} stars, ${scene.dso.length} deep-sky objects and ${scene.bodies.length} solar-system bodies in the catalog, with below-horizon objects dimmed. Drag to look around, pinch or scroll to zoom, and tap an object to identify it.`}
+        aria-label={`Immersive sky view for this location: ${scene.stars.length} stars, ${scene.dso.length} deep-sky objects, ${scene.bodies.length} solar-system bodies. Below-horizon objects are dimmed. Drag to look, pinch or scroll to zoom, tap to identify.`}
         tabIndex={0}
         onKeyDown={onKeyDown}
         onPointerDown={onPointerDown}

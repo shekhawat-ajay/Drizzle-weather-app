@@ -12,14 +12,14 @@ export interface MeteorShower {
 }
 
 export const METEOR_SHOWERS: MeteorShower[] = [
-  { name: "Quadrantids", parent: "2003 EH1", peakMonth: 1, peakDay: 3, activeStart: "12-28", activeEnd: "01-12", zhr: 80, velocityKms: 41, radiant: "Boötes", description: "Sharp peak, bright fireballs from asteroid 2003 EH1." },
-  { name: "Lyrids", parent: "C/1861 G1 Thatcher", peakMonth: 4, peakDay: 22, activeStart: "04-16", activeEnd: "04-25", zhr: 18, velocityKms: 49, radiant: "Lyra", description: "Ancient shower, occasional outbursts; fast streaks." },
-  { name: "Eta Aquariids", parent: "1P/Halley", peakMonth: 5, peakDay: 6, activeStart: "04-19", activeEnd: "05-28", zhr: 50, velocityKms: 66, radiant: "Aquarius", description: "Halley debris, pre-dawn best in southern latitudes." },
-  { name: "Perseids", parent: "109P/Swift-Tuttle", peakMonth: 8, peakDay: 12, activeStart: "07-17", activeEnd: "08-24", zhr: 100, velocityKms: 59, radiant: "Perseus", description: "Most popular, bright meteors and fireballs." },
-  { name: "Orionids", parent: "1P/Halley", peakMonth: 10, peakDay: 21, activeStart: "10-02", activeEnd: "11-07", zhr: 20, velocityKms: 66, radiant: "Orion", description: "Halley’s autumn branch, fast and faint." },
-  { name: "Leonids", parent: "55P/Tempel-Tuttle", peakMonth: 11, peakDay: 17, activeStart: "11-06", activeEnd: "11-30", zhr: 15, velocityKms: 71, radiant: "Leo", description: "Famous for historic storms every 33 years." },
-  { name: "Geminids", parent: "3200 Phaethon", peakMonth: 12, peakDay: 14, activeStart: "12-04", activeEnd: "12-17", zhr: 150, velocityKms: 35, radiant: "Gemini", description: "Brightest annual shower, slow colorful meteors." },
-  { name: "Ursids", parent: "8P/Tuttle", peakMonth: 12, peakDay: 22, activeStart: "12-17", activeEnd: "12-26", zhr: 10, velocityKms: 33, radiant: "Ursa Minor", description: "Modest winter shower near winter solstice." },
+  { name: "Quadrantids", parent: "2003 EH1", peakMonth: 1, peakDay: 3, activeStart: "12-28", activeEnd: "01-12", zhr: 80, velocityKms: 41, radiant: "Boötes", description: "Bright fireballs; narrow window." },
+  { name: "Lyrids", parent: "C/1861 G1 Thatcher", peakMonth: 4, peakDay: 22, activeStart: "04-16", activeEnd: "04-25", zhr: 18, velocityKms: 49, radiant: "Lyra", description: "Occasional outbursts; fast streaks." },
+  { name: "Eta Aquariids", parent: "1P/Halley", peakMonth: 5, peakDay: 6, activeStart: "04-19", activeEnd: "05-28", zhr: 50, velocityKms: 66, radiant: "Aquarius", description: "Halley's debris; best before dawn." },
+  { name: "Perseids", parent: "109P/Swift-Tuttle", peakMonth: 8, peakDay: 12, activeStart: "07-17", activeEnd: "08-24", zhr: 100, velocityKms: 59, radiant: "Perseus", description: "Bright meteors and fireballs." },
+  { name: "Orionids", parent: "1P/Halley", peakMonth: 10, peakDay: 21, activeStart: "10-02", activeEnd: "11-07", zhr: 20, velocityKms: 66, radiant: "Orion", description: "Halley's debris; fast and faint." },
+  { name: "Leonids", parent: "55P/Tempel-Tuttle", peakMonth: 11, peakDay: 17, activeStart: "11-06", activeEnd: "11-30", zhr: 15, velocityKms: 71, radiant: "Leo", description: "Historic storms every 33 years." },
+  { name: "Geminids", parent: "3200 Phaethon", peakMonth: 12, peakDay: 14, activeStart: "12-04", activeEnd: "12-17", zhr: 150, velocityKms: 35, radiant: "Gemini", description: "Brightest shower of the year." },
+  { name: "Ursids", parent: "8P/Tuttle", peakMonth: 12, peakDay: 22, activeStart: "12-17", activeEnd: "12-26", zhr: 10, velocityKms: 33, radiant: "Ursa Minor", description: "Modest shower near the solstice." },
 ];
 
 export function getNextShowers(count = 3): { shower: MeteorShower; peakDate: Date; daysAway: number; active: boolean }[] {

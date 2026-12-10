@@ -4,22 +4,49 @@ import { useContext } from "react";
 import { LocationContext } from "@/context/LocationContext";
 import type { ResultType } from "@/schema/location";
 
+const BLOCKED_HELP_ID = "push-alerts-blocked-help";
+
 export default function PushAlertsToggle() {
   const { location } = useContext(LocationContext) as unknown as { location: ResultType };
   const { enabled, permission, toggle } = usePushAlerts(location.latitude, location.longitude, location.timezone);
 
-  const label = !("Notification" in window) ? "Not supported" : permission === "denied" ? "Blocked" : enabled ? "Alerts on" : "Enable alerts";
+  const supported = "Notification" in window;
+  const denied = supported && permission === "denied";
+  let label = "Enable alerts";
+  let title = "Enable push alerts for severe weather, ISS and meteors";
+  if (!supported) {
+    label = "Not supported";
+    title = "Push notifications are not available in this browser";
+  } else if (denied) {
+    label = "Blocked";
+    title = "Notifications are blocked. Allow them in your browser's site settings.";
+  } else if (enabled) {
+    label = "Alerts on";
+    title = "Disable push alerts for severe weather, ISS and meteors";
+  }
 
   return (
-    <button
-      onClick={toggle}
-      disabled={!("Notification" in window) || permission === "denied"}
-      title={permission === "denied" ? "Notifications blocked · allow in browser settings" : enabled ? "Disable push alerts for severe weather, ISS and meteors" : "Enable push alerts for severe weather, ISS and meteors"}
-      className={`btn btn-sm btn-ghost min-h-11 ${enabled ? "text-primary" : ""}`}
-      aria-pressed={enabled}
-    >
-      {enabled ? <Bell size={14} /> : <BellOff size={14} />}
-      {label}
-    </button>
+    <div className="flex flex-wrap items-center justify-center gap-2">
+      <button
+        onClick={toggle}
+        disabled={!supported || denied}
+        title={title}
+        aria-pressed={supported ? enabled : undefined}
+        aria-describedby={denied ? BLOCKED_HELP_ID : undefined}
+        className={`btn btn-sm btn-ghost min-h-11 ${enabled ? "text-primary" : ""}`}
+      >
+        {enabled ? (
+          <Bell size={14} aria-hidden="true" />
+        ) : (
+          <BellOff size={14} aria-hidden="true" />
+        )}
+        {label}
+      </button>
+      {denied ? (
+        <span id={BLOCKED_HELP_ID} className="text-base-content/60 text-xs">
+          Allow notifications in browser settings.
+        </span>
+      ) : null}
+    </div>
   );
 }

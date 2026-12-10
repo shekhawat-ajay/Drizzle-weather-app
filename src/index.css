@@ -9,7 +9,8 @@
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
   --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
   --animate-fade-in: fade-in 0.2s var(--ease-out-strong) both;
-  --animate-twinkle: twinkle 3s ease-in-out infinite;
+  /* One pass only: decorative shimmer must not blink forever (WCAG 2.2.2). */
+  --animate-twinkle: twinkle 3s ease-in-out 1 both;
 
   /* ─── Data-encoding tokens ───
      Stars, planets, AQI bands and UV levels are data, not UI chrome, so they
@@ -17,7 +18,7 @@
   --color-sky-star: oklch(94% 0.12 95);
   --color-sky-planet: oklch(83% 0.16 80);
   --color-sky-moon: oklch(91% 0.02 250);
-  --color-sky-dso: oklch(76% 0.15 295);
+  --color-sky-dso: oklch(78% 0.09 195);
   --color-sky-radiant: oklch(76% 0.16 55);
   --color-sky-constellation: oklch(74% 0.03 250);
   --color-sky-ecliptic: oklch(76% 0.13 230);
@@ -83,7 +84,11 @@
   .animate-fade-in {
     animation: fade-in-flat 0.2s ease both;
   }
-  /* Opacity loops (twinkle) stay; positional loops are not used. */
+  /* Keep the star field still; motion is decorative, not information. */
+  .animate-twinkle {
+    animation: none !important;
+    opacity: 1;
+  }
   *,
   ::before,
   ::after {
@@ -109,6 +114,13 @@
   h4 {
     text-wrap: balance;
   }
+}
+
+/* One theme-token focus ring for every keyboard-reachable control.
+   Unlayered on purpose: daisyUI's tab/dropdown rules otherwise win. */
+:where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 /* ─── Sky view fullscreen (native Fullscreen API) ─── */
@@ -195,27 +207,35 @@ body.sky-fullscreen-fallback .animate-fade-in {
   --noise: 0;
 }
 
-/* ─── Astronomy Theme — distinct from Weather (violet + warm amber) ───
-   Weather: sky-blue 260°, cool slate
-   Astronomy: deep plum 285° + amber accent 75° — used exclusively via
-   primary (violet) / accent (amber). No teal/cyan/rose here. */
+/* ─── Astronomy Theme — instrument graphite, not violet ───
+   Weather: cool slate 264° + sky blue.
+   Astronomy: near-neutral graphite base (250° at ~0.005 chroma, so no
+   ink cast), one desaturated steel primary for nominal/visible state,
+   and a single warm amber accent for caution and attention. No violet
+   and no second hue; warmth stays under ~10% of the visible area. */
 [data-app-theme="astronomy"] {
-  --color-base-100: oklch(11% 0.04 285);
-  --color-base-200: oklch(16% 0.038 285);
-  --color-base-300: oklch(22% 0.032 285);
-  --color-base-content: oklch(93% 0.01 285);
-  --color-primary: oklch(70% 0.18 285);
-  --color-primary-content: oklch(20% 0.03 285);
-  --color-secondary: oklch(58% 0.08 285);
-  --color-secondary-content: oklch(96% 0.01 285);
-  --color-accent: oklch(77% 0.16 75);
-  --color-accent-content: oklch(18% 0.02 75);
-  --color-neutral: oklch(22% 0.032 285);
-  --color-neutral-content: oklch(88% 0.01 285);
-  --color-info: oklch(66% 0.14 285);
-  --color-info-content: oklch(97% 0.015 285);
-  --color-warning: oklch(77% 0.16 75);
-  --color-warning-content: oklch(18% 0.02 75);
+  --color-base-100: oklch(11.5% 0.004 250);
+  --color-base-200: oklch(16% 0.005 250);
+  --color-base-300: oklch(21% 0.006 250);
+  --color-base-content: oklch(93% 0.006 90);
+  --color-primary: oklch(80% 0.07 215);
+  --color-primary-content: oklch(18% 0.02 215);
+  --color-secondary: oklch(58% 0.02 250);
+  --color-secondary-content: oklch(96% 0.004 250);
+  --color-accent: oklch(80% 0.13 80);
+  --color-accent-content: oklch(19% 0.03 80);
+  --color-neutral: oklch(21% 0.006 250);
+  --color-neutral-content: oklch(88% 0.004 250);
+  --color-info: oklch(76% 0.06 215);
+  --color-info-content: oklch(16% 0.02 215);
+  --color-warning: oklch(80% 0.13 80);
+  --color-warning-content: oklch(19% 0.03 80);
+}
+
+/* daisyUI paints inactive tabs at 50% opacity, below the §1.9 functional
+   text floor. Lift route tabs to /70; active tabs keep their own color. */
+.tabs .tab:not(.tab-active) {
+  color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
 }
 
 /* daisyUI keeps a noise-texture URL on buttons and badges even when

@@ -54,7 +54,7 @@ export default function CountdownBadge({
 
   if (!result) return null;
 
-  const futureColors = className || "badge-accent";
+  const futureColors = className || "badge-ghost";
   const pastColors = "badge-ghost";
 
   return (

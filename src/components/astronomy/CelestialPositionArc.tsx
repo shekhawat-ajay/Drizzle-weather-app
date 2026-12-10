@@ -124,7 +124,7 @@ function ArcTooltip({
       elev > 0 ? `${elev}° above horizon` : `${Math.abs(elev)}° below horizon`;
     const transitLabel: string | undefined = data.transitLabel;
     return (
-      <div className="rounded-lg border border-base-content/10 bg-base-300 p-2.5 text-xs shadow-2xl">
+      <div className="rounded-box border border-base-content/10 bg-base-300 p-2.5 text-xs shadow-2xl">
         <p className="flex items-center gap-1.5 font-semibold text-base-content">
           <span className={`h-2 w-2 rounded-full ${theme.tooltipDot}`}></span>
           {timeStr}

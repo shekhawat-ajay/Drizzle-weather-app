@@ -1,48 +1,22 @@
 import { Info, type LucideIcon } from "lucide-react";
 import { type ReactNode, memo } from "react";
 
-// Palette-only: primary (violet) / accent (amber) / muted
+// Palette-only: steel primary / amber accent / muted
 const accentMap = {
   primary: {
-    iconBg: "bg-primary/12",
+    iconBg: "bg-primary/10",
     iconText: "text-primary",
-    border: "border-primary/15",
+    border: "border-primary/10",
   },
   accent: {
-    iconBg: "bg-accent/12",
+    iconBg: "bg-accent/10",
     iconText: "text-accent",
-    border: "border-accent/15",
+    border: "border-accent/10",
   },
   muted: {
     iconBg: "bg-base-content/5",
     iconText: "text-base-content/60",
     border: "border-base-content/5",
-  },
-  // legacy aliases — remapped to palette
-  violet: {
-    iconBg: "bg-primary/12",
-    iconText: "text-primary",
-    border: "border-primary/15",
-  },
-  amber: {
-    iconBg: "bg-accent/12",
-    iconText: "text-accent",
-    border: "border-accent/15",
-  },
-  rose: {
-    iconBg: "bg-primary/12",
-    iconText: "text-primary",
-    border: "border-primary/15",
-  },
-  cyan: {
-    iconBg: "bg-primary/12",
-    iconText: "text-primary",
-    border: "border-primary/15",
-  },
-  teal: {
-    iconBg: "bg-primary/12",
-    iconText: "text-primary",
-    border: "border-primary/15",
   },
 };
 
@@ -69,7 +43,7 @@ function AstroCardInner({
   sub,
   badge,
   info,
-  accent = "violet",
+  accent = "primary",
 }: AstroCardProps) {
   const a = accentMap[accent];
   const isLg = imageSize === "lg";
@@ -80,7 +54,7 @@ function AstroCardInner({
     >
       <div className="card-body flex-row items-start gap-4 p-5">
         <div
-          className={`flex shrink-0 items-center justify-center rounded-lg ${a.iconBg} ${
+          className={`flex shrink-0 items-center justify-center rounded-field ${a.iconBg} ${
             isLg ? "h-14 w-14 rounded-full" : "h-10 w-10"
           }`}
         >
@@ -107,7 +81,7 @@ function AstroCardInner({
                   className="cursor-help"
                   aria-label={`Info about ${title}`}
                 >
-                  <Info className="text-base-content/60 hover:text-base-content/80 h-3.5 w-3.5 transition-colors" />
+                  <Info className="text-base-content/60 hover:text-base-content/70 h-3.5 w-3.5 transition-colors" />
                 </button>
               </div>
             ) : null}

@@ -1,4 +1,5 @@
 import {
+  CalendarDays,
   Sun,
   Moon,
   Satellite,
@@ -24,8 +25,10 @@ export default function CelestialIcon({ name, className = "", size = 20 }: Celes
   if (normalized === "iss") {
     return <Satellite className={className} size={size} />;
   }
-  if (normalized === "overview") {
-    // Elegant orbit/constellation view for overview
+  if (normalized === "upcoming") {
+    return <CalendarDays className={className} size={size} />;
+  }
+  if (normalized === "overview") {    // Elegant orbit/constellation view for overview
     return (
       <svg
         viewBox="0 0 24 24"

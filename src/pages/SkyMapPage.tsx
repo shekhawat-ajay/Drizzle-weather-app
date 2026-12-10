@@ -298,11 +298,10 @@ function SkyMapHelp() {
         </div>
         <div className="collapse-content">
           <p className="text-base-content/60 text-xs leading-relaxed">
-            Top-down: the centre is straight up (zenith), the ring is the
-            horizon, and the faint band outside it is below the horizon. Drag
-            or use the arrow keys to rotate the sky, then hover or tap any dot
-            to identify it. Point at sky: raise your phone and the map follows
-            the direction you face.
+            Top-down: centre is straight up (zenith), the ring is the horizon,
+            and the faint band outside is below it. Drag or use the arrow keys
+            to rotate; hover or tap a dot to identify it. Point at sky: raise
+            your phone and the map follows where you face.
           </p>
         </div>
       </div>

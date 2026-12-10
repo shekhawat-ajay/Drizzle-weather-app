@@ -112,7 +112,7 @@ describe("resolveSkyObject", () => {
     const details = resolveSkyObject(entryFor("dso/m31"), context);
     expect(details.name).toBe("Andromeda Galaxy");
     expect(details.subtitle).toBe("Spiral galaxy");
-    expect(details.description).toContain("about 178′ across");
+    expect(details.description).toContain("~178′ across");
     expect(details.description).toContain("magnitude 3.4");
     expect(details.rows.find((row) => row.label === "Magnitude")?.value).toBe(
       "3.4",
@@ -153,7 +153,7 @@ describe("resolveSkyObject", () => {
   it("describes a planet from its current altitude", () => {
     const details = resolveSkyObject(entryFor("planet/jupiter"), context);
     expect(details.subtitle).toBe("Planet");
-    expect(details.description).toContain("Jupiter is currently");
+    expect(details.description).toContain("Jupiter is");
     expect(details.description).toContain("30° above the E horizon");
     expect(details.rows.find((row) => row.label === "Illumination")?.value).toBe(
       "99%",
@@ -163,7 +163,7 @@ describe("resolveSkyObject", () => {
   it("adds meteor-shower activity and radiant rows", () => {
     const details = resolveSkyObject(entryFor("shower/perseids"), context);
     expect(details.subtitle).toBe("Meteor shower");
-    expect(details.description).toContain("100 meteors per hour");
+    expect(details.description).toContain("ZHR near 100/h");
     expect(details.rows.find((row) => row.label === "Peak")?.value).toBe(
       "Aug 13",
     );

@@ -906,7 +906,7 @@ export default function SkyMapView({
             fullscreen ? "rounded-none border-0" : "rounded-box border"
           }`}
           role="img"
-          aria-label={`Sky map for the current location. ${points.length} stars, ${dsoPoints.length} deep-sky objects, ${planets.length} planets and ${showerPoints.length} meteor radiants, with below-horizon objects dimmed. Drag or use the arrow keys to rotate. Hover or tap an object to identify it.`}
+          aria-label={`Sky map for this location: ${points.length} stars, ${dsoPoints.length} deep-sky objects, ${planets.length} planets, ${showerPoints.length} meteor radiants. Below-horizon objects are dimmed. Drag or arrow keys rotate; hover or tap to identify.`}
           tabIndex={0}
           onKeyDown={(e) => {
             if (e.key === "ArrowLeft") {

@@ -6,6 +6,7 @@ This file is normative. When code and this document disagree, the code is wrong.
 **Mode:** Operate (task completion, scanning, instrument-grade density).
 **Surface:** Mobile-first, dark, night-vision-safe astronomy and weather utility.
 **Personality:** Instrument · Midnight · Amber.
+**Astronomy palette:** graphite base · steel primary · amber accent (no violet).
 **Accessibility floor:** WCAG 2.2 AA. Contrast is non-negotiable.
 
 ---
@@ -130,7 +131,12 @@ Token opacity is allowed only at `/5`, `/10`, `/20`, `/40` (borders/surfaces) an
 The astronomy theme's base surfaces stay at 11–22% lightness. Never raise a large
 surface above `base-300`. Amber (`accent`) is the only warm emphasis and must stay
 under ~10% of the visible area. No full-bleed bright panels, no white cards, no
-saturated cyan/violet gradients.
+saturated violet or cyan gradients.
+
+The astronomy palette is a near-neutral graphite base. `primary` is desaturated
+steel (≈215°, low chroma) for nominal/visible state; `accent` is amber (≈80°) for
+caution and attention. Do not reintroduce a second hue or a violet cast in the
+base tokens.
 
 ### 3.4 Theme switching
 Every new component must render correctly under both themes without a conditional
@@ -138,7 +144,7 @@ color. Test both:
 
 ```
 data-app-theme=""            → weather (cool slate / blue)
-data-app-theme="astronomy"   → plum / amber
+data-app-theme="astronomy"   → graphite / steel / amber
 ```
 
 ---
@@ -376,10 +382,18 @@ Each route must satisfy its contract before it is considered done.
 
 ### `/astronomy/overview`
 - Order: verdict → tonight timeline → visible tonight → celestial table → night sky
-  → 7-night outlook → upcoming → meteor showers.
+  (in-card 7-night outlook).
 - Remove duplicate score readouts (banner + NightSky card + progress bar).
 - Each section has one `h3`; section headers are not uppercase 12px shouting walls.
 - 7-night and hourly strips use `carousel` semantics with a visible scroll affordance.
+
+### `/astronomy/upcoming`
+- One `h3` section holding the whole calendar; no second card stack.
+- Next event leads in its own card, then one card per year.
+- Each year card shows the year and event count in its header; months are `h5` subheads.
+- Each row: date, event, one-line detail, viewing status and countdown where known.
+- Eclipses, seasons, planetary events and meteor peaks share the same row shape.
+- One footnote line for local-time and ZHR caveats; no long methodology block.
 
 ### `/astronomy/skymap`
 - Sky fills the primary area; controls are compact and secondary.

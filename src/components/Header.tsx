@@ -22,11 +22,10 @@ export default function Header() {
             ? "Explore the cosmos & celestial events"
             : "Real-time weather updates and forecasts"}
         </p>
-        <nav role="tablist" aria-label="Primary" className="tabs tabs-box mt-2">
+        <nav aria-label="Primary" className="tabs tabs-box mt-2">
           <NavLink
             to="/"
             end
-            role="tab"
             className={({ isActive }) => `tab gap-1.5 ${isActive ? "tab-active" : ""}`}
           >
             <CloudSun size={16} />
@@ -34,7 +33,6 @@ export default function Header() {
           </NavLink>
           <NavLink
             to="/astronomy"
-            role="tab"
             className={({ isActive }) => `tab gap-1.5 ${isActive ? "tab-active" : ""}`}
           >
             <Telescope size={16} />

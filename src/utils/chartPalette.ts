@@ -30,20 +30,20 @@ export interface ChartPalette {
 
 /** Used during SSR or before the theme wrapper exists. */
 const FALLBACK: ChartPalette = {
-  primary: "#8b7bff",
-  accent: "#f5b942",
-  info: "#7cc7f0",
+  primary: "#a6d6e4",
+  accent: "#f0c07a",
+  info: "#8fc3d6",
   success: "#6fd39a",
   warning: "#e7b25c",
   error: "#ef6a5c",
-  text: "#ececf5",
-  textMuted: "#a3a3b8",
-  base100: "#12121c",
-  base200: "#1b1b28",
-  base300: "#262636",
-  seriesA: "#8b7bff",
-  seriesB: "#f5b942",
-  seriesC: "#7cc7f0",
+  text: "#ecebe6",
+  textMuted: "#a3a39d",
+  base100: "#101215",
+  base200: "#17191c",
+  base300: "#1f2225",
+  seriesA: "#a6d6e4",
+  seriesB: "#f0c07a",
+  seriesC: "#8fc3d6",
 };
 
 function themeRoot(): HTMLElement | null {

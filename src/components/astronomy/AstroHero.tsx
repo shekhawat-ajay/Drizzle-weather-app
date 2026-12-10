@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Sparkles, Sun, Telescope } from "lucide-react";
+import { ArrowDown, ArrowUp, Minus, Sparkles, Sun, Telescope } from "lucide-react";
 import type { AstronomyData } from "@/types/astronomy";
 import type { ResultType } from "@/schema/location";
 
@@ -12,9 +12,18 @@ const stars = Array.from({ length: 24 }, (_, i) => ({
   duration: `${2 + Math.random() * 3}s`,
 }));
 
+const IMPACT_META = {
+  positive: { Icon: ArrowUp, label: "Positive impact" },
+  negative: { Icon: ArrowDown, label: "Negative impact" },
+  neutral: { Icon: Minus, label: "Neutral impact" },
+} as const;
+
 export function StarField() {
   return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden opacity-60">
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 overflow-hidden opacity-60"
+    >
       {stars.map((s) => (
         <span
           key={s.id}
@@ -95,7 +104,11 @@ export default function AstroHero({
               className="h-6 w-6 shrink-0 text-primary"
               aria-hidden="true"
             />
-            <h2 className="text-2xl font-bold tracking-tight text-primary">
+            <h2
+              id="astronomy-heading"
+              tabIndex={-1}
+              className="text-2xl font-bold tracking-tight text-primary"
+            >
               Astronomy
             </h2>
           </div>
@@ -125,6 +138,7 @@ export default function AstroHero({
               <span
                 className={`ml-auto font-mono text-lg font-bold ${verdictTone}`}
               >
+                <span className="sr-only">Stargazing score </span>
                 {stargazing.score}
                 <span className="text-base-content/60 text-xs font-medium">
                   /100
@@ -140,34 +154,28 @@ export default function AstroHero({
             {stargazing.description}
           </p>
 
-          {!isDaytime ? (
-            <progress
-              className={`progress mt-2.5 w-full ${
-                good ? "progress-primary" : "progress-accent"
-              }`}
-              value={stargazing.score}
-              max={100}
-              aria-label={`Stargazing score ${stargazing.score} out of 100`}
-            />
-          ) : null}
-
           {!isDaytime && stargazing.factors.length > 0 ? (
             <div className="mt-2.5 flex flex-wrap gap-1.5">
-              {stargazing.factors.slice(0, 3).map((factor) => (
-                <span
-                  key={factor.param}
-                  title={factor.detail}
-                  className={`badge badge-sm ${
-                    factor.impact === "positive"
-                      ? "badge-primary"
-                      : factor.impact === "negative"
-                        ? "badge-accent"
-                        : "badge-ghost"
-                  }`}
-                >
-                  {factor.param}
-                </span>
-              ))}
+              {stargazing.factors.slice(0, 3).map((factor) => {
+                const { Icon, label } = IMPACT_META[factor.impact];
+                return (
+                  <span
+                    key={factor.param}
+                    title={factor.detail}
+                    className={`badge badge-sm gap-1 ${
+                      factor.impact === "positive"
+                        ? "badge-primary"
+                        : factor.impact === "negative"
+                          ? "badge-accent"
+                          : "badge-ghost"
+                    }`}
+                  >
+                    <Icon size={10} aria-hidden="true" />
+                    <span className="sr-only">{label}: </span>
+                    {factor.param}
+                  </span>
+                );
+              })}
             </div>
           ) : null}
         </div>

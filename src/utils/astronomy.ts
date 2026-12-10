@@ -868,11 +868,11 @@ export interface StargazingParams {
 }
 
 function getStargazingLabel(score: number): { label: string; description: string } {
-  if (score >= 80) return { label: "Excellent", description: "Crystal clear, perfect conditions" };
-  if (score >= 60) return { label: "Good", description: "Most stars visible, minor interference" };
-  if (score >= 40) return { label: "Fair", description: "Bright stars visible, faint objects difficult" };
-  if (score >= 20) return { label: "Poor", description: "Heavy cloud or moisture, limited visibility" };
-  return { label: "Very Poor", description: "Overcast or daytime, not suitable" };
+  if (score >= 80) return { label: "Excellent", description: "Clear sky, ideal conditions" };
+  if (score >= 60) return { label: "Good", description: "Most stars visible, minor glare" };
+  if (score >= 40) return { label: "Fair", description: "Bright stars only; faint objects hard" };
+  if (score >= 20) return { label: "Poor", description: "Heavy cloud or haze; limited visibility" };
+  return { label: "Very Poor", description: "Overcast or daytime; not suitable" };
 }
 
 export function computeStargazingIndex(params: StargazingParams): StargazingResult {
@@ -886,7 +886,7 @@ export function computeStargazingIndex(params: StargazingParams): StargazingResu
       return {
         score: 0,
         label: "Daytime",
-        description: "Sun is still up, so stargazing is not possible",
+        description: "Sun is up; stargazing not possible",
         factors: [{ param: "Daylight", impact: "negative", detail: `Sun ${sunAlt.toFixed(1)}° above horizon` }],
       };
     }
@@ -906,7 +906,7 @@ export function computeStargazingIndex(params: StargazingParams): StargazingResu
     return {
       score: 0,
       label: "Daytime",
-        description: "Sun is still up, so stargazing is not possible",
+        description: "Sun is up; stargazing not possible",
       factors: [{ param: "Daylight", impact: "negative", detail: "Sun above horizon" }],
     };
   }

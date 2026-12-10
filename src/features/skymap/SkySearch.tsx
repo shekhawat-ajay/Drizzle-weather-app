@@ -126,7 +126,7 @@ export default function SkySearch({
         >
           {results.length === 0 ? (
             <li className="text-base-content/60 px-3 py-3 text-xs">
-              No catalog object matches “{query.trim()}”.
+              No match for “{query.trim()}”.
             </li>
           ) : (
             results.map((result, index) => {

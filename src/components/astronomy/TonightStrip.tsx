@@ -10,45 +10,98 @@ interface TonightStripProps {
   timezone?: string;
 }
 
-interface StripEvent {
+interface NightEvent {
   key: string;
   label: string;
-  time: Date | null;
+  time: Date;
   icon: typeof Sunset;
-  accent: "accent" | "primary" | "muted";
+  tone: "accent" | "primary" | "muted";
   hint?: string;
 }
 
+const TONE_CHIP: Record<NightEvent["tone"], string> = {
+  accent: "bg-accent/15 text-accent",
+  primary: "bg-primary/15 text-primary",
+  muted: "bg-base-content/5 text-base-content/60",
+};
+
 /**
- * Tonight at a glance - single chronological strip:
- * sunset -> civil/nautical/astro dusk -> moonrise/set -> next sunrise.
- * Uses only existing astronomyData (no new fetch).
+ * Tonight at a glance — a dense chronological schedule: sunset -> civil /
+ * nautical / astronomical dusk -> moonrise / moonset -> next sunrise. Every
+ * event is visible without scrolling; the next one is highlighted and carries
+ * a live countdown.
  */
 export default function TonightStrip({ astronomyData, timezone }: TonightStripProps) {
   const { sun, nextRiseSet } = astronomyData;
 
-  const events = useMemo<StripEvent[]>(() => {
-    const list: StripEvent[] = [
-      { key: "sunset", label: "Sunset", time: sun.sunset, icon: Sunset, accent: "accent", hint: "Golden hour ends" },
-      { key: "civilDusk", label: "Civil dusk", time: sun.civilDusk, icon: Clock, accent: "accent", hint: "Brightest stars out" },
-      { key: "nauticalDusk", label: "Nautical dusk", time: sun.nauticalDusk, icon: Clock, accent: "primary", hint: "Horizon fades" },
-      { key: "astroDusk", label: "True night", time: sun.astronomicalDusk, icon: Moon, accent: "primary", hint: "Best darkness" },
-      { key: "moonrise", label: "Moonrise", time: nextRiseSet.nextMoonrise, icon: Moon, accent: "primary" },
-      { key: "moonset", label: "Moonset", time: nextRiseSet.nextMoonset, icon: Moon, accent: "muted" },
-      { key: "sunrise", label: "Sunrise", time: nextRiseSet.nextSunrise, icon: Sunrise, accent: "accent", hint: "Night ends" },
+  const events = useMemo<NightEvent[]>(() => {
+    const raw: Array<Omit<NightEvent, "time"> & { time: Date | null }> = [
+      {
+        key: "sunset",
+        label: "Sunset",
+        time: sun.sunset,
+        icon: Sunset,
+        tone: "accent",
+        hint: "Golden hour ends",
+      },
+      {
+        key: "civilDusk",
+        label: "Civil dusk",
+        time: sun.civilDusk,
+        icon: Clock,
+        tone: "accent",
+        hint: "Brightest stars appear",
+      },
+      {
+        key: "nauticalDusk",
+        label: "Nautical dusk",
+        time: sun.nauticalDusk,
+        icon: Clock,
+        tone: "primary",
+        hint: "Horizon fades",
+      },
+      {
+        key: "astroDusk",
+        label: "True night",
+        time: sun.astronomicalDusk,
+        icon: Moon,
+        tone: "primary",
+        hint: "Best darkness",
+      },
+      {
+        key: "moonrise",
+        label: "Moonrise",
+        time: nextRiseSet.nextMoonrise,
+        icon: Moon,
+        tone: "primary",
+      },
+      {
+        key: "moonset",
+        label: "Moonset",
+        time: nextRiseSet.nextMoonset,
+        icon: Moon,
+        tone: "muted",
+      },
+      {
+        key: "sunrise",
+        label: "Sunrise",
+        time: nextRiseSet.nextSunrise,
+        icon: Sunrise,
+        tone: "accent",
+        hint: "Night ends",
+      },
     ];
-    // Chronological, nulls last
-    return list
-      .filter((e) => e.time !== null)
-      .sort((a, b) => (a.time as Date).getTime() - (b.time as Date).getTime());
+
+    return raw
+      .filter((event): event is NightEvent => event.time !== null)
+      .sort((a, b) => a.time.getTime() - b.time.getTime());
   }, [sun, nextRiseSet]);
 
-  const nextFuture = useMemo(() => {
-    const now = Date.now();
-    return events.find((e) => (e.time as Date).getTime() > now) ?? null;
-  }, [events]);
-
   if (events.length === 0) return null;
+
+  const now = Date.now();
+  const nextKey =
+    events.find((event) => event.time.getTime() > now)?.key ?? null;
 
   return (
     <section className="card border border-base-content/10 bg-base-200">
@@ -57,68 +110,68 @@ export default function TonightStrip({ astronomyData, timezone }: TonightStripPr
           icon={Clock}
           label="Tonight at a glance"
           color="text-primary"
-          trailing={
-            nextFuture?.time ? (
-              <CountdownBadge
-                target={nextFuture.time}
-                label={nextFuture.label}
-                className="badge-primary badge-outline"
-              />
-            ) : null
-          }
         />
 
-        <div
-          className="carousel -mx-5 gap-3 px-5 pb-1"
-          role="region"
-          tabIndex={0}
-          aria-label="Night events in chronological order"
-        >
-          {events.map((e) => {
-            const isPast = (e.time as Date).getTime() <= Date.now();
-            const Icon = e.icon;
-            const isNext = nextFuture?.key === e.key;
+        <ol className="divide-base-content/10 divide-y">
+          {events.map((event) => {
+            const isPast = event.time.getTime() <= now;
+            const isNext = event.key === nextKey;
+            const Icon = event.icon;
+
             return (
-              <div
-                key={e.key}
-                className={`carousel-item flex w-[132px] flex-col items-center rounded-field border px-3 py-3 text-center ${
-                  isNext
-                    ? "border-primary/40 bg-primary/10"
-                    : "border-base-content/10 bg-base-300"
+              <li
+                key={event.key}
+                className={`flex items-center gap-3 py-2.5 ${
+                  isNext ? "rounded-field bg-primary/10 -mx-2 px-2" : ""
                 }`}
               >
                 <span
-                  className={`flex h-8 w-8 items-center justify-center rounded-full ${
-                    e.accent === "accent"
-                      ? "bg-accent/12 text-accent"
-                      : e.accent === "primary"
-                        ? "bg-primary/12 text-primary"
-                        : "bg-base-content/5 text-base-content/60"
+                  className={`w-16 shrink-0 font-mono text-sm tabular-nums ${
+                    isPast
+                      ? "text-base-content/60"
+                      : "text-base-content font-semibold"
                   }`}
                 >
-                  <Icon size={15} aria-hidden="true" />
+                  {fmtTime(event.time, timezone)}
                 </span>
-                <p className="text-base-content mt-1.5 text-xs font-medium">
-                  {e.label}
-                </p>
-                <p
-                  className={`font-mono text-sm font-semibold ${
-                    isPast ? "text-base-content/60" : "text-base-content"
-                  }`}
+
+                <span
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${TONE_CHIP[event.tone]}`}
                 >
-                  {fmtTime(e.time, timezone)}
-                </p>
-                {e.hint ? (
-                  <p className="text-base-content/60 text-xs">{e.hint}</p>
+                  <Icon size={14} aria-hidden="true" />
+                </span>
+
+                <span className="min-w-0 flex-1">
+                  <span
+                    className={`block text-sm ${
+                      isPast && !isNext
+                        ? "text-base-content/70"
+                        : "text-base-content font-medium"
+                    }`}
+                  >
+                    {event.label}
+                  </span>
+                  {event.hint ? (
+                    <span className="text-base-content/60 block text-xs">
+                      {event.hint}
+                    </span>
+                  ) : null}
+                </span>
+
+                {isNext ? (
+                  <CountdownBadge
+                    target={event.time}
+                    className="badge-primary badge-outline"
+                  />
+                ) : isPast ? (
+                  <span className="text-base-content/40 shrink-0 text-xs">
+                    passed
+                  </span>
                 ) : null}
-              </div>
+              </li>
             );
           })}
-        </div>
-
-        <p className="text-base-content/70 text-xs">
-          Swipe to see the rest of the night.
-        </p>
+        </ol>
       </div>
     </section>
   );

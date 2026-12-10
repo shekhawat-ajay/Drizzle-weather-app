@@ -90,8 +90,8 @@ function TelemetryAlert() {
       <div>
         <h3 className="text-sm font-semibold">Live telemetry unavailable</h3>
         <p className="text-xs">
-          The ISS position feed is not responding right now. Pass predictions
-          below still work.
+          The ISS position feed is not responding. Pass predictions below
+          still work.
         </p>
       </div>
     </div>
@@ -298,10 +298,8 @@ export default function ISSPage() {
         <div className="card border border-base-content/10 bg-base-200">
           <div className="card-body p-4 sm:p-5">
             <p className="text-base-content/70 max-w-[52ch] text-sm leading-relaxed">
-              The International Space Station (ISS) is a modular space station
-              in low Earth orbit. It travels at about 28,000 km/h, orbiting
-              Earth roughly every 90 minutes. The telemetry below is real-time
-              data from the station.
+              The ISS is a modular station in low Earth orbit, moving ~28,000
+              km/h and circling Earth every ~90 minutes. Telemetry is real-time.
             </p>
           </div>
         </div>
