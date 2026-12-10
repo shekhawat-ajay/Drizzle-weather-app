@@ -13,6 +13,8 @@ import useRecharts from "@/hooks/useRecharts";
 import type { WeatherCard, SunEvent } from "@/types/forecast";
 import type { UnitSystem } from "@/types/units";
 import { chartPalette } from "@/utils/chartPalette";
+import { getWeatherTone, weatherToneLine } from "@/utils/maps/weatherToneMap";
+import { cn } from "@/utils/cn";
 
 // ── Custom label for sun reference lines ────────────────────────
 
@@ -37,13 +39,13 @@ function SunLabel({
         x={x}
         y={26}
         textAnchor="middle"
-        fontSize={11}
+        fontSize={12}
         fontFamily="monospace"
         fill={palette.accent}
       >
         {timeLabel}
       </text>
-      <text x={x} y={36} textAnchor="middle" fontSize={11} fill={palette.textMuted}>
+      <text x={x} y={36} textAnchor="middle" fontSize={12} fill={palette.textMuted}>
         {label}
       </text>
     </g>
@@ -96,7 +98,11 @@ function HourlyTempChart({
 
   return (
     <div className="mb-4 h-[140px] w-full overflow-visible" role="img" aria-label={`Temperature chart for next 24 hours, low ${tempMin} to high ${tempMax} ${tempUnit(units)}`}>
-      <ResponsiveContainer width="100%" height="100%">
+      <ResponsiveContainer
+        width="100%"
+        height="100%"
+        initialDimension={{ width: 320, height: 140 }}
+      >
         <AreaChart
           data={displayChartData}
           margin={{
@@ -267,8 +273,15 @@ function HourlyCards({
         return (
           <div
             key={card.time}
-            className="border-base-content/5 bg-base-300 hover:bg-base-200 flex min-w-[110px] flex-shrink-0 snap-start flex-col items-center rounded-field border px-3 py-4 transition-colors duration-150"
+            className="border-base-content/5 bg-base-300 hover:bg-base-200 relative flex min-w-[110px] flex-shrink-0 snap-start flex-col items-center overflow-hidden rounded-field border px-3 py-4 transition-colors duration-150"
           >
+            <span
+              aria-hidden="true"
+              className={cn(
+                "absolute inset-x-0 top-0 h-0.5",
+                weatherToneLine(getWeatherTone(card.weatherCode), card.isDay === 1),
+              )}
+            />
             <p className="text-base-content/60 text-xs font-medium">
               {fmtTimeFromISO(card.time)}
             </p>
@@ -284,7 +297,7 @@ function HourlyCards({
               <img
                 className="size-4"
                 src="/rain-probability.svg"
-                alt="rain probability"
+                alt=""
               />
               <span className="text-base-content/60 font-mono text-xs">
                 {card.precipitationProbability}%

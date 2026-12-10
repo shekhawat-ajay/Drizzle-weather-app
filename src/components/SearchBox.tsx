@@ -9,6 +9,7 @@ import {
 } from "react";
 import { LocationContext } from "@/context/LocationContext";
 import useLocation from "@/hooks/useLocation";
+import useComboboxKeyboard from "@/hooks/useComboboxKeyboard";
 import { MapPin, MapPinOff } from "lucide-react";
 import { cn } from "@/utils/cn";
 import { ResultType } from "@/schema/location";
@@ -84,6 +85,53 @@ function getSuggestionPanels({
     recentsCount > 0;
 
   return { showNoResults, showRecents };
+}
+
+function SearchResultsPanel({
+  results,
+  activeIndex,
+  onHover,
+  onSelect,
+}: {
+  results: ResultType[];
+  activeIndex: number;
+  onHover: (index: number) => void;
+  onSelect: (location: ResultType) => void;
+}) {
+  return (
+    <div
+      className={cn(
+        "border-base-content/10 bg-base-300 absolute top-full z-[1001] mt-2 max-h-60 w-full max-w-lg overflow-hidden rounded-lg border shadow-xl",
+        results.length >= 4 && "scrollbar-thin overflow-y-auto",
+      )}
+    >
+      <ul id="search-results" role="listbox" className="divide-base-content/5 divide-y">
+        {results.map((location, index) => (
+          <li
+            key={location.id}
+            id={`search-result-${location.id}`}
+            role="option"
+            aria-selected={index === activeIndex}
+            onClick={() => onSelect(location)}
+            onMouseEnter={() => onHover(index)}
+            className="hover:bg-base-200 aria-selected:bg-base-200 cursor-pointer transition-colors duration-150"
+          >
+            <div className="flex items-center gap-3 px-4 py-3">
+              <MapPin className="text-base-content/60 size-4" />
+              <div>
+                <p className="text-base-content text-sm font-medium">
+                  {location.name}
+                </p>
+                <p className="text-base-content/60 text-xs">
+                  {location.admin1}, {location.country}
+                </p>
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 export default function SearchBox() {
@@ -163,7 +211,7 @@ export default function SearchBox() {
     }
   }, [data, debouncedQuery]);
 
-  //handle what user type in input form
+  // handle what user type in input form
   const handleInputChange = (event: ChangeEvent<HTMLInputElement>) => {
     const value = event.target.value;
     setInputQuery(value);
@@ -232,6 +280,32 @@ export default function SearchBox() {
     resultsCount: results.length,
     recentsCount: recents.length,
   });
+  const popupOpen = showResults || showNoResults || showRecents;
+
+  const handleInputKeyDown = useComboboxKeyboard({
+    open: showResults,
+    optionCount: results.length,
+    activeIndex,
+    setActiveIndex,
+    onSelect: (index) => {
+      const location = results[index];
+      if (location) handleSelectLocation(location);
+    },
+    onClose: () => {
+      setShowDropdown(false);
+      setActiveIndex(-1);
+    },
+  });
+
+  // Keep the active option in view while arrowing through a long list.
+  useEffect(() => {
+    if (!showResults || activeIndex < 0) return;
+    const active = results[activeIndex];
+    if (!active) return;
+    document
+      .getElementById(`search-result-${active.id}`)
+      ?.scrollIntoView({ block: "nearest" });
+  }, [activeIndex, results, showResults]);
 
   return (
     <div
@@ -268,9 +342,15 @@ export default function SearchBox() {
             placeholder="Search city..."
             onChange={handleInputChange}
             onFocus={handleFocus}
+            onKeyDown={handleInputKeyDown}
             aria-label="Search city"
-            aria-expanded={showResults}
-            aria-controls="search-results"
+            aria-expanded={popupOpen}
+            aria-controls={showResults ? "search-results" : undefined}
+            aria-activedescendant={
+              showResults && activeIndex >= 0
+                ? `search-result-${results[activeIndex]?.id}`
+                : undefined
+            }
             aria-autocomplete="list"
             role="combobox"
             className="grow bg-transparent text-sm outline-none placeholder:text-base-content/70"
@@ -278,46 +358,12 @@ export default function SearchBox() {
         </label>
       </form>
       {showResults ? (
-        <div
-          className={cn(
-            "border-base-content/10 bg-base-300 absolute top-full z-[1001] mt-2 max-h-60 w-full max-w-lg overflow-hidden rounded-lg border shadow-xl",
-            results.length >= 4 && "scrollbar-thin overflow-y-auto",
-          )}
-        >
-          <ul id="search-results" role="listbox" className="divide-base-content/5 divide-y">
-            {results.map((location, index) => (
-              <li
-                key={location.id}
-                id={`search-result-${location.id}`}
-                role="option"
-                aria-selected={index === activeIndex}
-                tabIndex={0}
-                onClick={() => handleSelectLocation(location)}
-                onMouseEnter={() => setActiveIndex(index)}
-                onFocus={() => setActiveIndex(index)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    handleSelectLocation(location);
-                  }
-                }}
-                className="hover:bg-base-200 focus:bg-base-200 aria-selected:bg-base-200 focus:outline-none cursor-pointer transition-colors duration-150"
-              >
-                <div className="flex items-center gap-3 px-4 py-3">
-                  <MapPin className="text-base-content/60 size-4" />
-                  <div>
-                    <p className="text-base-content text-sm font-medium">
-                      {location.name}
-                    </p>
-                    <p className="text-base-content/60 text-xs">
-                      {location.admin1}, {location.country}
-                    </p>
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <SearchResultsPanel
+          results={results}
+          activeIndex={activeIndex}
+          onHover={setActiveIndex}
+          onSelect={handleSelectLocation}
+        />
       ) : null}
       {error ? (
         <div className="absolute top-full z-[1001] mt-2 text-center">
