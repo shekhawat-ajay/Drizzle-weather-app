@@ -72,9 +72,11 @@ function AsyncRoute({ name }: { name: PageName }) {
 
 function PageFallback() {
   // A route shell, not a whole page: real content grows into place after its
-  // module loads, so over-promising height here only causes a collapse.
+  // module loads, so over-promising height here only causes a collapse. The 70vh
+  // floor keeps the document taller than the viewport, so the footer never gets
+  // pushed back into view when the real page arrives.
   return (
-    <div className="grid grid-cols-12 gap-4">
+    <div className="grid min-h-[70vh] grid-cols-12 content-start gap-4">
       <div className="rounded-box skeleton col-span-12 h-40 opacity-60" />
       <div className="rounded-field skeleton col-span-12 h-12 opacity-40" />
       <div className="rounded-box skeleton col-span-12 h-64 opacity-50" />

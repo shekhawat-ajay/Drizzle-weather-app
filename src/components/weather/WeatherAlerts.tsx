@@ -11,6 +11,14 @@ import { fmtTimeFromISO, getNowAsUTC, parseAsUTC } from "@/utils/formatters";
 import { cn } from "@/utils/cn";
 import getTodayIndex from "@/utils/weather/getTodayIndex";
 import {
+  KIND_ALERT,
+  KIND_CHIP,
+  KIND_META,
+  KIND_TEXT,
+  type Alert,
+  type AlertTag,
+} from "@/components/weather/alertPresentation";
+import {
   TriangleAlert,
   Wind,
   CloudRain,
@@ -25,110 +33,68 @@ import {
   CloudSun,
   Umbrella,
   Snowflake,
+  CircleCheck,
 } from "lucide-react";
 
-type AlertKind = "info" | "warning" | "error" | "success";
-type AlertTag =
-  | "storm" | "fog" | "rain" | "wind" | "snow" | "ice" | "drizzle"
-  | "aqi" | "pressure" | "overcast" | "muggy" | "heat" | "cold"
-  | "uv" | "swing" | "sun";
-type Alert = { icon: React.ElementType; text: string; kind: AlertKind; priority: number; tag: AlertTag };
-
-const KIND_ALERT: Record<AlertKind, string> = {
-  error: "alert-error",
-  warning: "alert-warning",
-  info: "alert-info",
-  success: "alert-success",
-};
-
-const KIND_META: Record<AlertKind, string> = {
-  error: "Severe",
-  warning: "Warning",
-  info: "Notice",
-  success: "Good",
-};
-
-const KIND_BADGE: Record<AlertKind, string> = {
-  error: "badge-error",
-  warning: "badge-warning",
-  info: "badge-info",
-  success: "badge-success",
-};
-
-const KIND_CHIP: Record<AlertKind, string> = {
-  error: "bg-error/15 text-error",
-  warning: "bg-warning/15 text-warning",
-  info: "bg-info/15 text-info",
-  success: "bg-success/15 text-success",
-};
-
-function AlertCard({ alert, single }: { alert: Alert; single: boolean }) {
+function AlertCard({
+  alert,
+  single = false,
+  className,
+}: {
+  alert: Alert;
+  single?: boolean;
+  className?: string;
+}) {
   const { icon: Icon, text, kind } = alert;
   const [headline, ...details] = text.split(" · ");
+  const detail = details.join(" · ");
 
-  const chip = (
-    <span
-      className={cn(
-        "flex size-9 shrink-0 items-center justify-center rounded-field",
-        KIND_CHIP[kind],
-      )}
-      aria-hidden="true"
-    >
-      <Icon size={18} strokeWidth={2} />
-    </span>
-  );
-
-  const badge = (
-    <span
-      className={cn(
-        "badge badge-sm badge-outline shrink-0 whitespace-nowrap",
-        KIND_BADGE[kind],
-      )}
-    >
-      {KIND_META[kind]}
-    </span>
-  );
-
-  const detailLine = details.length > 0 && (
-    <p className="text-base-content/70 mt-1 text-xs leading-relaxed [overflow-wrap:anywhere]">
-      {details.join(" · ")}
-    </p>
-  );
-
+  // One fixed-height card: two headline lines and a detail line, nothing grows.
+  // The status closes the detail sentence rather than claiming its own column, so
+  // a single advisory reads as one block instead of a label stranded at the far
+  // edge. `single` keeps a lone advisory at a readable measure, centred, instead of
+  // stretching one sentence across the whole width on desktop.
   return (
     <div
       role={kind === "error" ? "alert" : undefined}
       className={cn(
-        "alert alert-soft h-full w-full gap-3 p-4 sm:p-5",
+        // .alert is a grid with auto columns and justify-items: start, so flex-1 on
+        // the copy does nothing; give the text an explicit 1fr track and stretch it.
+        "alert alert-soft grid h-[84px] w-full min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center justify-items-stretch gap-3 overflow-hidden p-3.5",
+        single && "md:mx-auto md:max-w-2xl",
         KIND_ALERT[kind],
-        single ? "items-start" : "items-stretch",
+        className,
       )}
     >
-      {single ? (
-        <>
-          {chip}
-          <div className="w-full min-w-0 flex-1">
-            <div className="flex items-start justify-between gap-3">
-              <p className="text-base-content min-w-0 text-sm leading-snug font-semibold [overflow-wrap:anywhere]">
-                {headline}
-              </p>
-              {badge}
-            </div>
-            {detailLine}
-          </div>
-        </>
-      ) : (
-        <div className="col-span-full flex w-full min-w-0 flex-col">
-          <div className="flex items-start justify-between gap-3">
-            {chip}
-            {badge}
-          </div>
-          <p className="text-base-content mt-3 min-w-0 text-sm leading-snug font-semibold [overflow-wrap:anywhere]">
-            {headline}
-          </p>
-          {detailLine}
+      <span
+        className={cn(
+          "flex size-9 shrink-0 items-center justify-center rounded-field",
+          KIND_CHIP[kind],
+        )}
+        aria-hidden="true"
+      >
+        <Icon size={18} strokeWidth={2} />
+      </span>
+      <div className="flex min-w-0 flex-col justify-center">
+        <p className="text-base-content line-clamp-2 min-w-0 text-sm leading-tight font-semibold [overflow-wrap:anywhere]">
+          {headline}
+        </p>
+        <div className="flex min-w-0 items-center gap-1.5">
+          {detail && (
+            <p className="text-base-content/70 min-w-0 truncate text-xs leading-relaxed [overflow-wrap:anywhere]">
+              {detail}
+            </p>
+          )}
+          {detail && (
+            <span aria-hidden="true" className="text-base-content/40 text-xs">
+              ·
+            </span>
+          )}
+          <span className={cn("shrink-0 text-xs font-medium", KIND_TEXT[kind])}>
+            {KIND_META[kind]}
+          </span>
         </div>
-      )}
+      </div>
     </div>
   );
 }
@@ -173,16 +139,16 @@ function heatIndexC(tC: number, rh: number): number {
   return (hiF - 32) * 5 / 9;
 }
 
-function useWeatherAlerts(): Alert[] {
+function useWeatherAlerts(): { alerts: Alert[]; isLoading: boolean } {
   const { location } = useContext(LocationContext) as unknown as { location: ResultType };
   const tz = location.timezone ?? "UTC";
   const { units } = useUnits();
-  const { data: daily } = useDailyForecast(location.latitude, location.longitude);
-  const { data: current } = useCurrentWeather(location.latitude, location.longitude);
-  const { data: hourlyData } = useHourlyForecast(location.latitude, location.longitude);
-  const { data: aqiData } = useAQI(location.latitude, location.longitude);
+  const { data: daily, isLoading: dailyLoading } = useDailyForecast(location.latitude, location.longitude);
+  const { data: current, isLoading: currentLoading } = useCurrentWeather(location.latitude, location.longitude);
+  const { data: hourlyData, isLoading: hourlyLoading } = useHourlyForecast(location.latitude, location.longitude);
+  const { data: aqiData, isLoading: aqiLoading } = useAQI(location.latitude, location.longitude);
 
-  return useMemo<Alert[]>(() => {
+  const alerts = useMemo<Alert[]>(() => {
     const list: Alert[] = [];
     const presentTags = new Set<AlertTag>();
     const pushAlert = (alert: Alert) => {
@@ -651,37 +617,76 @@ function useWeatherAlerts(): Alert[] {
     const errCount = uniq.filter(a => a.kind === "error").length;
     return uniq.slice(0, errCount >= 2 ? 3 : 2);
   }, [daily, current, hourlyData, aqiData, tz, units]);
+
+  return {
+    alerts,
+    isLoading: dailyLoading || currentLoading || hourlyLoading || aqiLoading,
+  };
 }
 
 export default function WeatherAlerts() {
-  const alerts = useWeatherAlerts();
+  const { alerts, isLoading } = useWeatherAlerts();
+  const { location } = useContext(LocationContext) as unknown as { location: ResultType };
 
-  if (alerts.length === 0) return null;
-
-  const isSingle = alerts.length === 1;
   // One fade per alert set: the new key restarts the container entrance when the
-  // contents change, and the row reflows at once, without staggering the cards.
+  // contents change, never per card.
   const signature = alerts.map((alert) => alert.text).join("|");
 
+  const count = alerts.length;
+  const multi = count > 1;
+  const oddLast = multi && count % 2 === 1;
+
   return (
-    <div
-      key={signature}
-      className={cn(
-        "animate-fade-in grid w-full gap-2.5",
-        isSingle
-          ? "mx-auto max-w-2xl"
-          : alerts.length === 2
-            ? "sm:grid-cols-2"
-            : "sm:grid-cols-2 md:grid-cols-3",
-      )}
+    <section
+      aria-label="Weather advisories"
+      aria-busy={isLoading || undefined}
+      className="min-h-[84px]"
     >
-      {alerts.map((alert) => (
-        <AlertCard
-          key={alert.text}
-          alert={alert}
-          single={isSingle}
-        />
-      ))}
-    </div>
+      {isLoading ? (
+        <div
+          aria-hidden="true"
+          className="border-base-content/10 bg-base-200/60 flex h-[84px] items-center gap-3 rounded-box border px-4"
+        >
+          <div className="skeleton size-9 shrink-0 rounded-field" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="skeleton h-3 w-40 rounded" />
+            <div className="skeleton h-3 w-56 rounded" />
+          </div>
+          <div className="skeleton hidden h-5 w-14 rounded-full sm:block" />
+        </div>
+      ) : alerts.length === 0 ? (
+        <div className="border-base-content/10 text-base-content/70 flex h-[84px] items-center gap-3 rounded-box border px-4 text-sm">
+          <CircleCheck className="text-success size-5 shrink-0" aria-hidden="true" />
+          <p className="min-w-0">
+            <span className="text-base-content font-medium">No advisories</span>{" "}
+            for {location.name}.
+          </p>
+        </div>
+      ) : (
+        <div
+          key={signature}
+          role="group"
+          aria-label={`Advisories for ${location.name}`}
+          className={cn(
+            "animate-fade-in grid gap-2.5",
+            multi ? "grid-cols-1 md:grid-cols-2" : "grid-cols-1",
+          )}
+        >
+          {alerts.map((alert, index) => (
+            <AlertCard
+              key={alert.text}
+              alert={alert}
+              single={!multi}
+              className={cn(
+                oddLast &&
+                  index === count - 1 &&
+                  "md:col-span-2 md:w-[calc((100%_-_0.625rem)/2)] md:justify-self-center",
+              )}
+            />
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
+

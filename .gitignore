@@ -80,3 +80,5 @@ skills-lock.json
 
 daisyui-llm.txt
 AGENTS.md
+# Layout-shift harness output
+out/

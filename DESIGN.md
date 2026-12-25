@@ -236,6 +236,17 @@ data-app-theme="astronomy"   → graphite / steel / amber
   of content that is still on screen.
 - A new location starts from nothing: no data hook may hand the previous location's
   numbers to a card or an alert while the new one loads.
+- Content that may not exist owns a fixed slot instead of appearing and pushing the
+  page. The advisories band is the deliberate exception: it is a responsive grid
+  that owns at least one row, and a location with two or three advisories grows it
+  by a row when they land (the loading skeleton matches the common one-row state).
+  One advisory is a single centred card (`md:max-w-2xl`), two or more stack on
+  mobile and split into two columns from `md:`, with an odd last card centred on its
+  own row. Its footprint is defined once in `WeatherAlerts.tsx`, not at each call
+  site.
+- A loading state is never shorter than the viewport. Skeletons that under-promise
+  (a 300px shell for a 2500px page) make the footer drop back into view when the real
+  content lands; give the state a `min-h-[70vh]` floor.
 - Empty states: one sentence of cause + one `btn` action. No illustration required.
 - Never show `0` or `--` without a label explaining what is missing.
 
@@ -271,6 +282,9 @@ compensate for padding, fixed heights on text containers, `h-screen` on mobile.
 
 Fonts: `DM Sans` (UI), `Georgia` (serif accents), `JetBrains Mono` (data/numerics).
 `Outfit` is currently used only for the wordmark; it is not a second UI face.
+The three web faces are served from `/fonts/*.woff2` and preloaded in `index.html`.
+Do not reintroduce a third-party font stylesheet: the extra stylesheet → font round
+trip lands the swap after first paint and shifts text on every route.
 
 | Role | Classes |
 |---|---|
@@ -327,8 +341,11 @@ Rules:
 - A page switch commits on the click and gets one opacity entrance, 180ms, on the
   route content. Astronomy sub-tabs do not animate. No slide, no stagger, and no
   snapshot API standing between the click and the new page.
-- The alert row fades in as one group when its contents change; a removed row
-  reflows immediately.
+- The alert row fades in as one group when its contents change; the rail keeps its
+  height in the loading, empty and filled states, so the hero below never moves.
+  Cards clamp their copy to fit; a removed row reflows immediately.
+- The sky map reserves its stage while the catalog loads (the same square or 72vh
+  frame plus its caption line), so the card does not grow when the catalog lands.
 - `prefers-reduced-motion`: positional motion drops to opacity only.
 
 ---
@@ -390,7 +407,16 @@ Each route must satisfy its contract before it is considered done.
 - Condition hue comes from the WMO code: the hero gradient, hourly line and weekly
   line share one token family. The icon and description stay the accessible signal.
 - One `h2` page title; hero value is the largest element.
-- Alerts appear above the forecast only when active; otherwise absent.
+- Alerts appear above the forecast only when active; otherwise the band shows the
+  "No advisories" line. The layout follows the count: one advisory is a centred card
+  capped at `max-w-2xl`, two or more stack one-per-row on mobile and split into two
+  columns from `md:`, and an odd last card is centred across the row. Cards keep a
+  fixed `h-[84px]`; the status word closes the detail line in its own colour rather
+  than a badge in a trailing column.
+- The alert card is a daisyUI `.alert`, which is a grid with auto columns and
+  `justify-items: start`. Give it explicit `grid-cols-[auto_minmax(0,1fr)]` and
+  `justify-items-stretch`, or `flex-1` on the copy is ignored and the contents stay
+  content-wide in the left third of a full-width card.
 - 8-tile "today" grid → at most 6 tiles on mobile, 2 columns, `text-xs` labels.
 - Hourly and weekly use the same card shell and the same temperature formatting.
 
@@ -502,5 +528,10 @@ Before merging any UI change:
 - [ ] Skeletons are daisyUI `skeleton` blocks inlined at the call site, not a custom
       component or a shape that differs from the content it replaces.
 - [ ] Astronomy compute runs off the main thread; the page switch has no long task.
+- [ ] Conditional rows own a fixed slot; nothing appears by pushing the page down.
+- [ ] Web fonts are self-hosted and preloaded; `index.html` loads no third-party font
+      stylesheet.
+- [ ] Every loading state is at least a viewport tall, so the footer never re-enters
+      view when the content arrives.
 - [ ] Visual check at 390px, 768px, and 1280px: no new low-contrast, nested-card,
       or undersized-text findings.

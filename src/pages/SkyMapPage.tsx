@@ -485,30 +485,34 @@ export default function SkyMapPage() {
             }
           />
           <ViewModeToggle viewMode={viewMode} onChange={setViewMode} />
-          {showCatalog ? (
-            <>
-              <div className="mb-3">
-                <SkySearch
-                  index={searchIndex}
-                  selectedId={selectedId}
-                  onSelect={handleSearchSelect}
-                />
-              </div>
-              <SkyControls
-                layers={layers}
-                onToggleLayer={toggleLayer}
-                offsetMinutes={offsetMinutes}
-                onOffsetChange={setOffsetMinutes}
-                playing={playing}
-                onPlayingChange={handlePlayingChange}
-                onResetTime={resetTime}
-                simulatedNow={simulatedNow}
-                nightMode={nightMode}
-                onNightModeChange={setNightMode}
-                dim={dim}
-                onDimChange={setDim}
-              />
-              <div ref={skyViewRef} className={stageClass}>
+          <div className="mb-3">
+            <SkySearch
+              index={searchIndex}
+              selectedId={selectedId}
+              onSelect={handleSearchSelect}
+            />
+          </div>
+          <SkyControls
+            layers={layers}
+            onToggleLayer={toggleLayer}
+            offsetMinutes={offsetMinutes}
+            onOffsetChange={setOffsetMinutes}
+            playing={playing}
+            onPlayingChange={handlePlayingChange}
+            onResetTime={resetTime}
+            simulatedNow={simulatedNow}
+            nightMode={nightMode}
+            onNightModeChange={setNightMode}
+            dim={dim}
+            onDimChange={setDim}
+          />
+          <div
+            ref={skyViewRef}
+            className={stageClass}
+            aria-busy={!showCatalog || undefined}
+          >
+            {showCatalog ? (
+              <>
                 <div
                   className={fullscreen.active ? "h-full" : undefined}
                   style={stageStyle}
@@ -525,9 +529,30 @@ export default function SkyMapPage() {
                     </div>
                   </div>
                 ) : null}
+              </>
+            ) : (
+              // Mirrors the real stage: the planisphere is a max-w-4xl square,
+              // the immersive view is 72vh, and both carry one caption line
+              // underneath. Same geometry means the card does not grow when the
+              // catalog lands (it used to jump the page ~900px).
+              <div aria-hidden="true" className="mx-auto w-full max-w-4xl">
+                <div
+                  className={`skeleton w-full rounded-box ${
+                    viewMode === "immersive"
+                      ? "h-[min(72vh,720px)] min-h-[420px]"
+                      : "aspect-square"
+                  }`}
+                />
+                <div
+                  className={`skeleton mx-auto mt-2 rounded ${
+                    viewMode === "immersive"
+                      ? "h-[3.75rem] w-full max-w-lg"
+                      : "h-[15px] w-64"
+                  }`}
+                />
               </div>
-            </>
-          ) : null}
+            )}
+          </div>
           <SkyLegend />
           </div>
         </div>

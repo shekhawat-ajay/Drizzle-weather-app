@@ -30,7 +30,8 @@ export default function WeatherPage() {
         <WeeklyForecast />
       </div>
       <div className="col-span-12">
-        <Suspense fallback={<div className="rounded-box skeleton h-[392px]" />}>
+        {/* 432px = card border + p-5 + title + mt-3 + the 350px map, measured. */}
+        <Suspense fallback={<div className="rounded-box skeleton h-[432px]" />}>
           <LocationMap />
         </Suspense>
       </div>

@@ -27,7 +27,7 @@ export interface AstronomyOutletContext {
 
 function AstronomySkeleton() {
   return (
-    <div className="space-y-4" aria-busy="true">
+    <div className="min-h-[70vh] space-y-4" aria-busy="true">
       <p className="sr-only">Loading astronomy…</p>
 
       {/* Mirrors AstroHero: title block on the left, verdict block on the right. */}
