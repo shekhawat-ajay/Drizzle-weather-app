@@ -1,7 +1,10 @@
 import axios from "axios";
 
+// The combined forecast is ~80 KB uncompressed; over a throttled 3G link
+// (400 kbps, 400 ms RTT) it routinely needs 15-20 s including retries. A 10 s
+// cutoff aborted requests that would have succeeded.
 const apiClient = axios.create({
-  timeout: 10_000,
+  timeout: 25_000,
 });
 
 apiClient.interceptors.response.use(

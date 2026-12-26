@@ -300,7 +300,7 @@ function PassWeekCard({
       <PassesMobileList passes={passes} timezone={timezone} />
 
       <p className="text-base-content/60 text-xs leading-relaxed">
-        SGP4 from CelesTrak TLE · elevation ≥10° · visible = dark sky + sunlit
+        SGP4 from public TLE · elevation ≥10° · visible = dark sky + sunlit
         station.
       </p>
     </StatusCard>
@@ -321,6 +321,7 @@ export default function ISSPassPrediction({
   const [passes, setPasses] = useState<ISSPass[] | null>(null);
   const [tleAge, setTleAge] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -332,14 +333,19 @@ export default function ISSPassPrediction({
         setPasses(passes);
         setTleAge(tleAge);
       })
-      .catch(() => {
-        if (!cancelled)
-          setError("Prediction failed: no TLE. Check your connection.");
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Pass prediction is unavailable. Check your connection and retry.",
+          );
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, [latitude, longitude, elevationM]);
+  }, [latitude, longitude, elevationM, retryKey]);
 
   // Hooks must run before any early return, otherwise React error #310
   // (more hooks after passes loads than during skeleton).
@@ -368,27 +374,111 @@ export default function ISSPassPrediction({
       <section aria-label="ISS passes">
         {header}
         <StatusCard>
-          <p className="text-base-content/60 flex items-center gap-2 text-xs font-medium tracking-wider uppercase">
-            <Satellite size={14} />
-            Pass prediction
-          </p>
-          <p className="text-base-content/70 text-sm">{error}</p>
+          <div role="alert" className="space-y-2">
+            <p className="text-base-content/60 flex items-center gap-2 text-xs font-medium tracking-wider uppercase">
+              <Satellite size={14} aria-hidden="true" />
+              Pass prediction unavailable
+            </p>
+            <p className="text-base-content/70 text-sm">{error}</p>
+            <button
+              type="button"
+              onClick={() => setRetryKey((key) => key + 1)}
+              className="btn btn-sm"
+            >
+              Retry
+            </button>
+          </div>
         </StatusCard>
       </section>
     );
   }
 
   if (passes === null) {
+    // The loaded state is a tall card stack (a pass summary plus a full week of
+    // passes), so the loading shell mirrors that shape. Otherwise the section
+    // grows by well over a viewport when the TLE lands and shoves the telemetry
+    // cards below out from under the reader.
     return (
-      <section aria-label="ISS passes">
+      <section aria-label="ISS passes" aria-busy="true">
         {header}
-        <StatusCard gap="gap-3">
-          <div className="skeleton h-16 w-full" />
-          <p className="text-base-content/60 flex items-center gap-1.5 text-xs">
-            <Clock size={12} />
-            Propagating orbit (SGP4)…
-          </p>
-        </StatusCard>
+        <div className="space-y-3">
+          <StatusCard gap="gap-3">
+            <div className="flex flex-wrap items-center gap-2" aria-hidden="true">
+              <div className="skeleton h-4 w-24 rounded" />
+              <div className="skeleton h-5 w-24 rounded-full" />
+              <div className="skeleton ml-auto h-5 w-20 rounded-full" />
+            </div>
+            <div
+              className="grid min-h-[196px] grid-cols-2 gap-3 sm:min-h-[100px] sm:grid-cols-4"
+              aria-hidden="true"
+            >
+              {Array.from({ length: 8 }, (_, i) => (
+                <div key={i}>
+                  <div className="skeleton h-4 w-16 rounded" />
+                  <div className="skeleton mt-1 h-4 w-12 rounded" />
+                </div>
+              ))}
+            </div>
+            <p className="text-base-content/60 flex items-center gap-1.5 text-xs leading-relaxed">
+              <Clock size={12} aria-hidden="true" />
+              Propagating orbit (SGP4)…
+            </p>
+          </StatusCard>
+          <StatusCard gap="gap-3">
+            <div className="skeleton h-4 w-32 rounded" aria-hidden="true" />
+            <div className="hidden md:block" aria-hidden="true">
+              <div className="border-base-content/10 flex h-9 items-center gap-3 border-b">
+                {Array.from({ length: 7 }, (_, i) => (
+                  <div
+                    key={i}
+                    className={`skeleton h-3 rounded ${i === 0 ? "w-12" : "flex-1"}`}
+                  />
+                ))}
+              </div>
+              {Array.from({ length: 14 }, (_, i) => (
+                <div
+                  key={i}
+                  className="border-base-content/5 flex h-[35px] items-center gap-3 border-t"
+                >
+                  {Array.from({ length: 7 }, (_, j) => (
+                    <div
+                      key={j}
+                      className={`skeleton h-3 rounded ${j === 0 ? "w-12" : "flex-1"}`}
+                    />
+                  ))}
+                </div>
+              ))}
+            </div>
+            <div className="md:hidden" aria-hidden="true">
+              {Array.from({ length: 14 }, (_, i) => (
+                <div
+                  key={i}
+                  className="border-base-content/10 min-h-[86px] border-t py-3 first:border-t-0"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="skeleton h-4 w-36 rounded" />
+                    <div className="skeleton h-5 w-16 rounded-full" />
+                  </div>
+                  <div className="mt-2 grid grid-cols-3 gap-2">
+                    {Array.from({ length: 3 }, (_, j) => (
+                      <div key={j}>
+                        <div className="skeleton h-4 w-14 rounded" />
+                        <div className="skeleton h-4 w-10 rounded" />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <p
+              className="text-base-content/60 text-xs leading-relaxed"
+              aria-hidden="true"
+            >
+              <span className="skeleton block h-3 w-full rounded" />
+              <span className="skeleton mt-1.5 block h-3 w-2/3 rounded sm:hidden" />
+            </p>
+          </StatusCard>
+        </div>
       </section>
     );
   }

@@ -222,6 +222,10 @@
   a:active {
     transform: none !important;
   }
+  /* Route entrance is decorative; reduced motion gets an instant swap. */
+  .animate-route-enter {
+    animation: none;
+  }
 }
 
 @layer base {
@@ -379,6 +383,12 @@ body.sky-fullscreen-fallback .animate-fade-in {
 .btn,
 .badge {
   background-image: none;
+}
+
+/* A closed disclosure menu must not leave links focusable under an
+   opacity-0 panel. */
+details.dropdown:not([open]) > .dropdown-content {
+  visibility: hidden;
 }
 
 /* Leaflet chrome follows app tokens; map tiles stay exempt. */

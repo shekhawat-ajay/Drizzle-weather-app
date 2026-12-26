@@ -58,6 +58,13 @@ function ChangeView({
 }) {
   const map = useMap();
   useEffect(() => {
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    if (reduceMotion) {
+      map.setView(center, zoom, { animate: false });
+      return;
+    }
     map.flyTo(center, zoom, { duration: 1.5 });
   }, [map, center, zoom]);
   return null;

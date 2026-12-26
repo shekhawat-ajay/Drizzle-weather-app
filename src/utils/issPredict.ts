@@ -1,5 +1,6 @@
 /**
- * ISS pass prediction via local SGP4 propagation (satellite.js) + CelesTrak TLE.
+ * ISS pass prediction via local SGP4 propagation (satellite.js) + public TLE
+ * data (wheretheiss.at primary, CelesTrak fallback).
  *
  * Why not wheretheiss.at positions API?
  * - 10-min sampling SKIPS passes (ISS moves 4600 km per sample; a
@@ -36,8 +37,12 @@ export interface ISSPass {
 }
 
 const TLE_URL = "https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE";
+// Primary source is wheretheiss.at (already the telemetry host, clean JSON).
+// CelesTrak rate-limits/blocks some networks with 403, so it is only the backup.
+const TLE_PRIMARY_URL = "https://api.wheretheiss.at/v1/satellites/25544/tles";
 const TLE_CACHE_KEY = "drizzle-iss-tle";
 const TLE_MAX_AGE_MS = 12 * 3600000;
+const TLE_TIMEOUT_MS = 10_000;
 const EARTH_R_KM = 6371;
 
 interface TLE {
@@ -46,6 +51,15 @@ interface TLE {
 }
 
 let tleMemory: { tle: TLE; fetchedAt: number } | null = null;
+
+async function fetchText(url: string): Promise<string | null> {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(TLE_TIMEOUT_MS) });
+    return res.ok ? await res.text() : null;
+  } catch {
+    return null;
+  }
+}
 
 async function fetchTLE(): Promise<TLE | null> {
   const now = Date.now();
@@ -61,24 +75,37 @@ async function fetchTLE(): Promise<TLE | null> {
     }
   } catch { /* ignore */ }
 
-  try {
-    const res = await fetch(TLE_URL);
-    if (!res.ok) return tleMemory?.tle ?? null;
-    const text = await res.text();
-    const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
-    // Format: name line, line1 (starts with "1 "), line2 (starts with "2 ")
-    const line1 = lines.find((l) => l.startsWith("1 "));
-    const line2 = lines.find((l) => l.startsWith("2 "));
-    if (!line1 || !line2) return tleMemory?.tle ?? null;
-    const tle = { line1, line2 };
-    tleMemory = { tle, fetchedAt: now };
+  let tle: TLE | null = null;
+
+  // Primary: wheretheiss.at JSON TLE.
+  const json = await fetchText(TLE_PRIMARY_URL);
+  if (json) {
     try {
-      localStorage.setItem(TLE_CACHE_KEY, JSON.stringify({ ...tle, fetchedAt: now }));
+      const parsed = JSON.parse(json) as { line1?: unknown; line2?: unknown };
+      if (typeof parsed.line1 === "string" && typeof parsed.line2 === "string") {
+        tle = { line1: parsed.line1.trim(), line2: parsed.line2.trim() };
+      }
     } catch { /* ignore */ }
-    return tle;
-  } catch {
-    return tleMemory?.tle ?? null;
   }
+
+  // Fallback: CelesTrak 3-line TLE text.
+  if (!tle) {
+    const text = await fetchText(TLE_URL);
+    if (text) {
+      const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
+      const line1 = lines.find((l) => l.startsWith("1 "));
+      const line2 = lines.find((l) => l.startsWith("2 "));
+      if (line1 && line2) tle = { line1, line2 };
+    }
+  }
+
+  if (!tle) return tleMemory?.tle ?? null;
+
+  tleMemory = { tle, fetchedAt: now };
+  try {
+    localStorage.setItem(TLE_CACHE_KEY, JSON.stringify({ ...tle, fetchedAt: now }));
+  } catch { /* ignore */ }
+  return tle;
 }
 
 /** Sun ECI unit vector (geocentric, toward the Sun) at a given date. */
@@ -147,7 +174,11 @@ export async function predictISSPasses(
   elevM = 0,
 ): Promise<{ passes: ISSPass[]; tleAge: string }> {
   const tle = await fetchTLE();
-  if (!tle) return { passes: [], tleAge: "unavailable" };
+  if (!tle) {
+    throw new Error(
+      "Orbital data (TLE) is unavailable. Check your connection and retry.",
+    );
+  }
 
   const satrec = twoline2satrec(tle.line1, tle.line2);
   const observer = new Observer(latitude, longitude, elevM);

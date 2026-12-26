@@ -125,6 +125,7 @@ function HeroIdentity({
         <button
           onClick={onToggleFavorite}
           aria-label={favorite ? "Remove from favorites" : "Add to favorites"}
+          aria-pressed={favorite}
           title={favorite ? "Remove favorite" : "Add favorite"}
           className={`btn btn-circle btn-sm btn-ghost ${favorite ? "text-primary" : ""}`}
         >
@@ -164,8 +165,9 @@ function HeroIcon({
       <img className="size-28 sm:size-32" src={imageSrc} alt="" />
       <p className="mb-2 text-sm text-base-content/70">{imageDescription}</p>
       <p className="text-4xl font-bold text-base-content sm:text-5xl">
-        {Math.round(convertTemp(temperature, units) ?? 0)}
-        {tempUnit(units)}
+        {temperature == null
+          ? "--"
+          : `${Math.round(convertTemp(temperature, units) ?? 0)}${tempUnit(units)}`}
       </p>
       {todayRange ? (
         <p className="mt-2 font-mono text-xs text-base-content/70 tabular-nums">
@@ -195,6 +197,12 @@ function HeroStats({
   uvImageSrc: string | undefined;
   units: UnitSystem;
 }) {
+  const tempText = (value: number | undefined) =>
+    value == null
+      ? "--"
+      : `${Math.round(convertTemp(value, units) ?? 0)}${tempUnit(units)}`;
+  const windValue = convertWindSpeed(windSpeed, units);
+
   return (
     <div className="col-span-1 md:col-span-4">
       <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
@@ -206,24 +214,28 @@ function HeroStats({
               alt=""
             />
           }
-          value={`${Math.round(convertTemp(apparentTemperature, units) ?? 0)}${tempUnit(units)}`}
+          value={tempText(apparentTemperature)}
           label="Feels like"
         />
         <StatTile
           icon={<img className="size-8" src="/humidity.svg" alt="" />}
-          value={`${relativeHumidity}%`}
+          value={relativeHumidity != null ? `${relativeHumidity}%` : "--"}
           label="Humidity"
         />
         <StatTile
           icon={<img className="size-8" src="/wind.svg" alt="" />}
-          value={convertWindSpeed(windSpeed, units)}
+          value={windValue != null ? windValue : "--"}
           label={speedUnit(units)}
         />
         <StatTile
           icon={
             <img className="size-8" src="/compass.svg" alt="" />
           }
-          value={`${getWindDirection(windDirDegrees ?? 0)} ${windDirDegrees}°`}
+          value={
+            windDirDegrees != null
+              ? `${getWindDirection(windDirDegrees)} ${windDirDegrees}°`
+              : "--"
+          }
           label="Wind Dir."
         />
         <StatTile
@@ -299,6 +311,25 @@ export default function CurrentWeather() {
     units,
   );
 
+  const errorMessage =
+    (error as Error | undefined)?.message || "Failed to load current weather.";
+
+  // With no data there is no hero to show: render the error card alone so the
+  // layout never paints placeholder numbers (0°C, NaN, undefined%) or claims a
+  // condition. Stale data may stay on screen alongside an error banner.
+  if (error && !data) {
+    return (
+      <div className="card bg-base-200 relative overflow-hidden border border-base-content/10">
+        <div className="card-body items-center justify-center p-5 sm:p-6">
+          <ErrorRetry
+            message={errorMessage}
+            onRetry={() => mutate?.()}
+          />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       className="card hero-sky relative overflow-hidden border border-base-content/10"
@@ -308,7 +339,7 @@ export default function CurrentWeather() {
       {error ? (
         <div className="card-body p-5 sm:p-6">
           <ErrorRetry
-            message={(error as Error).message || "Failed to load current weather."}
+            message={errorMessage}
             onRetry={() => mutate?.()}
           />
         </div>

@@ -163,12 +163,14 @@ export default function MoonCalendar() {
             {d.isFullMoon ? (
               <>
                 <span className="badge badge-accent badge-sm mt-1 hidden sm:inline-flex">Full</span>
-                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent sm:hidden" title="Full moon" />
+                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent sm:hidden" aria-hidden="true" />
+                <span className="sr-only">Full moon</span>
               </>
             ) : d.isNewMoon ? (
               <>
                 <span className="badge badge-ghost badge-sm mt-1 hidden sm:inline-flex">New</span>
-                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-base-content/40 sm:hidden" title="New moon" />
+                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-base-content/40 sm:hidden" aria-hidden="true" />
+                <span className="sr-only">New moon</span>
               </>
             ) : null}
           </div>

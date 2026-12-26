@@ -237,18 +237,29 @@ data-app-theme="astronomy"   → graphite / steel / amber
 - A new location starts from nothing: no data hook may hand the previous location's
   numbers to a card or an alert while the new one loads.
 - Content that may not exist owns a fixed slot instead of appearing and pushing the
-  page. The advisories band is the deliberate exception: it is a responsive grid
-  that owns at least one row, and a location with two or three advisories grows it
-  by a row when they land (the loading skeleton matches the common one-row state).
+  page. The advisories band reserves its common footprint from first paint — two
+  rows on mobile (178px) and one row from `md:` up (84px) — and keeps that height in
+  the loading, unavailable, empty and filled states, so the hero below never moves.
   One advisory is a single centred card (`md:max-w-2xl`), two or more stack on
   mobile and split into two columns from `md:`, with an odd last card centred on its
-  own row. Its footprint is defined once in `WeatherAlerts.tsx`, not at each call
-  site.
+  own row. A third advisory is the rare case that may grow the band. Its footprint
+  is defined once in `WeatherAlerts.tsx`, not at each call site.
+- A widget whose request failed **and has no data** renders the error card alone
+  (`ErrorRetry` + Retry). Never paint placeholder values (`0°C`, `undefined%`,
+  `NaN`) or invent a condition. Stale data that survived a refetch error may stay
+  on screen alongside the error banner.
+- Never claim "No advisories" when an input request failed: show an
+  "Advisories unavailable" alert with a Retry action. When the shared forecast
+  request fails, leave the loading state immediately rather than waiting for the
+  independent AQI request. Missing optional inputs (e.g. AQI) are named in the
+  empty state rather than silently treated as zero.
 - A loading state is never shorter than the viewport. Skeletons that under-promise
   (a 300px shell for a 2500px page) make the footer drop back into view when the real
   content lands; give the state a `min-h-[70vh]` floor.
 - Empty states: one sentence of cause + one `btn` action. No illustration required.
 - Never show `0` or `--` without a label explaining what is missing.
+- Network timeouts: the combined forecast is ~80 KB and takes 15–20 s on throttled
+  3G; the API client timeout is 25 s so a slow-but-valid response is not aborted.
 
 ---
 
@@ -341,12 +352,15 @@ Rules:
 - A page switch commits on the click and gets one opacity entrance, 180ms, on the
   route content. Astronomy sub-tabs do not animate. No slide, no stagger, and no
   snapshot API standing between the click and the new page.
-- The alert row fades in as one group when its contents change; the rail keeps its
-  height in the loading, empty and filled states, so the hero below never moves.
-  Cards clamp their copy to fit; a removed row reflows immediately.
+- The alert row fades in as one group when its contents change; the band reserves
+  its two-row mobile / one-row desktop footprint in the loading, unavailable, empty
+  and filled states, so the hero below never moves when advisories land. Cards
+  clamp their copy to fit; a removed row reflows immediately.
 - The sky map reserves its stage while the catalog loads (the same square or 72vh
   frame plus its caption line), so the card does not grow when the catalog lands.
-- `prefers-reduced-motion`: positional motion drops to opacity only.
+- `prefers-reduced-motion`: positional motion drops to opacity only; the route
+  entrance is skipped for an instant swap, and map re-centering uses `setView`
+  with `animate: false` instead of `flyTo`.
 
 ---
 
@@ -408,11 +422,21 @@ Each route must satisfy its contract before it is considered done.
   line share one token family. The icon and description stay the accessible signal.
 - One `h2` page title; hero value is the largest element.
 - Alerts appear above the forecast only when active; otherwise the band shows the
-  "No advisories" line. The layout follows the count: one advisory is a centred card
-  capped at `max-w-2xl`, two or more stack one-per-row on mobile and split into two
-  columns from `md:`, and an odd last card is centred across the row. Cards keep a
-  fixed `h-[84px]`; the status word closes the detail line in its own colour rather
-  than a badge in a trailing column.
+  "No advisories" line. If the forecast request failed, the band instead shows an
+  "Advisories unavailable" alert with Retry — it never claims "No advisories"
+  without input data. The band reserves two rows on mobile (178px) and one row from
+  `md:` up (84px) in every state so the hero does not jump when advisories land.
+  The layout follows the count: one advisory is a centred card capped at
+  `max-w-2xl`, two or more stack one-per-row on mobile and split into two columns
+  from `md:`, and an odd last card is centred across the row. Cards keep a fixed
+  `h-[84px]`; the status word closes the detail line in its own colour rather than
+  a badge in a trailing column.
+- If the current-weather request fails with no cached data, the hero slot renders
+  the error card with Retry only — no placeholder temperature, condition or stat
+  values. Because the hourly, today and weekly sections share that same request,
+  the Weather page hides them in this state instead of stacking identical error
+  cards; one retry restores them. Widgets on separate requests (air quality, the
+  map) keep their own status.
 - The alert card is a daisyUI `.alert`, which is a grid with auto columns and
   `justify-items: start`. Give it explicit `grid-cols-[auto_minmax(0,1fr)]` and
   `justify-items-stretch`, or `flex-1` on the copy is ignored and the contents stay
@@ -421,10 +445,14 @@ Each route must satisfy its contract before it is considered done.
 - Hourly and weekly use the same card shell and the same temperature formatting.
 
 ### `/compare`
-- Two cards side by side at `md:`, stacked on mobile.
-- Comparison needs aligned rows, not two independent cards: use a `table` or a
-  shared definition grid so H/L/humidity/wind line up.
-- Empty state is one sentence + one `btn-primary` back to Weather.
+- One aligned comparison `table` with one column per location (max two) and shared
+  measure rows: current condition/temperature in the header, then High, Low,
+  Humidity, Wind, UV index. Do not render two independent cards.
+- Loading uses inline `skeleton` blocks in the same table cells (no `--` while
+  loading). Per-location failures show an `alert-error` with Retry and label `--`
+  rows with explanatory copy.
+- Missing cells show `--` with a caption explaining that the value was not reported.
+- Empty state is an `h2` + one sentence + one `btn-primary` back to Weather.
 
 ### Astronomy shell (`AstronomyPage`, `AstroHero`, `CelestialNav`)
 - Hero states location, local time, and the single "is tonight good?" verdict.
@@ -471,6 +499,12 @@ Each route must satisfy its contract before it is considered done.
 - Map first, pass list second. Map chrome uses tokens; tiles are exempt.
 - Pass rows show time, duration, max elevation, direction — aligned as a table on
   desktop and a definition list on mobile.
+- Pass prediction loads the TLE from `wheretheiss.at` (same telemetry host, clean
+  JSON) and falls back to CelesTrak, which rate-limits some networks with 403.
+  While loading, the pass cards reserve the same box as the loaded summary +
+  seven-day list so the telemetry section below does not jump when propagation
+  finishes. If both TLE sources fail, the section shows an `alert` error with
+  Retry instead of claiming there are no passes.
 - Layer toggle is a `dropdown` or `join`, not a stack of pill buttons.
 
 ### `/404`
@@ -528,7 +562,12 @@ Before merging any UI change:
 - [ ] Skeletons are daisyUI `skeleton` blocks inlined at the call site, not a custom
       component or a shape that differs from the content it replaces.
 - [ ] Astronomy compute runs off the main thread; the page switch has no long task.
-- [ ] Conditional rows own a fixed slot; nothing appears by pushing the page down.
+- [ ] Conditional rows own a fixed slot; nothing appears by pushing the page down
+      (the advisories band reserves two mobile rows / one desktop row in all states).
+- [ ] A failed request with no data renders the error card with Retry; it never
+      paints placeholder numbers or claims "No advisories"/empty when input failed.
+- [ ] `/compare` is one aligned table with loading skeletons, an error alert with
+      Retry, explained `--` values and an `h2` empty state.
 - [ ] Web fonts are self-hosted and preloaded; `index.html` loads no third-party font
       stylesheet.
 - [ ] Every loading state is at least a viewport tall, so the footer never re-enters

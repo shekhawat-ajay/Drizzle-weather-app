@@ -139,14 +139,40 @@ function heatIndexC(tC: number, rh: number): number {
   return (hiF - 32) * 5 / 9;
 }
 
-function useWeatherAlerts(): { alerts: Alert[]; isLoading: boolean } {
+function useWeatherAlerts(): {
+  alerts: Alert[];
+  isLoading: boolean;
+  unavailable: boolean;
+  aqiUnavailable: boolean;
+  retry: () => void;
+} {
   const { location } = useContext(LocationContext) as unknown as { location: ResultType };
   const tz = location.timezone ?? "UTC";
   const { units } = useUnits();
-  const { data: daily, isLoading: dailyLoading } = useDailyForecast(location.latitude, location.longitude);
-  const { data: current, isLoading: currentLoading } = useCurrentWeather(location.latitude, location.longitude);
-  const { data: hourlyData, isLoading: hourlyLoading } = useHourlyForecast(location.latitude, location.longitude);
-  const { data: aqiData, isLoading: aqiLoading } = useAQI(location.latitude, location.longitude);
+  const {
+    data: daily,
+    isLoading: dailyLoading,
+    error: dailyError,
+    mutate: mutateDaily,
+  } = useDailyForecast(location.latitude, location.longitude);
+  const {
+    data: current,
+    isLoading: currentLoading,
+    error: currentError,
+    mutate: mutateCurrent,
+  } = useCurrentWeather(location.latitude, location.longitude);
+  const {
+    data: hourlyData,
+    isLoading: hourlyLoading,
+    error: hourlyError,
+    mutate: mutateHourly,
+  } = useHourlyForecast(location.latitude, location.longitude);
+  const {
+    data: aqiData,
+    isLoading: aqiLoading,
+    error: aqiError,
+    mutate: mutateAQI,
+  } = useAQI(location.latitude, location.longitude);
 
   const alerts = useMemo<Alert[]>(() => {
     const list: Alert[] = [];
@@ -618,14 +644,36 @@ function useWeatherAlerts(): { alerts: Alert[]; isLoading: boolean } {
     return uniq.slice(0, errCount >= 2 ? 3 : 2);
   }, [daily, current, hourlyData, aqiData, tz, units]);
 
+  // The three forecast hooks share one request. If it failed and none of its
+  // slices exist, there is no input to reason from — never claim "No advisories".
+  // Show "Advisories unavailable" immediately instead of waiting for the
+  // independent air-quality request to settle; AQI cannot rescue a missing forecast.
+  const forecastFailed =
+    Boolean(dailyError || currentError || hourlyError) &&
+    !daily &&
+    !current &&
+    !hourlyData;
+  const isLoading =
+    !forecastFailed && (dailyLoading || currentLoading || hourlyLoading || aqiLoading);
+
+  const retry = () => {
+    void mutateDaily?.();
+    void mutateCurrent?.();
+    void mutateHourly?.();
+    void mutateAQI?.();
+  };
+
   return {
     alerts,
-    isLoading: dailyLoading || currentLoading || hourlyLoading || aqiLoading,
+    isLoading,
+    unavailable: !isLoading && forecastFailed,
+    aqiUnavailable: !isLoading && Boolean(aqiError) && !aqiData,
+    retry,
   };
 }
 
 export default function WeatherAlerts() {
-  const { alerts, isLoading } = useWeatherAlerts();
+  const { alerts, isLoading, unavailable, aqiUnavailable, retry } = useWeatherAlerts();
   const { location } = useContext(LocationContext) as unknown as { location: ResultType };
 
   // One fade per alert set: the new key restarts the container entrance when the
@@ -640,12 +688,15 @@ export default function WeatherAlerts() {
     <section
       aria-label="Weather advisories"
       aria-busy={isLoading || undefined}
-      className="min-h-[84px]"
+      // Reserve the common footprint so the hero below does not move when
+      // advisories land: two rows on mobile, one row from md up. A third
+      // advisory (two or more severe alerts) is the rare case that grows.
+      className="flex min-h-[178px] items-center md:min-h-[84px]"
     >
       {isLoading ? (
         <div
           aria-hidden="true"
-          className="border-base-content/10 bg-base-200/60 flex h-[84px] items-center gap-3 rounded-box border px-4"
+          className="border-base-content/10 bg-base-200/60 flex h-[84px] w-full items-center gap-3 rounded-box border px-4"
         >
           <div className="skeleton size-9 shrink-0 rounded-field" />
           <div className="min-w-0 flex-1 space-y-2">
@@ -654,12 +705,35 @@ export default function WeatherAlerts() {
           </div>
           <div className="skeleton hidden h-5 w-14 rounded-full sm:block" />
         </div>
+      ) : unavailable ? (
+        <div
+          role="alert"
+          className="alert alert-error alert-soft grid h-[84px] w-full min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center justify-items-stretch gap-3 overflow-hidden p-3.5"
+        >
+          <TriangleAlert className="size-5 shrink-0" aria-hidden="true" />
+          <div className="min-w-0">
+            <p className="text-base-content line-clamp-1 text-sm leading-tight font-semibold">
+              Advisories unavailable
+            </p>
+            <p className="text-base-content/70 line-clamp-1 text-xs leading-relaxed">
+              Forecast data didn&apos;t load.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={retry}
+            className="btn btn-sm shrink-0"
+          >
+            Retry
+          </button>
+        </div>
       ) : alerts.length === 0 ? (
-        <div className="border-base-content/10 text-base-content/70 flex h-[84px] items-center gap-3 rounded-box border px-4 text-sm">
+        <div className="border-base-content/10 text-base-content/70 flex h-[84px] w-full items-center gap-3 rounded-box border px-4 text-sm">
           <CircleCheck className="text-success size-5 shrink-0" aria-hidden="true" />
           <p className="min-w-0">
             <span className="text-base-content font-medium">No advisories</span>{" "}
             for {location.name}.
+            {aqiUnavailable ? " Air quality unavailable." : ""}
           </p>
         </div>
       ) : (
@@ -668,7 +742,7 @@ export default function WeatherAlerts() {
           role="group"
           aria-label={`Advisories for ${location.name}`}
           className={cn(
-            "animate-fade-in grid gap-2.5",
+            "animate-fade-in grid w-full gap-2.5",
             multi ? "grid-cols-1 md:grid-cols-2" : "grid-cols-1",
           )}
         >
