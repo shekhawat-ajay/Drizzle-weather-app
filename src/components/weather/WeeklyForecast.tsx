@@ -90,14 +90,17 @@ export default function WeeklyForecast() {
       )}
 
       {isLoading && (
-        <div className="card-body min-h-[350px] p-5">
+        <div className="card-body min-h-[348px] p-5">
           <div className="mb-4 flex items-center justify-between">
-            <div className="skeleton h-5 w-40 rounded" />
-            <div className="skeleton hidden h-3 w-16 rounded sm:block" />
+            <div className="skeleton h-7 w-40 rounded" />
+            <div className="skeleton hidden h-4 w-16 rounded sm:block" />
           </div>
-          <div className="flex gap-3 overflow-hidden px-2 pb-4 pt-2">
+          <div
+            className="scrollbar-thin flex snap-x snap-mandatory gap-3 overflow-x-auto px-2 pb-4 pt-2 scroll-pb-2"
+            style={{ scrollbarGutter: "stable" as const }}
+          >
             {Array.from({ length: 8 }, (_, day) => (
-              <div key={day} className="skeleton h-[212px] min-w-[140px] shrink-0 rounded-field" />
+              <div key={day} className="skeleton h-[232px] min-w-[140px] shrink-0 rounded-field" />
             ))}
           </div>
         </div>
@@ -176,7 +179,7 @@ export default function WeeklyForecast() {
                   </p>
 
                   {/* Temperature */}
-                  <p className="mt-1 font-mono text-sm font-semibold">
+                  <p className="mt-1 w-full text-center font-mono text-sm font-semibold whitespace-nowrap tabular-nums">
                     {Math.round(
                       convertTemp(maxTemperature?.[index], units) ?? 0
                     )}
@@ -188,25 +191,25 @@ export default function WeeklyForecast() {
                   </p>
 
                   {/* Rain & Precipitation */}
-                  <div className="mt-3 flex items-center gap-1">
+                  <div className="mt-3 flex items-center justify-center gap-1">
                     <img
                       className="size-4"
                       src="/rain-probability.svg"
                       alt=""
                     />
-                    <span className="font-mono text-xs">
+                    <span className="w-8 text-left font-mono text-xs tabular-nums">
                       {precipitationProbability?.[index]}%
                     </span>
                     <span className="text-base-content/60 text-xs">Rain</span>
                   </div>
                   {(precipitationSum?.[index] ?? 0) > 0 && (
-                    <div className="mt-0.5 flex items-center gap-1">
+                    <div className="mt-0.5 flex items-center justify-center gap-1">
                       <img
                         className="size-4"
                         src="/raindrop-measure.svg"
                         alt="precipitation"
                       />
-                      <span className="font-mono text-xs">
+                      <span className="w-[4.75rem] text-left font-mono text-xs tabular-nums">
                         {convertPrecipitation(precipitationSum?.[index], units)}{" "}
                         {precipUnit(units)}
                       </span>
@@ -214,9 +217,9 @@ export default function WeeklyForecast() {
                   )}
 
                   {/* Wind */}
-                  <div className="mt-1 flex items-center gap-1">
+                  <div className="mt-1 flex items-center justify-center gap-1">
                     <img className="size-4" src="/wind.svg" alt="wind" />
-                    <span className="font-mono text-xs">
+                    <span className="w-[4.75rem] text-left font-mono text-xs tabular-nums">
                       {convertWindSpeed(windSpeed?.[index], units)}{" "}
                       {speedUnit(units)}
                     </span>

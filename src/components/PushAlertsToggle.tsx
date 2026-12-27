@@ -26,14 +26,16 @@ export default function PushAlertsToggle() {
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-center gap-2">
+    <div className="flex items-center justify-center gap-2">
       <button
         onClick={toggle}
         disabled={!supported || denied}
         title={title}
         aria-pressed={supported ? enabled : undefined}
         aria-describedby={denied ? BLOCKED_HELP_ID : undefined}
-        className={`btn btn-sm btn-ghost min-h-11 ${enabled ? "text-primary" : ""}`}
+        className={`btn btn-sm btn-ghost min-h-11 w-[8.25rem] justify-center whitespace-nowrap ${
+          enabled ? "text-primary" : ""
+        }`}
       >
         {enabled ? (
           <Bell size={14} aria-hidden="true" />
@@ -42,11 +44,12 @@ export default function PushAlertsToggle() {
         )}
         {label}
       </button>
-      {denied ? (
-        <span id={BLOCKED_HELP_ID} className="text-base-content/60 text-xs">
-          Allow notifications in browser settings.
-        </span>
-      ) : null}
+      {/* The blocked explanation is always present for assistive tech, and the
+          button title explains the disabled state visually, so permission state
+          changes do not add a wrapping line or move the controls row. */}
+      <span id={BLOCKED_HELP_ID} className="sr-only">
+        Allow notifications in browser settings.
+      </span>
     </div>
   );
 }

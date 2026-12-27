@@ -122,14 +122,14 @@ export default function TodaysForecast() {
       )}
 
       {isLoading && (
-        <div className="card-body min-h-[634px] p-5 md:min-h-[236px]">
+        <div className="card-body min-h-[632px] p-5 md:min-h-[234px]">
           <div className="mb-4 flex items-baseline justify-between">
-            <div className="skeleton h-5 w-40 rounded" />
-            <div className="skeleton h-4 w-24 rounded" />
+            <div className="skeleton h-7 w-40 rounded" />
+            <div className="skeleton h-5 w-24 rounded" />
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-8">
             {Array.from({ length: 8 }, (_, tile) => (
-              <div key={tile} className="skeleton h-[124px] rounded-lg" />
+              <div key={tile} className="skeleton h-[126px] rounded-lg md:h-[142px]" />
             ))}
           </div>
         </div>
@@ -141,7 +141,7 @@ export default function TodaysForecast() {
             <h3 className="text-base-content text-lg font-semibold">
               Today&apos;s Forecast
             </h3>
-            <span className="text-base-content/70 font-mono text-sm font-semibold">
+            <span className="text-base-content/70 w-32 shrink-0 text-right font-mono text-sm font-semibold whitespace-nowrap tabular-nums">
               {Math.round(convertTemp(maxTemperature?.[todayIdx], units) ?? 0)}{tempUnit(units)} / {Math.round(convertTemp(minTemperature?.[todayIdx], units) ?? 0)}{tempUnit(units)}
             </span>
           </div>
@@ -154,8 +154,8 @@ export default function TodaysForecast() {
                 src="/raindrop-measure.svg"
                 alt=""
               />
-              <div className="flex flex-1 flex-col items-center justify-center">
-                <p className="mt-2 font-mono text-sm font-semibold whitespace-nowrap">
+              <div className="flex w-full flex-1 flex-col items-center justify-center">
+                <p className="mt-2 w-full text-center font-mono text-sm font-semibold whitespace-nowrap tabular-nums">
                   {convertPrecipitation(precipitationSum?.[todayIdx], units)} {precipUnit(units)}
                 </p>
               </div>
@@ -169,8 +169,8 @@ export default function TodaysForecast() {
                 src="/rain-probability.svg"
                 alt=""
               />
-              <div className="flex flex-1 flex-col items-center justify-center">
-                <p className="mt-2 font-mono text-sm font-semibold whitespace-nowrap">
+              <div className="flex w-full flex-1 flex-col items-center justify-center">
+                <p className="mt-2 w-full text-center font-mono text-sm font-semibold whitespace-nowrap tabular-nums">
                   {precipitationProbability?.[todayIdx]}%
                 </p>
               </div>
@@ -184,8 +184,8 @@ export default function TodaysForecast() {
                 src={uvIndexImage}
                 alt=""
               />
-              <div className="flex flex-1 flex-col items-center justify-center">
-                <p className="mt-2 font-mono text-sm font-semibold whitespace-nowrap">
+              <div className="flex w-full flex-1 flex-col items-center justify-center">
+                <p className="mt-2 w-full text-center font-mono text-sm font-semibold whitespace-nowrap tabular-nums">
                   <span className={uvLevel.colorClass}>{uvIndex?.[todayIdx]?.toFixed(1)}</span>
                   <span className="text-base-content/60 ml-1">/ 11</span>
                 </p>
@@ -200,8 +200,8 @@ export default function TodaysForecast() {
                 src="/cloud-up.svg"
                 alt=""
               />
-              <div className="flex flex-1 flex-col items-center justify-center">
-                <p className="mt-2 font-mono text-sm font-semibold whitespace-nowrap">
+              <div className="flex w-full flex-1 flex-col items-center justify-center">
+                <p className="mt-2 w-full text-center font-mono text-sm font-semibold whitespace-nowrap tabular-nums">
                   {cloudCoverDisplay}
                 </p>
               </div>
@@ -211,8 +211,8 @@ export default function TodaysForecast() {
             {/* Sunshine Duration */}
             <div className="border-base-content/5 bg-base-300 flex h-full flex-col items-center rounded-lg border px-3 py-4 text-center">
               <img className="size-10" src="/sunshine-duration.svg" alt="" />
-              <div className="flex flex-1 flex-col items-center justify-center">
-                <p className="mt-2 font-mono text-sm font-semibold whitespace-nowrap">
+              <div className="flex w-full flex-1 flex-col items-center justify-center">
+                <p className="mt-2 w-full text-center font-mono text-sm font-semibold whitespace-nowrap tabular-nums">
                   {sunshineFormatted}
                 </p>
               </div>
@@ -226,8 +226,8 @@ export default function TodaysForecast() {
                 src="/compass.svg"
                 alt=""
               />
-              <div className="flex flex-1 flex-col items-center justify-center">
-                <p className="mt-2 font-mono text-sm font-semibold whitespace-nowrap">
+              <div className="flex w-full flex-1 flex-col items-center justify-center">
+                <p className="mt-2 w-full text-center font-mono text-sm font-semibold whitespace-nowrap tabular-nums">
                   {windDirection} {windDirectionDegree?.[todayIdx]}°
                 </p>
               </div>
@@ -237,8 +237,8 @@ export default function TodaysForecast() {
             {/* Sunrise */}
             <div className="border-base-content/5 bg-base-300 flex h-full flex-col items-center rounded-lg border px-3 py-4 text-center">
               <img className="size-10" src="/sunrise.svg" alt="" />
-              <div className="flex flex-1 flex-col items-center justify-center">
-                <p className="mt-2 font-mono text-sm font-semibold whitespace-nowrap">
+              <div className="flex w-full flex-1 flex-col items-center justify-center">
+                <p className="mt-2 w-full text-center font-mono text-sm font-semibold whitespace-nowrap tabular-nums">
                   {sunriseTime}
                 </p>
               </div>
@@ -248,8 +248,8 @@ export default function TodaysForecast() {
             {/* Sunset */}
             <div className="border-base-content/5 bg-base-300 flex h-full flex-col items-center rounded-lg border px-3 py-4 text-center">
               <img className="size-10" src="/sunset.svg" alt="" />
-              <div className="flex flex-1 flex-col items-center justify-center">
-                <p className="mt-2 font-mono text-sm font-semibold whitespace-nowrap">
+              <div className="flex w-full flex-1 flex-col items-center justify-center">
+                <p className="mt-2 w-full text-center font-mono text-sm font-semibold whitespace-nowrap tabular-nums">
                   {sunsetTime}
                 </p>
               </div>

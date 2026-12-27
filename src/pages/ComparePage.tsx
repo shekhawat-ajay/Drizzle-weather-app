@@ -118,26 +118,31 @@ function CompareTable({
     >
       <div className="card-body gap-0 p-0">
         {anyError ? (
-          <div
-            role="alert"
-            className="alert alert-error alert-soft m-3 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center justify-items-stretch gap-3"
-          >
-            <TriangleAlert className="size-5 shrink-0" aria-hidden="true" />
-            <p className="min-w-0 text-sm leading-snug">
-              Couldn&apos;t load weather for {failedNames}. Values shown as{" "}
-              <span className="font-mono">--</span> are unavailable.
-            </p>
-            <button
-              type="button"
-              onClick={retryAll}
-              className="btn btn-sm shrink-0"
+          // Keep the error state exactly as tall as the loaded table card so
+          // failures (and retry -> skeleton -> error) never resize the page or
+          // push the footer and table rows around.
+          <div className="flex min-h-[317px] items-center justify-center p-4 sm:p-5">
+            <div
+              role="alert"
+              className="alert alert-error alert-soft grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center justify-items-stretch gap-3"
             >
-              Retry
-            </button>
+              <TriangleAlert className="size-5 shrink-0" aria-hidden="true" />
+              <p className="min-w-0 text-sm leading-snug">
+                Couldn&apos;t load weather for {failedNames}. Check your
+                connection and try again.
+              </p>
+              <button
+                type="button"
+                onClick={retryAll}
+                className="btn btn-sm shrink-0"
+              >
+                Retry
+              </button>
+            </div>
           </div>
-        ) : null}
-
-        <div className="overflow-x-auto">
+        ) : (
+          <>
+            <div className="overflow-x-auto">
           <table className="table-sm table w-full table-fixed">
             <caption className="sr-only">
               Weather comparison for {a.loc.name} and {b.loc.name}
@@ -175,9 +180,11 @@ function CompareTable({
 
                       {col.loading ? (
                         <div className="flex flex-col gap-1.5" aria-hidden="true">
-                          <div className="skeleton size-10 rounded-full" />
-                          <div className="skeleton h-7 w-16 rounded" />
-                          <div className="skeleton h-3 w-20 rounded" />
+                          <div className="flex items-center gap-2">
+                            <div className="skeleton size-10 shrink-0 rounded-full" />
+                            <div className="skeleton h-8 w-16 rounded" />
+                          </div>
+                          <div className="skeleton h-[16.5px] w-16 rounded" />
                         </div>
                       ) : col.temperature != null ? (
                         <>
@@ -229,7 +236,7 @@ function CompareTable({
                       >
                         {col.loading || cell.loading ? (
                           <div
-                            className="skeleton ml-auto h-4 w-12 rounded"
+                            className="skeleton ml-auto h-5 w-12 rounded"
                             aria-hidden="true"
                           />
                         ) : (
@@ -242,14 +249,16 @@ function CompareTable({
               ))}
             </tbody>
           </table>
-        </div>
+            </div>
 
-        {anyMissing && !anyError ? (
-          <p className="text-base-content/60 px-3 py-2 text-xs leading-relaxed">
-            Values shown as <span className="font-mono">--</span> were not
-            reported for that location.
-          </p>
-        ) : null}
+            {anyMissing ? (
+              <p className="text-base-content/60 px-3 py-2 text-xs leading-relaxed">
+                Values shown as <span className="font-mono">--</span> were not
+                reported for that location.
+              </p>
+            ) : null}
+          </>
+        )}
       </div>
     </div>
   );

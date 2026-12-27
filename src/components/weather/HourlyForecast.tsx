@@ -290,7 +290,7 @@ function HourlyCards({
               src={weather?.imageSrc}
               alt={weather?.description}
             />
-            <p className="font-mono text-sm font-semibold">
+            <p className="w-full text-center font-mono text-sm font-semibold whitespace-nowrap tabular-nums">
               {Math.round(convertTemp(card.temp, units) ?? 0)}{tempUnit(units)}
             </p>
             <div className="mt-2 flex items-center gap-1">
@@ -491,15 +491,15 @@ export default function HourlyForecast() {
       )}
 
       {isLoading && (
-        <div className="card-body min-h-[412px] p-5">
+        <div className="card-body min-h-[410px] p-5">
           <div className="mb-4 flex items-baseline justify-between gap-3">
-            <div className="skeleton h-5 w-52 rounded" />
-            <div className="skeleton hidden h-3 w-16 rounded sm:block" />
+            <div className="skeleton h-7 w-52 rounded" />
+            <div className="skeleton hidden h-4 w-16 rounded sm:block" />
           </div>
           <div className="skeleton mb-4 h-[140px] w-full rounded-field" />
-          <div className="flex gap-3 overflow-hidden pb-2">
+          <div className="scrollbar-thin -mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2">
             {Array.from({ length: 8 }, (_, card) => (
-              <div key={card} className="skeleton h-[144px] min-w-[110px] shrink-0 rounded-field" />
+              <div key={card} className="skeleton h-[146px] min-w-[110px] shrink-0 rounded-field" />
             ))}
           </div>
         </div>

@@ -53,19 +53,37 @@ function loadPage(name: PageName): Promise<PageModule> {
  * while keeping per-route code splitting.
  */
 function AsyncRoute({ name }: { name: PageName }) {
-  const [Component, setComponent] = useState<ComponentType | null>(
-    () => resolvedPages.get(name) ?? null,
-  );
+  const [loaded, setLoaded] = useState<{
+    name: PageName;
+    Component: ComponentType;
+  } | null>(() => {
+    const Component = resolvedPages.get(name);
+    return Component ? { name, Component } : null;
+  });
 
   useEffect(() => {
     let alive = true;
+    const cached = resolvedPages.get(name);
+    if (cached) {
+      setLoaded({ name, Component: cached });
+      return () => {
+        alive = false;
+      };
+    }
     loadPage(name).then((module) => {
-      if (alive) setComponent(() => module.default);
+      if (alive) setLoaded({ name, Component: module.default });
     });
     return () => {
       alive = false;
     };
   }, [name]);
+
+  // Never render the previous route's component with the new route's params:
+  // e.g. /astronomy/:planet -> /astronomy/moon would briefly mount PlanetPage
+  // under the "moon" param and redirect to /404. Show the fallback until the
+  // newly matched module is ready.
+  const Component =
+    loaded?.name === name ? loaded.Component : (resolvedPages.get(name) ?? null);
 
   return Component ? <Component /> : <PageFallback />;
 }
@@ -88,13 +106,15 @@ function UnitsToggle({ hidden }: { hidden?: boolean }) {
   const { units, setUnits } = useUnits();
   const isImperial = units === "imperial";
 
-  if (hidden) {
-    return null;
-  }
-
+  // Keep the control's footprint on astronomy routes so switching pages never
+  // reflows the centered clock/push-alert row. Visibility:hidden also removes it
+  // from the accessibility tree and tab order.
   return (
     <label
-      className="bg-base-200 border-base-content/10 flex min-h-11 items-center gap-1.5 rounded-lg border px-2.5 py-2 cursor-pointer select-none"
+      aria-hidden={hidden || undefined}
+      className={`bg-base-200 border-base-content/10 flex min-h-11 items-center gap-1.5 rounded-lg border px-2.5 py-2 cursor-pointer select-none ${
+        hidden ? "invisible" : ""
+      }`}
       title="Toggle °C/°F, also switches wind (km/h/mph) and precip (mm/in)"
     >
       <span
@@ -108,6 +128,8 @@ function UnitsToggle({ hidden }: { hidden?: boolean }) {
         type="checkbox"
         className="toggle toggle-sm toggle-primary cursor-pointer"
         checked={isImperial}
+        disabled={hidden}
+        tabIndex={hidden ? -1 : undefined}
         onChange={() => setUnits(isImperial ? "metric" : "imperial")}
         aria-label="Toggle temperature units (also switches wind and precipitation units)"
       />
@@ -160,7 +182,7 @@ function SearchRow() {
       <div className="w-full max-w-lg">
         <SearchBox />
       </div>
-      <div className="flex flex-wrap items-center justify-center gap-2 min-h-[36px]">
+      <div className="flex min-h-11 flex-wrap items-center justify-center gap-2">
         <LocationClock timezone={location.timezone ?? "UTC"} />
         <UnitsToggle hidden={!isWeather} />
         <PushAlertsToggle />

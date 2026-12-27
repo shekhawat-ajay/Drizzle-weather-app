@@ -696,7 +696,7 @@ export default function WeatherAlerts() {
       {isLoading ? (
         <div
           aria-hidden="true"
-          className="border-base-content/10 bg-base-200/60 flex h-[84px] w-full items-center gap-3 rounded-box border px-4"
+          className="border-base-content/10 bg-base-200/60 flex h-[84px] w-full items-center gap-3 rounded-box border px-4 md:mx-auto md:max-w-2xl"
         >
           <div className="skeleton size-9 shrink-0 rounded-field" />
           <div className="min-w-0 flex-1 space-y-2">

@@ -352,39 +352,95 @@ export default function AirQuality() {
       )}
 
       {isLoading && (
-        <div className="card-body min-h-[799px] p-5 md:min-h-[658px] xl:min-h-[494px]">
+        <div className="card-body min-h-[796.5px] p-5 md:min-h-[655.5px] lg:min-h-[492px]">
           <div className="mb-4 flex items-baseline justify-between">
-            <div className="skeleton h-5 w-32 rounded" />
-            <div className="skeleton h-3 w-20 rounded" />
+            <div className="skeleton h-7 w-32 rounded" />
+            <div className="skeleton h-4 w-20 rounded" />
           </div>
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <div className="flex flex-col gap-4">
               <div className="grid grid-cols-3 divide-x divide-base-content/10">
                 {Array.from({ length: 3 }, (_, index) => (
-                  <div key={index} className="flex flex-col items-center gap-2 py-4">
-                    <div className="skeleton h-3 w-12 rounded" />
-                    <div className="skeleton h-8 w-14 rounded" />
-                    <div className="skeleton h-3 w-16 rounded" />
+                  <div key={index} className="flex flex-col items-center py-4">
+                    <div className="skeleton mb-1 h-4 w-12 rounded" />
+                    <div className="skeleton h-9 w-14 rounded" />
+                    <div className="skeleton mt-0.5 h-4 w-16 rounded" />
                   </div>
                 ))}
               </div>
-              <div className="skeleton h-5 w-40 rounded" />
+              <div className="flex items-center gap-1.5">
+                <div className="skeleton h-4 w-36 rounded" />
+                <div className="skeleton h-[17.5px] w-20 rounded-full" />
+              </div>
             </div>
-            <div className="flex flex-col gap-3">
-              {Array.from({ length: 6 }, (_, row) => (
-                <div key={row} className="flex items-center justify-between gap-3 py-2">
-                  <div className="skeleton h-4 w-24 rounded" />
-                  <div className="skeleton h-4 w-16 rounded" />
-                  <div className="skeleton h-4 w-16 rounded" />
-                </div>
-              ))}
+            <div>
+              <dl
+                className="divide-base-content/10 divide-y sm:hidden"
+                aria-hidden="true"
+              >
+                {Array.from({ length: 6 }, (_, row) => (
+                  <div key={row} className="py-3 first:pt-0 last:pb-0">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="skeleton h-[21px] w-20 rounded" />
+                      <div className="skeleton h-[17.5px] w-16 rounded-full" />
+                    </div>
+                    <div className="mt-1 flex items-baseline justify-between gap-3">
+                      <div className="skeleton h-5 w-24 rounded" />
+                      <div className="skeleton h-4 w-20 rounded" />
+                    </div>
+                  </div>
+                ))}
+              </dl>
+              <div className="hidden overflow-x-auto sm:block" aria-hidden="true">
+                <table className="table-zebra table-sm table w-full">
+                  <thead>
+                    <tr className="text-base-content/60 h-[32.5px] border-base-content/10 border-b text-xs">
+                      <th className="font-medium">
+                        <div className="skeleton h-4 w-20 rounded" />
+                      </th>
+                      <th className="text-center font-medium">
+                        <div className="skeleton mx-auto h-4 w-10 rounded" />
+                      </th>
+                      <th className="text-center font-medium">
+                        <div className="skeleton mx-auto h-4 w-14 rounded" />
+                      </th>
+                      <th className="text-right font-medium">
+                        <div className="skeleton ml-auto h-4 w-12 rounded" />
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Array.from({ length: 6 }, (_, row) => (
+                      <tr
+                        key={row}
+                        className={`border-base-content/5 border-t ${
+                          row === 5 ? "h-[36.5px]" : "h-[37px]"
+                        }`}
+                      >
+                        <th scope="row" className="font-normal">
+                          <div className="skeleton h-5 w-24 rounded" />
+                        </th>
+                        <td className="text-center">
+                          <div className="skeleton mx-auto h-5 w-12 rounded" />
+                        </td>
+                        <td className="text-center">
+                          <div className="skeleton mx-auto h-5 w-10 rounded" />
+                        </td>
+                        <td className="text-right">
+                          <div className="skeleton ml-auto h-[17.5px] w-20 rounded-full" />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
           <div className="mt-6">
-            <div className="mb-2 flex items-center gap-3">
-              <div className="skeleton h-3 w-28 rounded" />
-              <div className="skeleton h-3 w-10 rounded" />
-              <div className="skeleton h-3 w-10 rounded" />
+            <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <div className="skeleton h-4 w-28 rounded" />
+              <div className="skeleton h-4 w-10 rounded" />
+              <div className="skeleton h-4 w-10 rounded" />
             </div>
             <div className="skeleton h-[90px] w-full rounded-field" />
           </div>

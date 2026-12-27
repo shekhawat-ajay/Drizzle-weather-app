@@ -227,17 +227,55 @@ export default function NightSky() {
         <SectionHeader icon={Star} label="Night sky" color="text-primary" />
         <div className="card border border-base-content/10 bg-base-200">
           <div className="card-body gap-4 p-4 sm:p-5">
-            <div className="skeleton h-5 w-44 rounded-field" />
+            {/* Header: title on the left, current + best-window stats right. */}
+            <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+              <div>
+                <div className="skeleton h-6 w-44 rounded" />
+                <div className="skeleton h-4 w-52 rounded" />
+              </div>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                <div className="skeleton h-9 w-40 rounded-field" />
+                <div className="border-base-content/10 border-l pl-5">
+                  <div className="skeleton h-9 w-48 rounded-field" />
+                </div>
+              </div>
+            </div>
+
+            {/* Hourly cloud-cover chart. */}
             <div className="skeleton h-[120px] w-full rounded-field" />
-            <div className="flex gap-2 overflow-hidden">
-              {Array.from({ length: 8 }).map((_, index) => (
+
+            {/* Hourly carousel: same 102x148 cards and edge bleed. */}
+            <div className="carousel -mx-4 gap-2 px-4 pb-1 sm:-mx-5 sm:px-5">
+              {Array.from({ length: 10 }).map((_, index) => (
                 <div
                   key={index}
-                  className="skeleton h-[132px] w-[84px] shrink-0 rounded-field"
+                  className="carousel-item skeleton h-[148px] w-[102px] shrink-0 rounded-field"
                 />
               ))}
             </div>
-            <div className="skeleton h-24 w-full rounded-field" />
+
+            {/* 7-night outlook: heading, carousel cards, swipe hint. */}
+            <div className="border-base-content/10 border-t pt-4">
+              <div className="mb-3 flex min-h-[21px] flex-wrap items-center gap-2">
+                <div className="skeleton h-5 w-32 rounded" />
+                <div className="skeleton h-4 w-28 rounded" />
+              </div>
+              <div className="carousel flex -mx-4 w-[calc(100%+2rem)] gap-3 px-4 pb-1 sm:-mx-5 sm:w-[calc(100%+2.5rem)] sm:px-5">
+                {Array.from({ length: 7 }).map((_, index) => (
+                  <div
+                    key={index}
+                    className="carousel-item skeleton h-[171.5px] w-[158px] shrink-0 rounded-field"
+                  />
+                ))}
+              </div>
+              <div className="skeleton mt-2 h-8 w-full rounded sm:h-4" />
+            </div>
+
+            {/* Footer: light-pollution link and optional dark countdown badge. */}
+            <div className="border-base-content/10 flex flex-wrap items-center justify-between gap-3 border-t pt-3">
+              <div className="skeleton h-11 w-52 rounded-field" />
+              <div className="skeleton h-[17.5px] w-[110px] rounded-full" />
+            </div>
           </div>
         </div>
       </section>

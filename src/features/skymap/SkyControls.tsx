@@ -82,12 +82,13 @@ export default function SkyControls({
       </div>
 
       <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="flex shrink-0 items-baseline gap-2 sm:w-48">
-          <span className="text-base-content/80 font-mono text-xs">
+        <div className="flex shrink-0 items-baseline gap-2 sm:w-56">
+          <span className="text-base-content/80 font-mono text-xs whitespace-nowrap tabular-nums">
             {dateText} · {timeText}
           </span>
           <span
-            className={`rounded-full px-1.5 py-0.5 font-mono text-xs ${
+            key={offsetMinutes}
+            className={`inline-block w-[4.5rem] shrink-0 rounded-full px-1.5 py-0.5 text-center font-mono text-xs whitespace-nowrap tabular-nums ${
               offsetMinutes === 0
                 ? "bg-base-content/10 text-base-content/60"
                 : "bg-primary/15 text-primary"
@@ -117,7 +118,9 @@ export default function SkyControls({
             type="button"
             aria-pressed={playing}
             onClick={() => onPlayingChange(!playing)}
-            className={`btn btn-sm ${playing ? "btn-primary" : "btn-ghost"}`}
+            className={`btn btn-sm w-24 justify-center whitespace-nowrap ${
+              playing ? "btn-primary" : "btn-ghost"
+            }`}
           >
             {playing ? (
               <Pause className="h-3.5 w-3.5" />

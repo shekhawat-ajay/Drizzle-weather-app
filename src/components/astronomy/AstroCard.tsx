@@ -50,7 +50,7 @@ function AstroCardInner({
 
   return (
     <div
-      className={`card group border ${a.border} bg-base-300 transition-colors duration-150 hover:bg-base-200`}
+      className={`card group min-h-[152px] border ${a.border} bg-base-300 transition-colors duration-150 hover:bg-base-200`}
     >
       <div className="card-body flex-row items-start gap-4 p-5">
         <div

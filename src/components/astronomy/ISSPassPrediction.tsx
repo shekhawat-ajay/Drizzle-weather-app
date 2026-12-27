@@ -402,10 +402,35 @@ export default function ISSPassPrediction({
       <section aria-label="ISS passes" aria-busy="true">
         {header}
         <div className="space-y-3">
+          {/* Mirrors the highlighted next-visible-pass card. */}
+          <StatusCard gap="gap-2">
+            <div
+              className="flex min-h-[21px] flex-wrap items-center gap-2"
+              aria-hidden="true"
+            >
+              <div className="skeleton size-3.5 shrink-0 rounded-full" />
+              <div className="skeleton h-4 w-[119px] rounded" />
+              <div className="skeleton h-[17.5px] w-[78px] rounded-full" />
+              <div className="skeleton ml-auto h-[21px] w-[69px] rounded-full" />
+            </div>
+            <div aria-hidden="true">
+              <span className="flex h-5 items-center">
+                <span className="skeleton block h-4 w-full rounded" />
+              </span>
+              <span className="flex h-5 items-center sm:hidden">
+                <span className="skeleton block h-4 w-2/3 rounded" />
+              </span>
+            </div>
+          </StatusCard>
+
+          {/* Mirrors the next-pass summary card. */}
           <StatusCard gap="gap-3">
-            <div className="flex flex-wrap items-center gap-2" aria-hidden="true">
+            <div
+              className="flex min-h-[21px] flex-wrap items-center gap-2"
+              aria-hidden="true"
+            >
               <div className="skeleton h-4 w-24 rounded" />
-              <div className="skeleton h-5 w-24 rounded-full" />
+              <div className="skeleton h-[17.5px] w-24 rounded-full" />
               <div className="skeleton ml-auto h-5 w-20 rounded-full" />
             </div>
             <div
@@ -424,10 +449,12 @@ export default function ISSPassPrediction({
               Propagating orbit (SGP4)…
             </p>
           </StatusCard>
+
+          {/* Mirrors the full-week pass list card. */}
           <StatusCard gap="gap-3">
             <div className="skeleton h-4 w-32 rounded" aria-hidden="true" />
             <div className="hidden md:block" aria-hidden="true">
-              <div className="border-base-content/10 flex h-9 items-center gap-3 border-b">
+              <div className="border-base-content/10 flex h-[32.5px] items-center gap-3 border-b">
                 {Array.from({ length: 7 }, (_, i) => (
                   <div
                     key={i}
@@ -438,7 +465,9 @@ export default function ISSPassPrediction({
               {Array.from({ length: 14 }, (_, i) => (
                 <div
                   key={i}
-                  className="border-base-content/5 flex h-[35px] items-center gap-3 border-t"
+                  className={`border-base-content/5 flex items-center gap-3 border-t ${
+                    i === 13 ? "h-[34.5px]" : "h-[35px]"
+                  }`}
                 >
                   {Array.from({ length: 7 }, (_, j) => (
                     <div
@@ -453,7 +482,7 @@ export default function ISSPassPrediction({
               {Array.from({ length: 14 }, (_, i) => (
                 <div
                   key={i}
-                  className="border-base-content/10 min-h-[86px] border-t py-3 first:border-t-0"
+                  className="border-base-content/10 min-h-[86px] border-t py-3 first:border-t-0 last:min-h-[85px]"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="skeleton h-4 w-36 rounded" />
@@ -474,8 +503,12 @@ export default function ISSPassPrediction({
               className="text-base-content/60 text-xs leading-relaxed"
               aria-hidden="true"
             >
-              <span className="skeleton block h-3 w-full rounded" />
-              <span className="skeleton mt-1.5 block h-3 w-2/3 rounded sm:hidden" />
+              <span className="flex h-[19.5px] items-center">
+                <span className="skeleton block h-4 w-full rounded" />
+              </span>
+              <span className="flex h-[19.5px] items-center sm:hidden">
+                <span className="skeleton block h-4 w-full rounded" />
+              </span>
             </p>
           </StatusCard>
         </div>

@@ -59,7 +59,7 @@ export default function CountdownBadge({
 
   return (
     <span
-      className={`badge badge-sm gap-1 shrink-0 ${
+      className={`badge badge-sm shrink-0 gap-1 tabular-nums ${
         result.isFuture ? futureColors : pastColors
       }`}
     >

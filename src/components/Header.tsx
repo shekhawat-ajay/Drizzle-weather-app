@@ -17,7 +17,10 @@ export default function Header() {
         >
           Drizzle
         </h1>
-        <p className="text-base-content/60 text-center px-2 text-xs transition-colors duration-150 sm:text-sm">
+        <p
+          key={isAstronomy ? "astronomy" : "weather"}
+          className="text-base-content/60 w-full px-2 text-center text-xs transition-colors duration-150 sm:text-sm"
+        >
           {isAstronomy
             ? "Explore the cosmos & celestial events"
             : "Real-time weather updates and forecasts"}
@@ -32,7 +35,7 @@ export default function Header() {
             Weather
           </NavLink>
           <NavLink
-            to="/astronomy"
+            to="/astronomy/overview"
             className={({ isActive }) => `tab gap-1.5 ${isActive ? "tab-active" : ""}`}
           >
             <Telescope size={16} />

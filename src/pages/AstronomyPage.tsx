@@ -25,6 +25,8 @@ export interface AstronomyOutletContext {
   liveStargazing: StargazingResult | null;
 }
 
+const TAB_SKELETON_WIDTHS = [112, 118, 107, 76, 88, 117, 72];
+
 function AstronomySkeleton() {
   return (
     <div className="min-h-[70vh] space-y-4" aria-busy="true">
@@ -38,27 +40,34 @@ function AstronomySkeleton() {
         <div className="card-body gap-6 p-5 sm:p-6 md:flex-row md:items-center md:justify-between">
           <div className="min-w-0">
             <div className="flex items-center gap-2.5">
-              <div className="skeleton size-6 rounded-full" />
-              <div className="skeleton h-7 w-36 rounded" />
+              <div className="skeleton size-6 shrink-0 rounded-full" />
+              <div className="skeleton h-8 w-36 rounded" />
             </div>
-            <div className="skeleton mt-3 h-4 w-40 rounded" />
-            <div className="skeleton mt-2 h-3 w-52 rounded" />
+            <div className="skeleton mt-2 h-5 w-40 rounded" />
+            <div className="skeleton mt-0.5 h-4 w-52 rounded" />
           </div>
 
-          <div className="border-base-content/10 mt-1 w-full border-t pt-5 md:mt-0 md:w-56 md:border-t-0 md:border-l md:pt-0 md:pl-6">
-            <div className="skeleton h-3 w-24 rounded" />
-            <div className="skeleton mt-2 h-8 w-28 rounded" />
-            <div className="skeleton mt-2 h-4 w-full rounded" />
-            <div className="mt-3 flex gap-1.5">
-              <div className="skeleton h-5 w-16 rounded-full" />
-              <div className="skeleton h-5 w-16 rounded-full" />
-            </div>
+          <div className="border-base-content/10 mt-1 w-full border-t pt-5 md:mt-0 md:w-60 md:border-t-0 md:border-l md:pt-0 md:pl-6">
+            <div className="skeleton h-4 w-24 rounded" />
+            <div className="skeleton mt-1 h-9 w-28 rounded" />
+            <div className="skeleton mt-1 h-[22.8px] w-full rounded" />
           </div>
         </div>
       </div>
 
-      {/* Mirrors CelestialNav's tab bar. */}
-      <div className="skeleton rounded-field h-12" aria-hidden="true" />
+      {/* Mirrors CelestialNav's tab bar: same wrapping rows at every width. */}
+      <div
+        className="tabs tabs-box mx-auto flex max-w-full flex-wrap justify-center"
+        aria-hidden="true"
+      >
+        {TAB_SKELETON_WIDTHS.map((width, index) => (
+          <div
+            key={index}
+            className="skeleton h-11 shrink-0 rounded-field"
+            style={{ width }}
+          />
+        ))}
+      </div>
     </div>
   );
 }
@@ -129,7 +138,7 @@ export default function AstronomyPage() {
   };
 
   return (
-    <div className="space-y-4 overflow-x-clip">
+    <div className="min-h-[70vh] space-y-4 overflow-x-clip">
       <AstroHero
         location={location}
         timezone={tz}

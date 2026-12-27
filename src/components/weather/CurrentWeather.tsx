@@ -92,7 +92,9 @@ function StatTile({
   return (
     <div className={STAT_TILE}>
       <div className="flex h-8 items-center justify-center">{icon}</div>
-      <p className="mt-1.5 text-sm font-semibold text-base-content">{value}</p>
+      <p className="text-base-content mt-1.5 w-full text-center text-sm font-semibold whitespace-nowrap tabular-nums">
+        <span key={typeof value === "string" ? value : undefined}>{value}</span>
+      </p>
       <p className="text-xs text-base-content/70">{label}</p>
     </div>
   );
@@ -164,14 +166,16 @@ function HeroIcon({
     <div className="col-span-1 md:col-span-4 flex flex-col items-center text-center">
       <img className="size-28 sm:size-32" src={imageSrc} alt="" />
       <p className="mb-2 text-sm text-base-content/70">{imageDescription}</p>
-      <p className="text-4xl font-bold text-base-content sm:text-5xl">
-        {temperature == null
-          ? "--"
-          : `${Math.round(convertTemp(temperature, units) ?? 0)}${tempUnit(units)}`}
+      <p className="text-base-content w-full text-center text-4xl font-bold whitespace-nowrap tabular-nums sm:text-5xl">
+        <span key={`${temperature}-${units}`}>
+          {temperature == null
+            ? "--"
+            : `${Math.round(convertTemp(temperature, units) ?? 0)}${tempUnit(units)}`}
+        </span>
       </p>
       {todayRange ? (
-        <p className="mt-2 font-mono text-xs text-base-content/70 tabular-nums">
-          {todayRange}
+        <p className="text-base-content/70 mt-2 w-full text-center font-mono text-xs tabular-nums">
+          <span key={todayRange}>{todayRange}</span>
         </p>
       ) : null}
     </div>
@@ -345,7 +349,7 @@ export default function CurrentWeather() {
         </div>
       ) : null}
       {isLoading ? (
-        <div className="card-body min-h-[596px] grid items-center gap-6 p-5 sm:p-6 md:min-h-[290px] md:grid-cols-12 xl:min-h-[278px]">
+        <div className="card-body grid min-h-[594px] items-center gap-6 p-5 sm:p-6 md:min-h-[308px] md:grid-cols-12 lg:min-h-[276px]">
           <div className="col-span-1 flex flex-col items-center gap-2 md:col-span-4 md:items-start">
             <div className="skeleton h-3 w-28 rounded" />
             <div className="skeleton h-8 w-40 rounded" />

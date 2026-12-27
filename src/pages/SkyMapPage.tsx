@@ -479,7 +479,10 @@ export default function SkyMapPage() {
             label="Sky map: live sky"
             color="text-primary"
             trailing={
-              <span className="text-base-content/60 text-xs">
+              <span
+                key={catalogStatus}
+                className="text-base-content/60 w-36 shrink-0 truncate text-right text-xs whitespace-nowrap"
+              >
                 {catalogStatus}
               </span>
             }
@@ -544,10 +547,10 @@ export default function SkyMapPage() {
                   }`}
                 />
                 <div
-                  className={`skeleton mx-auto mt-2 rounded ${
+                  className={`skeleton mt-2 w-full rounded ${
                     viewMode === "immersive"
-                      ? "h-[3.75rem] w-full max-w-lg"
-                      : "h-[15px] w-64"
+                      ? "h-[58.5px] md:h-[39px] lg:h-[19.5px]"
+                      : "h-12 sm:h-8 md:h-4"
                   }`}
                 />
               </div>

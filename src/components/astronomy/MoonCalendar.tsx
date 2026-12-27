@@ -102,7 +102,10 @@ export default function MoonCalendar() {
             >
               <ChevronLeft size={16} />
             </button>
-            <span className="min-w-28 text-center text-sm font-semibold">
+            <span
+              key={label}
+              className="inline-block w-36 shrink-0 text-center text-sm font-semibold whitespace-nowrap"
+            >
               {label}
             </span>
             <button
@@ -112,11 +115,14 @@ export default function MoonCalendar() {
             >
               <ChevronRight size={16} />
             </button>
-            {!isCurrentMonth ? (
-              <button onClick={goToday} className="btn btn-ghost btn-sm">
-                Today
-              </button>
-            ) : null}
+            <button
+              onClick={goToday}
+              aria-hidden={isCurrentMonth || undefined}
+              tabIndex={isCurrentMonth ? -1 : undefined}
+              className={`btn btn-ghost btn-sm ${isCurrentMonth ? "invisible pointer-events-none" : ""}`}
+            >
+              Today
+            </button>
           </div>
         </div>
 
@@ -126,55 +132,79 @@ export default function MoonCalendar() {
             {w}
           </p>
         ))}
-        {Array.from({ length: leadBlanks }).map((_, i) => (
-          <div key={`blank-${i}`} />
-        ))}
-        {days.map((d) => (
-          <div
-            key={d.date}
-            title={`${d.phaseName}, ${Math.round(d.illumination)}% illuminated`}
-            className={cn(
-              "flex min-w-0 flex-col items-center overflow-hidden rounded-field border px-1 py-2 transition-colors",
-              d.isToday
-                ? "border-primary/40 bg-primary/10"
-                : "border-base-content/5 bg-base-300",
-            )}
-          >
-            <span
+        {/* Always render a 6-week (42-slot) grid. Fixed-height slots and a
+            reserved phase-badge row keep every month the same size, so
+            changing months never resizes rows or moves the page below. */}
+        {Array.from({ length: 42 }, (_, slot) => {
+          const d = days[slot - leadBlanks];
+          if (!d) {
+            return (
+              <div
+                key={`${viewYear}-${viewMonth}-${slot}`}
+                aria-hidden="true"
+                className="min-h-[98px] rounded-field sm:min-h-[112px]"
+              />
+            );
+          }
+          const special = d.isFullMoon || d.isNewMoon;
+          return (
+            <div
+              key={`${viewYear}-${viewMonth}-${slot}`}
+              title={`${d.phaseName}, ${Math.round(d.illumination)}% illuminated`}
               className={cn(
-                "text-xs",
-                d.isToday ? "font-bold text-primary" : "text-base-content/60",
+                "flex min-h-[98px] min-w-0 flex-col items-center overflow-hidden rounded-field border px-1 py-2 transition-colors sm:min-h-[112px]",
+                d.isToday
+                  ? "border-primary/40 bg-primary/10"
+                  : "border-base-content/5 bg-base-300",
               )}
             >
-              {d.date}
-            </span>
-            <img
-              loading="lazy"
-              src={d.icon}
-              alt={d.phaseName}
-              className="my-1 size-7 sm:size-8 rounded-full object-cover"
-              onError={(e) => {
-                e.currentTarget.src = d.iconFallback;
-              }}
-            />
-            <span className="text-base-content/60 text-xs font-mono">
-              {Math.round(d.illumination)}%
-            </span>
-            {d.isFullMoon ? (
-              <>
-                <span className="badge badge-accent badge-sm mt-1 hidden sm:inline-flex">Full</span>
-                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent sm:hidden" aria-hidden="true" />
-                <span className="sr-only">Full moon</span>
-              </>
-            ) : d.isNewMoon ? (
-              <>
-                <span className="badge badge-ghost badge-sm mt-1 hidden sm:inline-flex">New</span>
-                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-base-content/40 sm:hidden" aria-hidden="true" />
-                <span className="sr-only">New moon</span>
-              </>
-            ) : null}
-          </div>
-        ))}
+              <span
+                className={cn(
+                  "w-full text-center text-xs tabular-nums",
+                  d.isToday ? "font-bold text-primary" : "text-base-content/60",
+                )}
+              >
+                {d.date}
+              </span>
+              <img
+                loading="lazy"
+                src={d.icon}
+                alt={d.phaseName}
+                className="my-1 size-7 rounded-full object-cover sm:size-8"
+                onError={(e) => {
+                  e.currentTarget.src = d.iconFallback;
+                }}
+              />
+              <span className="text-base-content/60 w-full text-center font-mono text-xs tabular-nums">
+                {Math.round(d.illumination)}%
+              </span>
+              <span
+                className="mt-1.5 flex h-1.5 w-full items-center justify-center sm:mt-1 sm:h-[18px]"
+                aria-hidden="true"
+              >
+                {d.isFullMoon ? (
+                  <span className="badge badge-accent badge-sm hidden sm:inline-flex">
+                    Full
+                  </span>
+                ) : d.isNewMoon ? (
+                  <span className="badge badge-ghost badge-sm hidden sm:inline-flex">
+                    New
+                  </span>
+                ) : null}
+                {d.isFullMoon ? (
+                  <span className="bg-accent h-1.5 w-1.5 shrink-0 rounded-full sm:hidden" />
+                ) : d.isNewMoon ? (
+                  <span className="bg-base-content/40 h-1.5 w-1.5 shrink-0 rounded-full sm:hidden" />
+                ) : null}
+              </span>
+              {special ? (
+                <span className="sr-only">
+                  {d.isFullMoon ? "Full moon" : "New moon"}
+                </span>
+              ) : null}
+            </div>
+          );
+        })}
       </div>
 
       <p className="mt-3 flex items-center gap-3 text-xs text-base-content/60">
