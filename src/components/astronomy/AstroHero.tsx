@@ -120,7 +120,7 @@ export default function AstroHero({
           </p>
         </div>
 
-        <div className="mt-1 w-full border-t border-base-content/10 pt-5 md:mt-0 md:w-auto md:max-w-sm md:border-l md:border-t-0 md:pl-6 md:pt-0">
+        <div className="mt-1 w-full border-t border-base-content/10 pt-5 md:mt-0 md:w-64 md:shrink-0 md:border-l md:border-t-0 md:pl-6 md:pt-0">
           <div className="flex items-center gap-2">
             {isDaytime ? (
               <Sun size={15} className="text-accent" aria-hidden="true" />
