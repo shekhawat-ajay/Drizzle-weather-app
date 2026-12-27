@@ -136,7 +136,7 @@ export default function AstroHero({
             </span>
             {!isDaytime ? (
               <span
-                className={`ml-auto font-mono text-lg font-bold ${verdictTone}`}
+                className={`ml-auto inline-block w-14 shrink-0 text-right font-mono text-lg font-bold tabular-nums ${verdictTone}`}
               >
                 <span className="sr-only">Stargazing score </span>
                 {stargazing.score}
