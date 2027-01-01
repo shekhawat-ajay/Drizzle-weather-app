@@ -25,6 +25,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: License and provenance check
+        run: npm run check:licenses
+
       - name: Lint
         run: npm run lint
 

@@ -31,6 +31,8 @@ export interface PlanetData {
   altitude: number;
   /** Current azimuth in degrees (0 = North, 90 = East, 180 = South, 270 = West) */
   azimuth: number;
+  /** Apparent angular diameter of the disc in degrees. */
+  angularDiameterDeg: number;
   /** Is the planet currently above the horizon? */
   isAboveHorizon: boolean;
   /** Visual (apparent) magnitude — lower = brighter, negative = very bright */
@@ -158,6 +160,8 @@ export interface MoonPositionData {
   altitude: number;
   /** Current azimuth in degrees (0 = North, 90 = East, 180 = South, 270 = West) */
   azimuth: number;
+  /** Apparent angular diameter of the disc in degrees. */
+  angularDiameterDeg: number;
   /** Is the moon currently above the horizon? */
   isAboveHorizon: boolean;
 
@@ -221,6 +225,8 @@ export interface SunPositionData {
   altitude: number;
   /** Current azimuth in degrees (0 = North, 90 = East, 180 = South, 270 = West) */
   azimuth: number;
+  /** Apparent angular diameter of the disc in degrees. */
+  angularDiameterDeg: number;
   /** Is the sun currently above the horizon? */
   isAboveHorizon: boolean;
 

@@ -17,6 +17,8 @@
     "typecheck": "tsc -b && tsc -p tsconfig.test.json",
     "test": "vitest run",
     "test:watch": "vitest",
+    "check:licenses": "node scripts/check-provenance.mjs",
+    "perf:skymap": "node scripts/perf-skymap.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
