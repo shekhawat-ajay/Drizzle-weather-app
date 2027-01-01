@@ -5,6 +5,7 @@ import {
   TIME_RANGE_MINUTES,
   TIME_SLIDER_STEP_MINUTES,
 } from "./timeTravel";
+import { formatClockTime, formatDayMonth } from "./skyTime";
 
 interface SkyControlsProps {
   layers: SkyLayers;
@@ -15,6 +16,8 @@ interface SkyControlsProps {
   onPlayingChange: (playing: boolean) => void;
   onResetTime: () => void;
   simulatedNow: Date;
+  /** IANA time zone of the selected location. */
+  timeZone?: string | undefined;
   nightMode: boolean;
   onNightModeChange: (enabled: boolean) => void;
   dim: number;
@@ -41,19 +44,14 @@ export default function SkyControls({
   onPlayingChange,
   onResetTime,
   simulatedNow,
+  timeZone,
   nightMode,
   onNightModeChange,
   dim,
   onDimChange,
 }: SkyControlsProps) {
-  const dateText = simulatedNow.toLocaleDateString([], {
-    month: "short",
-    day: "numeric",
-  });
-  const timeText = simulatedNow.toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  const dateText = formatDayMonth(simulatedNow, timeZone);
+  const timeText = formatClockTime(simulatedNow, timeZone);
 
   return (
     <section

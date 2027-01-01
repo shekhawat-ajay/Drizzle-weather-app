@@ -1,7 +1,6 @@
 import {
   Body,
   Observer,
-  SearchRiseSet,
   SearchAltitude,
   MoonPhase,
   Illumination,
@@ -20,6 +19,12 @@ import {
   SearchLunarApsis,
   SearchMoonPhase,
 } from "astronomy-engine";
+import {
+  apparentAltitudeDeg,
+  bodyAngularRadiusDeg,
+  horizonAltitudeDeg,
+  searchApparentRiseSet,
+} from "./atmosphere";
 
 import type {
   SunData,
@@ -71,9 +76,9 @@ export function getMoonPhaseInfo(degrees: number): {
   return getMoonPhaseName(degrees);
 }
 
-function toDateOrNull(
-  astroTime: ReturnType<typeof SearchRiseSet>,
-): Date | null {
+type RiseSetAstroTime = ReturnType<typeof searchApparentRiseSet>;
+
+function toDateOrNull(astroTime: RiseSetAstroTime): Date | null {
   return astroTime ? astroTime.date : null;
 }
 
@@ -89,12 +94,18 @@ export function findPreviousEvent(
   direction: 1 | -1,
   now: ReturnType<typeof MakeTime>,
   maxDays = 3,
-): ReturnType<typeof SearchRiseSet> | null {
+): RiseSetAstroTime {
   let cursor = MakeTime(new Date(now.date.getTime() - maxDays * MS_PER_DAY));
-  let last: ReturnType<typeof SearchRiseSet> | null = null;
+  let last: RiseSetAstroTime = null;
 
   for (let i = 0; i < 10; i++) {
-    const evt = SearchRiseSet(body, observer, direction, cursor, maxDays);
+    const evt = searchApparentRiseSet(
+      body,
+      observer,
+      direction,
+      cursor.date,
+      maxDays,
+    );
     if (!evt || evt.ut >= now.ut) break;
     last = evt;
     cursor = MakeTime(new Date(evt.date.getTime() + MS_PER_MIN));
@@ -109,18 +120,35 @@ export function findNextEvent(
   direction: 1 | -1,
   now: ReturnType<typeof MakeTime>,
   maxDays = 3,
-): ReturnType<typeof SearchRiseSet> | null {
-  return SearchRiseSet(body, observer, direction, now, maxDays);
+): RiseSetAstroTime {
+  return searchApparentRiseSet(body, observer, direction, now.date, maxDays);
 }
 
 /* ─── Core calculators ─── */
+
+/**
+ * Geometric Horizon() plus the shared apparent-altitude policy (refraction
+ * scaled by atmospheric density at the observer's elevation).
+ */
+function apparentHorizon(
+  date: Date,
+  observer: Observer,
+  ra: number,
+  dec: number,
+): { altitude: number; azimuth: number } {
+  const hor = Horizon(date, observer, ra, dec);
+  return {
+    altitude: apparentAltitudeDeg(hor.altitude, observer.height),
+    azimuth: hor.azimuth,
+  };
+}
 
 export function calcSunData(lat: number, lon: number, date: Date, elevM = 0): SunData {
   const observer = new Observer(lat, lon, elevM);
 
   // Sunrise / Sunset
-  const sunrise = SearchRiseSet(Body.Sun, observer, +1, date, 1);
-  const sunset = SearchRiseSet(Body.Sun, observer, -1, date, 1);
+  const sunrise = searchApparentRiseSet(Body.Sun, observer, +1, date, 1);
+  const sunset = searchApparentRiseSet(Body.Sun, observer, -1, date, 1);
 
   // Twilights (civil = -6°, nautical = -12°, astronomical = -18°)
   const civilDawn = SearchAltitude(Body.Sun, observer, +1, date, 1, -6);
@@ -153,6 +181,25 @@ export function calcSunData(lat: number, lon: number, date: Date, elevM = 0): Su
   };
 }
 
+const SUN_RADIUS_KM = 695_700;
+const PLANET_RADIUS_KM: Partial<Record<Body, number>> = {
+  [Body.Mercury]: 2439.7,
+  [Body.Venus]: 6051.8,
+  [Body.Mars]: 3389.5,
+  [Body.Jupiter]: 69_911,
+  [Body.Saturn]: 58_232,
+  [Body.Uranus]: 25_362,
+  [Body.Neptune]: 24_622,
+};
+
+/** Apparent angular diameter in degrees from a body radius and distance (AU). */
+function angularDiameterDeg(radiusKm: number, distanceAu: number): number {
+  if (!(radiusKm > 0) || !(distanceAu > 0)) return 0;
+  return (
+    2 * Math.atan(radiusKm / (distanceAu * AU_TO_KM)) * (180 / Math.PI)
+  );
+}
+
 export function calcSunPosition(
   lat: number,
   lon: number,
@@ -163,7 +210,7 @@ export function calcSunPosition(
 
   // Current sun altitude and azimuth
   const equ = Equator(Body.Sun, now, observer, true, true);
-  const hor = Horizon(now, observer, equ.ra, equ.dec, "normal");
+  const hor = apparentHorizon(now, observer, equ.ra, equ.dec);
   const altitude = hor.altitude;
   const azimuth = hor.azimuth;
 
@@ -183,7 +230,9 @@ export function calcSunPosition(
   } else if (!prevRise && prevSet) {
     isAboveHorizon = false;
   } else {
-    isAboveHorizon = altitude > 0;
+    isAboveHorizon =
+      altitude + bodyAngularRadiusDeg(Body.Sun) >=
+      horizonAltitudeDeg(elevM);
   }
 
   // 2. Identify the active cycle bounds
@@ -229,7 +278,7 @@ export function calcSunPosition(
     const sampleMs = sampleStartMs + fraction * sampleSpanMs;
     const sDate = new Date(sampleMs);
     const sEqu = Equator(Body.Sun, sDate, observer, true, true);
-    const sHor = Horizon(sDate, observer, sEqu.ra, sEqu.dec, "normal");
+    const sHor = apparentHorizon(sDate, observer, sEqu.ra, sEqu.dec);
 
     altitudeCurve.push({
       fraction,
@@ -248,7 +297,7 @@ export function calcSunPosition(
   const checkBounds = (timestamp: number) => {
     const sDate = new Date(timestamp);
     const sEqu = Equator(Body.Sun, sDate, observer, true, true);
-    const sHor = Horizon(sDate, observer, sEqu.ra, sEqu.dec, "normal");
+    const sHor = apparentHorizon(sDate, observer, sEqu.ra, sEqu.dec);
     if (sHor.altitude > peakAltitude) peakAltitude = sHor.altitude;
     if (sHor.altitude < minAltitude) minAltitude = sHor.altitude;
   };
@@ -258,6 +307,7 @@ export function calcSunPosition(
   return {
     altitude,
     azimuth,
+    angularDiameterDeg: angularDiameterDeg(SUN_RADIUS_KM, equ.dist),
     isAboveHorizon,
     previousEvent,
     nextEvent,
@@ -270,8 +320,8 @@ export function calcSunPosition(
 export function calcMoonData(lat: number, lon: number, date: Date, elevM = 0): MoonData {
   const observer = new Observer(lat, lon, elevM);
 
-  const moonrise = SearchRiseSet(Body.Moon, observer, +1, date, 1);
-  const moonset = SearchRiseSet(Body.Moon, observer, -1, date, 1);
+  const moonrise = searchApparentRiseSet(Body.Moon, observer, +1, date, 1);
+  const moonset = searchApparentRiseSet(Body.Moon, observer, -1, date, 1);
 
   const phaseDegrees = MoonPhase(date);
   const { name: phaseName, icon, iconFallback } = getMoonPhaseName(phaseDegrees);
@@ -308,7 +358,7 @@ export function calcMoonPosition(
 ): MoonPositionData {
   const observer = new Observer(lat, lon, elevM);
   const equ = Equator(Body.Moon, now, observer, true, true);
-  const hor = Horizon(now, observer, equ.ra, equ.dec, "normal");
+  const hor = apparentHorizon(now, observer, equ.ra, equ.dec);
   const altitude = hor.altitude;
   const azimuth = hor.azimuth;
 
@@ -328,8 +378,10 @@ export function calcMoonPosition(
   } else if (!prevRise && prevSet) {
     isAboveHorizon = false;
   } else {
-    // Polar edge: moon is continuously up/down for days fallback to raw altitude
-    isAboveHorizon = altitude > 0;
+    // Polar edge: moon is continuously up/down for days fallback to altitude
+    isAboveHorizon =
+      altitude + bodyAngularRadiusDeg(Body.Moon) >=
+      horizonAltitudeDeg(elevM);
   }
 
   // 2. Identify the active cycle bounds
@@ -379,7 +431,7 @@ export function calcMoonPosition(
     const sampleMs = sampleStartMs + fraction * sampleSpanMs;
     const sDate = new Date(sampleMs);
     const sEqu = Equator(Body.Moon, sDate, observer, true, true);
-    const sHor = Horizon(sDate, observer, sEqu.ra, sEqu.dec, "normal");
+    const sHor = apparentHorizon(sDate, observer, sEqu.ra, sEqu.dec);
 
     altitudeCurve.push({
       fraction,
@@ -398,7 +450,7 @@ export function calcMoonPosition(
   const checkBounds = (timestamp: number) => {
     const sDate = new Date(timestamp);
     const sEqu = Equator(Body.Moon, sDate, observer, true, true);
-    const sHor = Horizon(sDate, observer, sEqu.ra, sEqu.dec, "normal");
+    const sHor = apparentHorizon(sDate, observer, sEqu.ra, sEqu.dec);
     if (sHor.altitude > peakAltitude) peakAltitude = sHor.altitude;
     if (sHor.altitude < minAltitude) minAltitude = sHor.altitude;
   };
@@ -408,6 +460,7 @@ export function calcMoonPosition(
   return {
     altitude,
     azimuth,
+    angularDiameterDeg: Libration(nowAstro).diam_deg,
     isAboveHorizon,
     previousEvent,
     nextEvent,
@@ -436,12 +489,12 @@ export function calcPlanetData(
   ];
 
   return planets.map((body) => {
-    const rise = SearchRiseSet(body, observer, +1, date, 1);
-    const set = SearchRiseSet(body, observer, -1, date, 1);
+    const rise = searchApparentRiseSet(body, observer, +1, date, 1);
+    const set = searchApparentRiseSet(body, observer, -1, date, 1);
 
     // Current position
     const equ = Equator(body, now, observer, true, true);
-    const hor = Horizon(now, observer, equ.ra, equ.dec, "normal");
+    const hor = apparentHorizon(now, observer, equ.ra, equ.dec);
 
     // Visual magnitude
     const illum = Illumination(body, now);
@@ -452,7 +505,11 @@ export function calcPlanetData(
       set: toDateOrNull(set),
       altitude: hor.altitude,
       azimuth: hor.azimuth,
-      isAboveHorizon: hor.altitude > 0,
+      angularDiameterDeg: angularDiameterDeg(
+        PLANET_RADIUS_KM[body] ?? 0,
+        equ.dist,
+      ),
+      isAboveHorizon: hor.altitude >= horizonAltitudeDeg(elevM),
       magnitude: illum.mag,
       phaseFraction: illum.phase_fraction,
       phaseAngle: illum.phase_angle,
@@ -747,7 +804,12 @@ export function calcUpcomingEclipses(lat: number, lon: number, now: Date, elevM 
 
       // Lunar eclipse is visible if the moon is at least near the horizon
       const equ = Equator(Body.Moon, lunar.peak.date, observer, true, true);
-      const hor = Horizon(lunar.peak.date, observer, equ.ra, equ.dec, "normal");
+      const hor = apparentHorizon(
+        lunar.peak.date,
+        observer,
+        equ.ra,
+        equ.dec,
+      );
       const isLocal = hor.altitude >= -2;
 
       events.push({
@@ -1057,10 +1119,10 @@ export function calcNextRiseSet(
   const observer = new Observer(lat, lon, elevM);
 
   // Next events: search forward from `now`
-  const nextSunrise = SearchRiseSet(Body.Sun, observer, +1, now, 1);
-  const nextSunset = SearchRiseSet(Body.Sun, observer, -1, now, 1);
-  const nextMoonrise = SearchRiseSet(Body.Moon, observer, +1, now, 1);
-  const nextMoonset = SearchRiseSet(Body.Moon, observer, -1, now, 1);
+  const nextSunrise = searchApparentRiseSet(Body.Sun, observer, +1, now, 1);
+  const nextSunset = searchApparentRiseSet(Body.Sun, observer, -1, now, 1);
+  const nextMoonrise = searchApparentRiseSet(Body.Moon, observer, +1, now, 1);
+  const nextMoonset = searchApparentRiseSet(Body.Moon, observer, -1, now, 1);
 
   // Next Astronomical Dawn (for true night duration)
   const nextAstronomicalDawn = SearchAltitude(Body.Sun, observer, +1, now, 1, -18);
@@ -1068,7 +1130,13 @@ export function calcNextRiseSet(
   // Previous sunset: search forward from 24h ago — finds the most recent
   // sunset that already occurred (needed for early morning display)
   const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-  const prevSunset = SearchRiseSet(Body.Sun, observer, -1, yesterday, 1);
+  const prevSunset = searchApparentRiseSet(
+    Body.Sun,
+    observer,
+    -1,
+    yesterday,
+    1,
+  );
 
   return {
     nextSunrise: toDateOrNull(nextSunrise),

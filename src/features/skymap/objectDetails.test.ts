@@ -79,9 +79,23 @@ const context: SkyObjectContext = {
   stars,
   dso,
   constellations,
-  planets: [{ name: "Jupiter", alt: 30, az: 90, phaseFraction: 0.99 }],
-  sun: { alt: -40, az: 300 },
-  moon: { alt: 20, az: 200, phaseFraction: 0.25, phaseAngle: 90 },
+  planets: [
+    {
+      name: "Jupiter",
+      alt: 30,
+      az: 90,
+      angularDiameterDeg: 0.01,
+      phaseFraction: 0.99,
+    },
+  ],
+  sun: { alt: -40, az: 300, angularDiameterDeg: 0.524 },
+  moon: {
+    alt: 20,
+    az: 200,
+    angularDiameterDeg: 0.52,
+    phaseFraction: 0.25,
+    phaseAngle: 90,
+  },
   latitude: 51.5,
   longitude: -0.12,
   now: new Date("2026-01-15T22:00:00Z"),
@@ -179,6 +193,65 @@ describe("resolveSkyObject", () => {
     const details = resolveSkyObject(entryFor("planet/moon"), context);
     expect(details.rows.find((row) => row.label === "Illumination")?.value).toBe(
       "25%",
+    );
+  });
+
+  it("shows true angular size in arcminutes and arcseconds", () => {
+    const moon = resolveSkyObject(entryFor("planet/moon"), context);
+    expect(moon.rows.find((row) => row.label === "Angular size")?.value).toBe(
+      "31′",
+    );
+    const jupiter = resolveSkyObject(entryFor("planet/jupiter"), context);
+    expect(
+      jupiter.rows.find((row) => row.label === "Angular size")?.value,
+    ).toBe("36″");
+  });
+
+  it("measures altitude from the dipped horizon at elevation", () => {
+    const highContext: SkyObjectContext = {
+      ...context,
+      elevationM: 4000,
+      planets: [
+        {
+          name: "Jupiter",
+          alt: -1,
+          az: 90,
+          angularDiameterDeg: 0.01,
+          phaseFraction: 0.99,
+        },
+      ],
+    };
+    const high = resolveSkyObject(entryFor("planet/jupiter"), highContext);
+    expect(high.aboveHorizon).toBe(true);
+    expect(high.description).toContain("Jupiter is 1° above the E horizon");
+
+    const sea = resolveSkyObject(entryFor("planet/jupiter"), {
+      ...highContext,
+      elevationM: 0,
+    });
+    expect(sea.aboveHorizon).toBe(false);
+    expect(sea.description).toContain("Jupiter is 1° below the E horizon");
+  });
+
+  it("formats rise and set times in the location's time zone", () => {
+    const now = new Date("2026-01-15T22:00:00Z");
+    const kolkata: SkyObjectContext = {
+      ...context,
+      now,
+      timezone: "Asia/Kolkata",
+    };
+    const details = resolveSkyObject(entryFor("planet/sun"), kolkata);
+    expect(details.riseAt).toBeInstanceOf(Date);
+    expect(details.setAt).toBeInstanceOf(Date);
+    if (!details.riseAt || !details.setAt) return;
+    expect(details.riseLabel).toBe(
+      formatEventTime(details.riseAt, now, "Asia/Kolkata"),
+    );
+    expect(details.setLabel).toBe(
+      formatEventTime(details.setAt, now, "Asia/Kolkata"),
+    );
+    expect(details.riseLabel).not.toBe(
+      formatEventTime(details.riseAt, now, "UTC"),
     );
   });
 });

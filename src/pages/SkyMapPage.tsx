@@ -76,15 +76,17 @@ interface SkyPlanet {
   name: string;
   alt: number;
   az: number;
+  angularDiameterDeg: number;
   phaseFraction: number;
   phaseAngle: number;
 }
 
 interface SkyBodies {
-  sun: { alt: number; az: number } | null;
+  sun: { alt: number; az: number; angularDiameterDeg: number } | null;
   moon: {
     alt: number;
     az: number;
+    angularDiameterDeg: number;
     phaseFraction: number;
     phaseAngle: number;
   } | null;
@@ -112,14 +114,20 @@ function useSkyBodies(
         name: planet.name,
         alt: planet.altitude,
         az: planet.azimuth,
+        angularDiameterDeg: planet.angularDiameterDeg,
         phaseFraction: planet.phaseFraction,
         phaseAngle: planet.phaseAngle,
       }));
       return {
-        sun: { alt: sun.altitude, az: sun.azimuth },
+        sun: {
+          alt: sun.altitude,
+          az: sun.azimuth,
+          angularDiameterDeg: sun.angularDiameterDeg,
+        },
         moon: {
           alt: moon.altitude,
           az: moon.azimuth,
+          angularDiameterDeg: moon.angularDiameterDeg,
           phaseFraction: moonIllum.phase_fraction,
           phaseAngle: moonIllum.phase_angle,
         },
@@ -140,6 +148,8 @@ function useSkySearchModel({
   latitude,
   longitude,
   now,
+  elevationM,
+  timezone,
   selectedId,
 }: {
   stars: SkyStar[];
@@ -150,6 +160,8 @@ function useSkySearchModel({
   latitude: number;
   longitude: number;
   now: Date;
+  elevationM: number;
+  timezone?: string | undefined;
   selectedId: string | null;
 }): {
   searchIndex: SearchIndex;
@@ -205,6 +217,8 @@ function useSkySearchModel({
       latitude,
       longitude,
       now,
+      elevationM,
+      timezone,
     });
   }, [
     selectedEntry,
@@ -215,6 +229,8 @@ function useSkySearchModel({
     latitude,
     longitude,
     now,
+    elevationM,
+    timezone,
   ]);
 
   return { searchIndex, details };
@@ -298,10 +314,12 @@ function SkyMapHelp() {
         </div>
         <div className="collapse-content">
           <p className="text-base-content/60 text-xs leading-relaxed">
-            Top-down: centre is straight up (zenith), the ring is the horizon,
-            and the faint band outside is below it. Drag or use the arrow keys
-            to rotate; hover or tap a dot to identify it. Point at sky: raise
-            your phone and the map follows where you face.
+            Top-down: centre is straight up (zenith), the ring is the visible
+            horizon (dipped for this location&apos;s elevation), and the faint
+            band outside is below it. Times use the location&apos;s time zone.
+            Drag or use the arrow keys to rotate; hover or tap a dot to
+            identify it. Point at sky: raise your phone and the map follows
+            where you face.
           </p>
         </div>
       </div>
@@ -388,11 +406,14 @@ export default function SkyMapPage() {
   const skyViewRef = useRef<HTMLDivElement | null>(null);
   const fullscreen = useFullscreen(skyViewRef);
 
+  const elevationM = outlet?.elevationM ?? 0;
+  const timeZone = outlet?.tz ?? loc.timezone;
+
   const bodies = useSkyBodies(
     loc.latitude,
     loc.longitude,
     simulatedNow,
-    outlet?.elevationM ?? 0,
+    elevationM,
   );
 
   const { searchIndex, details } = useSkySearchModel({
@@ -404,6 +425,8 @@ export default function SkyMapPage() {
     latitude: loc.latitude,
     longitude: loc.longitude,
     now: simulatedNow,
+    elevationM,
+    timezone: timeZone,
     selectedId,
   });
 
@@ -441,6 +464,7 @@ export default function SkyMapPage() {
         moon={bodies.moon}
         latitude={loc.latitude}
         longitude={loc.longitude}
+        elevationM={elevationM}
         now={simulatedNow}
         layers={layers}
         selectedId={selectedId}
@@ -460,6 +484,7 @@ export default function SkyMapPage() {
         moon={bodies.moon}
         latitude={loc.latitude}
         longitude={loc.longitude}
+        elevationM={elevationM}
         now={simulatedNow}
         layers={layers}
         selectedId={selectedId}
@@ -504,6 +529,7 @@ export default function SkyMapPage() {
             onPlayingChange={handlePlayingChange}
             onResetTime={resetTime}
             simulatedNow={simulatedNow}
+            timeZone={timeZone}
             nightMode={nightMode}
             onNightModeChange={setNightMode}
             dim={dim}

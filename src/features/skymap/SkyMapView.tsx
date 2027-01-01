@@ -1,10 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  DEG2RAD,
-  normalizeDegrees,
-  RAD2DEG,
-  raDecToAltAz,
-} from "./skyMath";
+import { createHorizonFrame } from "./skyMath";
 import {
   constellationName,
   dsoTypeLabel,
@@ -13,7 +8,7 @@ import {
   titleCase,
 } from "./display";
 import { drawPhaseDisc } from "./phase";
-import { horizonDim } from "./horizon";
+import { apparentRadiusPx, horizonDim } from "./horizon";
 import { alpha as withAlpha } from "@/utils/chartPalette";
 import { skyPalette } from "./skyPalette";
 import SkyFullscreenButton from "./SkyFullscreenButton";
@@ -29,6 +24,7 @@ export interface SkyPlanet {
   name: string;
   alt: number;
   az: number;
+  angularDiameterDeg?: number;
   phaseFraction: number;
   phaseAngle: number;
 }
@@ -36,8 +32,15 @@ export interface SkyPlanet {
 export interface SkyMoon {
   alt: number;
   az: number;
+  angularDiameterDeg?: number;
   phaseFraction: number;
   phaseAngle: number;
+}
+
+interface SkySun {
+  alt: number;
+  az: number;
+  angularDiameterDeg?: number;
 }
 
 interface SkyMapViewProps {
@@ -46,10 +49,11 @@ interface SkyMapViewProps {
   dso: SkyDso[];
   showers: SkyShower[];
   planets: SkyPlanet[];
-  sun: { alt: number; az: number } | null;
+  sun: SkySun | null;
   moon: SkyMoon | null;
   latitude: number;
   longitude: number;
+  elevationM?: number;
   now: Date;
   layers: SkyLayers;
   selectedId: string | null;
@@ -152,6 +156,7 @@ function drawBaseLayer(
     planets,
     sun,
     moon,
+    horizonAltDeg,
   }: {
     size: number;
     azOffset: number;
@@ -162,8 +167,9 @@ function drawBaseLayer(
     showerPoints: SkyShowerPoint[];
     eclipticPoints: { alt: number; az: number }[];
     planets: SkyPlanet[];
-    sun: { alt: number; az: number } | null;
+    sun: SkySun | null;
     moon: SkyMoon | null;
+    horizonAltDeg: number;
   },
 ): HitTarget[] {
   const sky = skyPalette();
@@ -177,16 +183,25 @@ function drawBaseLayer(
   const UNDER = OUTER * 0.16;
   const R = OUTER - UNDER;
 
-  // Zenith-centred view: centre = straight up, edge = horizon.
+  // Zenith-centred view: centre = straight up, edge = visible horizon.
   // East is on the left, as on a standard "looking up" star chart.
+  const aboveSpan = Math.max(1, 90 - horizonAltDeg);
+  const radiusForAltitude = (alt: number): number => {
+    if (alt >= horizonAltDeg) {
+      return ((90 - alt) / aboveSpan) * R;
+    }
+    return (
+      R +
+      Math.sqrt(Math.max(0, Math.min(90, horizonAltDeg - alt)) / 90) * UNDER
+    );
+  };
   const project = (alt: number, az: number): [number, number] => {
-    const r =
-      alt >= 0
-        ? ((90 - alt) / 90) * R
-        : R + Math.sqrt(Math.min(90, -alt) / 90) * UNDER;
+    const r = radiusForAltitude(alt);
     const a = ((az + azOffset - 90) * Math.PI) / 180;
     return [cx - Math.cos(a) * r, cy + Math.sin(a) * r];
   };
+  const pxPerDeg = R / aboveSpan;
+  const isAbove = (alt: number): boolean => alt > horizonAltDeg;
 
   // Soft centre glow so the eye reads the zenith.
   const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
@@ -201,7 +216,7 @@ function drawBaseLayer(
     ctx.strokeStyle = withAlpha(sky.constellation, 14);
     ctx.lineWidth = 1;
     for (const alt of [30, 60]) {
-      const rr = ((90 - alt) / 90) * R;
+      const rr = radiusForAltitude(alt);
       ctx.beginPath();
       ctx.arc(cx, cy, rr, 0, Math.PI * 2);
       ctx.stroke();
@@ -209,7 +224,7 @@ function drawBaseLayer(
     // Fainter rings below the horizon.
     ctx.strokeStyle = withAlpha(sky.constellation, 7);
     for (const alt of [-30, -60]) {
-      const rr = R + Math.sqrt(-alt / 90) * UNDER;
+      const rr = radiusForAltitude(alt);
       ctx.beginPath();
       ctx.arc(cx, cy, rr, 0, Math.PI * 2);
       ctx.stroke();
@@ -270,7 +285,7 @@ function drawBaseLayer(
       const a = eclipticPoints[i];
       const b = eclipticPoints[i + 1];
       if (!a || !b) continue;
-      const below = a.alt < 0 && b.alt < 0;
+      const below = !isAbove(a.alt) && !isAbove(b.alt);
       ctx.strokeStyle = withAlpha(sky.ecliptic, below ? 12 : 32);
       const [x1, y1] = project(a.alt, a.az);
       const [x2, y2] = project(b.alt, b.az);
@@ -291,7 +306,7 @@ function drawBaseLayer(
           const a = stroke[i];
           const b = stroke[i + 1];
           if (!a || !b) continue;
-          const below = a.alt < 0 && b.alt < 0;
+          const below = !isAbove(a.alt) && !isAbove(b.alt);
           ctx.strokeStyle = withAlpha(sky.constellation, below ? 13 : 40);
           const [x1, y1] = project(a.alt, a.az);
           const [x2, y2] = project(b.alt, b.az);
@@ -326,7 +341,7 @@ function drawBaseLayer(
         p.s.mag <= 1 ? 2.4 : p.s.mag <= 2 ? 1.9 : p.s.mag <= 3 ? 1.4 : 1.0;
       const alpha =
         (p.s.mag <= 2 ? 0.95 : p.s.mag <= 3 ? 0.8 : 0.6) *
-        horizonDim(p.alt);
+        horizonDim(p.alt, horizonAltDeg);
       ctx.fillStyle = withAlpha(sky.star, alpha * 100);
       ctx.beginPath();
       ctx.arc(x, y, sizePx, 0, Math.PI * 2);
@@ -342,7 +357,7 @@ function drawBaseLayer(
         detail: `Star · mag ${p.s.mag.toFixed(1)}`,
       });
 
-      if (p.alt > 0 && p.s.mag <= 1.2 && p.s.name) {
+      if (isAbove(p.alt) && p.s.mag <= 1.2 && p.s.name) {
         labels.push({
           text: p.s.name,
           x: x + 6,
@@ -361,7 +376,7 @@ function drawBaseLayer(
   if (layers.dso) {
     for (const p of dsoPoints) {
       const [x, y] = project(p.alt, p.az);
-      ctx.strokeStyle = withAlpha(sky.dso, 85 * horizonDim(p.alt));
+      ctx.strokeStyle = withAlpha(sky.dso, 85 * horizonDim(p.alt, horizonAltDeg));
       ctx.lineWidth = 1;
       const s = 3;
       ctx.beginPath();
@@ -386,7 +401,7 @@ function drawBaseLayer(
       // Only label the objects an observer can actually find by eye:
       // Messier entries and the brightest NGC/IC objects.
       const isMessier = /^M\d+/.test(p.d.desig);
-      if (p.alt > 0 && (isMessier || (mag != null && mag <= 4.5))) {
+      if (isAbove(p.alt) && (isMessier || (mag != null && mag <= 4.5))) {
         labels.push({
           text: p.d.desig,
           x: x + 6,
@@ -405,13 +420,18 @@ function drawBaseLayer(
   if (layers.solarSystem) {
     for (const p of planets) {
       const [x, y] = project(p.alt, p.az);
-      const dim = horizonDim(p.alt);
+      const radius = apparentRadiusPx(
+        p.angularDiameterDeg,
+        4.5,
+        pxPerDeg,
+      );
+      const dim = horizonDim(p.alt, horizonAltDeg);
       ctx.globalAlpha = dim;
       drawPhaseDisc(
         ctx,
         x,
         y,
-        4.5,
+        radius,
         p.phaseFraction,
         sunAngleFor(p.alt, p.az),
         {
@@ -430,7 +450,7 @@ function drawBaseLayer(
         name: p.name,
         detail: `Planet · alt ${Math.round(p.alt)}° · az ${Math.round(p.az)}°`,
       });
-      if (p.alt > 0) {
+      if (isAbove(p.alt)) {
         labels.push({
           text: p.name,
           x: x + 8,
@@ -448,10 +468,15 @@ function drawBaseLayer(
   // Sun.
   if (layers.solarSystem && sun) {
     const [x, y] = project(sun.alt, sun.az);
-    ctx.globalAlpha = horizonDim(sun.alt);
+    const radius = apparentRadiusPx(
+      sun.angularDiameterDeg,
+      7,
+      pxPerDeg,
+    );
+    ctx.globalAlpha = horizonDim(sun.alt, horizonAltDeg);
     ctx.fillStyle = withAlpha(sky.planet, 95);
     ctx.beginPath();
-    ctx.arc(x, y, 7, 0, Math.PI * 2);
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalAlpha = 1;
     hits.push({
@@ -463,7 +488,7 @@ function drawBaseLayer(
       name: "Sun",
       detail: `alt ${Math.round(sun.alt)}° · az ${Math.round(sun.az)}°`,
     });
-    if (sun.alt > 0) {
+    if (isAbove(sun.alt)) {
       labels.push({
         text: "Sun",
         x: x + 11,
@@ -480,12 +505,17 @@ function drawBaseLayer(
   // Moon, drawn with the current phase.
   if (layers.solarSystem && moon) {
     const [x, y] = project(moon.alt, moon.az);
-    ctx.globalAlpha = horizonDim(moon.alt);
+    const radius = apparentRadiusPx(
+      moon.angularDiameterDeg,
+      5.5,
+      pxPerDeg,
+    );
+    ctx.globalAlpha = horizonDim(moon.alt, horizonAltDeg);
     drawPhaseDisc(
       ctx,
       x,
       y,
-      5.5,
+      radius,
       moon.phaseFraction,
       sunAngleFor(moon.alt, moon.az),
       {
@@ -506,7 +536,7 @@ function drawBaseLayer(
         moon.az,
       )}° · ${Math.round(moon.phaseFraction * 100)}% lit`,
     });
-    if (moon.alt > 0) {
+    if (isAbove(moon.alt)) {
       labels.push({
         text: "Moon",
         x: x + 9,
@@ -524,7 +554,7 @@ function drawBaseLayer(
   if (layers.meteors) {
     for (const p of showerPoints) {
       const [x, y] = project(p.alt, p.az);
-      ctx.globalAlpha = horizonDim(p.alt);
+      ctx.globalAlpha = horizonDim(p.alt, horizonAltDeg);
       drawRadiant(ctx, x, y);
       ctx.globalAlpha = 1;
       hits.push({
@@ -536,7 +566,7 @@ function drawBaseLayer(
         name: p.s.name,
         detail: showerSummary(p.s.activity),
       });
-      if (p.alt > 0) {
+      if (isAbove(p.alt)) {
         labels.push({
           text: p.s.name,
           x: x + 10,
@@ -554,7 +584,7 @@ function drawBaseLayer(
   // Constellation names last — they yield to everything else.
   if (layers.constellations) {
     for (const f of figures) {
-      if (f.label.alt <= 15) continue;
+      if (f.label.alt - horizonAltDeg <= 15) continue;
       const [x, y] = project(f.label.alt, f.label.az);
       labels.push({
         text: constellationName(f.c.id, f.c.name),
@@ -721,6 +751,7 @@ export default function SkyMapView({
   moon,
   latitude,
   longitude,
+  elevationM = 0,
   now,
   layers,
   selectedId,
@@ -742,59 +773,43 @@ export default function SkyMapView({
   });
   const hoverId = hover.at === now ? hover.id : null;
 
+  const frame = useMemo(
+    () => createHorizonFrame(now, latitude, longitude, elevationM),
+    [now, latitude, longitude, elevationM],
+  );
+
   const points = useMemo(() => {
     return stars.map((s) => ({
       s,
-      ...raDecToAltAz(s.ra, s.dec, now, latitude, longitude),
+      ...frame.fromJ2000(s.ra, s.dec),
     }));
-  }, [stars, now, latitude, longitude]);
+  }, [stars, frame]);
 
   const figures = useMemo(() => {
     return constellations.map((c) => {
-      const label = raDecToAltAz(
-        c.label_ra,
-        c.label_dec,
-        now,
-        latitude,
-        longitude,
-      );
+      const label = frame.fromJ2000(c.label_ra, c.label_dec);
       const strokes = c.strokes.map((stroke) =>
-        stroke.map(([ra, dec]) =>
-          raDecToAltAz(ra, dec, now, latitude, longitude),
-        ),
+        stroke.map(([ra, dec]) => frame.fromJ2000(ra, dec)),
       );
       return { c, label, strokes };
     });
-  }, [constellations, now, latitude, longitude]);
+  }, [constellations, frame]);
 
   const dsoPoints = useMemo(() => {
     return dso.map((d) => ({
       d,
-      ...raDecToAltAz(d.ra, d.dec, now, latitude, longitude),
+      ...frame.fromJ2000(d.ra, d.dec),
     }));
-  }, [dso, now, latitude, longitude]);
+  }, [dso, frame]);
 
   const showerPoints = useMemo(() => {
     return showers.map((s) => ({
       s,
-      ...raDecToAltAz(s.ra, s.dec, now, latitude, longitude),
+      ...frame.fromJ2000(s.ra, s.dec),
     }));
-  }, [showers, now, latitude, longitude]);
+  }, [showers, frame]);
 
-  // Sample the ecliptic (λ 0–360°) and convert to the current horizon frame.
-  const eclipticPoints = useMemo(() => {
-    const obliquity = 23.4392911 * DEG2RAD;
-    const points: Array<{ alt: number; az: number }> = [];
-    for (let lambda = 0; lambda < 360; lambda += 2) {
-      const l = lambda * DEG2RAD;
-      const ra = normalizeDegrees(
-        Math.atan2(Math.cos(obliquity) * Math.sin(l), Math.cos(l)) * RAD2DEG,
-      );
-      const dec = Math.asin(Math.sin(obliquity) * Math.sin(l)) * RAD2DEG;
-      points.push(raDecToAltAz(ra, dec, now, latitude, longitude));
-    }
-    return points;
-  }, [now, latitude, longitude]);
+  const eclipticPoints = useMemo(() => frame.ecliptic(2), [frame]);
 
   // Keep the canvas square and in sync with its container.
   useEffect(() => {
@@ -833,6 +848,7 @@ export default function SkyMapView({
       planets,
       sun,
       moon,
+      horizonAltDeg: frame.horizonAltDeg,
     });
   }, [
     points,
@@ -846,6 +862,7 @@ export default function SkyMapView({
     layers,
     azOffset,
     size,
+    frame,
   ]);
 
   // ── Overlay layer: hover / tap highlight + tooltip ──────────────

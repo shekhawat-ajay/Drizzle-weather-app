@@ -10,10 +10,13 @@
 
 ## Icons & Imagery
 
-- [Meteocons by Bas](https://bas.dev/work/meteocons) — weather condition icons
+- [Meteocons by Bas](https://bas.dev/work/meteocons) — weather condition icons and moon-phase fallback SVGs (`public/moon-*.svg`)
 - [Lucide](https://lucide.dev/) — UI icons
-- [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:International_Space_Station.svg) — ISS marker icon on the tracking map
+- [Wikimedia Commons: International_Space_Station.svg](https://commons.wikimedia.org/wiki/File:International_Space_Station.svg) — ISS marker icon on the tracking map (public domain, NASA)
+- [NASA Scientific Visualization Studio: Moon Phase and Libration, 2026 (SVS5587)](https://svs.gsfc.nasa.gov/5587) — moon phase images (`public/moon-*.webp`), public domain. 640×640 WebP extracts from the plain 2026 phase animation, via [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Moon_Phase_and_Libration,_2026_(SVS5587_-_phases_2026_plain_v_1920p30).webm). Credit: NASA's Scientific Visualization Studio / Ernie Wright.
 - [lightpollutionmap.info](https://www.lightpollutionmap.info/) — linked light-pollution reference map
+
+Asset and dependency provenance rules live in [docs/LICENSE-CHECKLIST.md](docs/LICENSE-CHECKLIST.md).
 
 ## Map Tiles
 
@@ -34,7 +37,7 @@
 
 - [astronomy-engine](https://github.com/cosinekitty/astronomy) (Don Cross) — rise/set, eclipses, moon phases, elongations
 - [satellite.js](https://github.com/shoptargv/satellite.js) — SGP4 orbit propagation
-- [Leaflet](https://leafletjs.org/) + [react-leaflet](https://react-leaflet.js.org/) — interactive maps
+- [Leaflet](https://leafletjs.org/) (BSD-2-Clause) + [react-leaflet](https://react-leaflet.js.org/) (Hippocratic-2.1; kept per `DECISIONS.md` D8) — interactive maps
 - [Recharts](https://recharts.github.io/) — charts
 - India NAQI computed per the [CPCB National Air Quality Index](https://cpcb.nic.in/displaypdf.php?id=bmF0aW9uYWwtYWlyLXF1YWxpdHktaW5kZXgvRmluYWwtTkFRUUktQm9va2xldC5wZGY=) breakpoint tables
 - Fonts: [Outfit](https://fonts.google.com/specimen/Outfit), [DM Sans](https://fonts.google.com/specimen/DM+Sans), [JetBrains Mono](https://fonts.google.com/specimen/JetBrains+Mono) (Google Fonts, OFL)

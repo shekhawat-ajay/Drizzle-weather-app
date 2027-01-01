@@ -5,7 +5,7 @@ import type {
   PointerEvent as ReactPointerEvent,
 } from "react";
 import { Compass, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
-import { raDecToAltAz } from "../skyMath";
+import { createHorizonFrame } from "../skyMath";
 import {
   constellationName,
   dsoTypeLabel,
@@ -14,7 +14,10 @@ import {
   titleCase,
 } from "../display";
 import { drawPhaseDisc } from "../phase";
-import { horizonDim } from "../horizon";
+import {
+  apparentScreenRadiusPx,
+  horizonDim,
+} from "../horizon";
 import { alpha as withAlpha } from "@/utils/chartPalette";
 import { skyPalette } from "../skyPalette";
 import SkyFullscreenButton from "../SkyFullscreenButton";
@@ -29,14 +32,12 @@ import {
   azAltFromEnu,
   clamp,
   compassPoint,
-  DEG2RAD,
   deviceDirection,
   enuFromAltAz,
   multiply4,
   normalizeDegrees,
   perspectiveMatrix,
   projectPoint,
-  RAD2DEG,
   vecCross,
   vecDot,
   vecNormalize,
@@ -50,6 +51,7 @@ export interface SkyImmersivePlanet {
   name: string;
   alt: number;
   az: number;
+  angularDiameterDeg?: number;
   phaseFraction: number;
   phaseAngle: number;
 }
@@ -57,8 +59,15 @@ export interface SkyImmersivePlanet {
 export interface SkyImmersiveMoon {
   alt: number;
   az: number;
+  angularDiameterDeg?: number;
   phaseFraction: number;
   phaseAngle: number;
+}
+
+export interface SkyImmersiveSun {
+  alt: number;
+  az: number;
+  angularDiameterDeg?: number;
 }
 
 interface SkyImmersiveViewProps {
@@ -67,10 +76,11 @@ interface SkyImmersiveViewProps {
   dso: SkyDso[];
   showers: SkyShower[];
   planets: SkyImmersivePlanet[];
-  sun: { alt: number; az: number } | null;
+  sun: SkyImmersiveSun | null;
   moon: SkyImmersiveMoon | null;
   latitude: number;
   longitude: number;
+  elevationM?: number;
   now: Date;
   layers: SkyLayers;
   selectedId: string | null;
@@ -107,6 +117,7 @@ interface SceneBody {
   pos: Vec3;
   color: readonly [number, number, number, number];
   phaseFraction: number;
+  angularDiameterDeg?: number | undefined;
   /** World-space tangent at the body pointing toward the Sun. */
   sunTangent: Vec3;
 }
@@ -128,6 +139,7 @@ interface SceneLabel {
 }
 
 interface Scene {
+  horizonAltDeg: number;
   stars: SceneStar[];
   dso: SceneDso[];
   bodies: SceneBody[];
@@ -164,8 +176,10 @@ interface GlResources {
   linePos: WebGLBuffer;
   uPointVP: WebGLUniformLocation | null;
   uPointScale: WebGLUniformLocation | null;
+  uPointHorizonAlt: WebGLUniformLocation | null;
   uLineVP: WebGLUniformLocation | null;
   uLineColor: WebGLUniformLocation | null;
+  uLineHorizonAlt: WebGLUniformLocation | null;
   pointCount: number;
   lineVertexCount: number;
 }
@@ -196,11 +210,13 @@ const POINT_FRAGMENT = `#version 300 es
 precision mediump float;
 in vec4 vColor;
 in float vAlt;
+uniform float uHorizonAlt;
 out vec4 outColor;
 void main() {
   // Below-horizon objects stay visible but dim with depth.
   float altDeg = degrees(asin(clamp(vAlt, -1.0, 1.0)));
-  float dim = altDeg < 0.0 ? max(0.12, 0.45 + altDeg / 90.0 * 0.33) : 1.0;
+  float depth = altDeg - uHorizonAlt;
+  float dim = depth >= 0.0 ? 1.0 : max(0.12, 0.45 + depth / 90.0 * 0.33);
   vec2 d = gl_PointCoord - vec2(0.5);
   if (dot(d, d) > 0.25) discard;
   outColor = vec4(vColor.rgb * vColor.a * dim, vColor.a * dim);
@@ -219,10 +235,12 @@ const LINE_FRAGMENT = `#version 300 es
 precision mediump float;
 in float vAlt;
 uniform vec4 uColor;
+uniform float uHorizonAlt;
 out vec4 outColor;
 void main() {
   float altDeg = degrees(asin(clamp(vAlt, -1.0, 1.0)));
-  float dim = altDeg < 0.0 ? max(0.12, 0.45 + altDeg / 90.0 * 0.33) : 1.0;
+  float depth = altDeg - uHorizonAlt;
+  float dim = depth >= 0.0 ? 1.0 : max(0.12, 0.45 + depth / 90.0 * 0.33);
   outColor = vec4(uColor.rgb * uColor.a * dim, uColor.a * dim);
 }`;
 
@@ -433,27 +451,25 @@ function buildScene({
   now,
   latitude,
   longitude,
+  elevationM = 0,
 }: {
   stars: SkyStar[];
   dso: SkyDso[];
   constellations: SkyConstellation[];
   showers: SkyShower[];
   planets: SkyImmersivePlanet[];
-  sun: { alt: number; az: number } | null;
+  sun: SkyImmersiveSun | null;
   moon: SkyImmersiveMoon | null;
   now: Date;
   latitude: number;
   longitude: number;
+  elevationM?: number;
 }): Scene {
+    const frame = createHorizonFrame(now, latitude, longitude, elevationM);
+
     const sceneStars: SceneStar[] = [];
     for (const star of stars) {
-      const { alt, az } = raDecToAltAz(
-        star.ra,
-        star.dec,
-        now,
-        latitude,
-        longitude,
-      );
+      const { alt, az } = frame.fromJ2000(star.ra, star.dec);
       sceneStars.push({
         id: star.id,
         name: star.name,
@@ -465,13 +481,7 @@ function buildScene({
 
     const sceneDso: SceneDso[] = [];
     for (const object of dso) {
-      const { alt, az } = raDecToAltAz(
-        object.ra,
-        object.dec,
-        now,
-        latitude,
-        longitude,
-      );
+      const { alt, az } = frame.fromJ2000(object.ra, object.dec);
       sceneDso.push({
         id: object.id,
         name: object.name ? titleCase(object.name) : object.desig,
@@ -491,20 +501,8 @@ function buildScene({
           const first = stroke[i];
           const second = stroke[i + 1];
           if (!first || !second) continue;
-          const a = raDecToAltAz(
-            first[0],
-            first[1],
-            now,
-            latitude,
-            longitude,
-          );
-          const b = raDecToAltAz(
-            second[0],
-            second[1],
-            now,
-            latitude,
-            longitude,
-          );
+          const a = frame.fromJ2000(first[0], first[1]);
+          const b = frame.fromJ2000(second[0], second[1]);
           lines.push({
             a: enuFromAltAz(a.alt, a.az),
             b: enuFromAltAz(b.alt, b.az),
@@ -512,14 +510,8 @@ function buildScene({
         }
       }
 
-      const label = raDecToAltAz(
-        figure.label_ra,
-        figure.label_dec,
-        now,
-        latitude,
-        longitude,
-      );
-      if (label.alt > 10) {
+      const label = frame.fromJ2000(figure.label_ra, figure.label_dec);
+      if (label.alt - frame.horizonAltDeg > 10) {
         constellationLabels.push({
           text: constellationName(figure.id, figure.name),
           pos: enuFromAltAz(label.alt, label.az),
@@ -540,6 +532,7 @@ function buildScene({
         pos,
         color: [1, 0.72, 0.35, 1],
         phaseFraction: planet.phaseFraction,
+        angularDiameterDeg: planet.angularDiameterDeg,
         sunTangent: sunTangentAt(pos, sunPos),
       });
     }
@@ -553,6 +546,7 @@ function buildScene({
         pos: enuFromAltAz(sun.alt, sun.az),
         color: [1, 0.82, 0.3, 1],
         phaseFraction: 1,
+        angularDiameterDeg: sun.angularDiameterDeg,
         sunTangent: [0, 0, 0],
       });
     }
@@ -567,19 +561,14 @@ function buildScene({
         pos,
         color: [0.92, 0.94, 0.98, 1],
         phaseFraction: moon.phaseFraction,
+        angularDiameterDeg: moon.angularDiameterDeg,
         sunTangent: sunTangentAt(pos, sunPos),
       });
     }
 
     const sceneShowers: SceneShower[] = [];
     for (const shower of showers) {
-      const { alt, az } = raDecToAltAz(
-        shower.ra,
-        shower.dec,
-        now,
-        latitude,
-        longitude,
-      );
+      const { alt, az } = frame.fromJ2000(shower.ra, shower.dec);
       sceneShowers.push({
         shower,
         alt,
@@ -587,25 +576,12 @@ function buildScene({
       });
     }
 
-    const ecliptic: Vec3[] = [];
-    const obliquity = 23.4392911 * DEG2RAD;
-    for (let lambda = 0; lambda < 360; lambda += 2) {
-      const l = lambda * DEG2RAD;
-      const ra = normalizeDegrees(
-        Math.atan2(Math.cos(obliquity) * Math.sin(l), Math.cos(l)) * RAD2DEG,
-      );
-      const dec = Math.asin(Math.sin(obliquity) * Math.sin(l)) * RAD2DEG;
-      const { alt, az } = raDecToAltAz(
-        ra,
-        dec,
-        now,
-        latitude,
-        longitude,
-      );
-      ecliptic.push(enuFromAltAz(alt, az));
-    }
+    const ecliptic: Vec3[] = frame
+      .ecliptic(2)
+      .map(({ alt, az }) => enuFromAltAz(alt, az));
 
     return {
+      horizonAltDeg: frame.horizonAltDeg,
       stars: sceneStars,
       dso: sceneDso,
       bodies,
@@ -691,6 +667,7 @@ function renderImmersiveFrame({
           : vecNormalize(rightRaw);
       const cameraUp = vecCross(cameraRight, direction);
 
+      const horizonAltDeg = sceneRef.current.horizonAltDeg;
       const resources = glRef.current;
       if (resources) {
         const { gl } = resources;
@@ -702,6 +679,7 @@ function renderImmersiveFrame({
         gl.bindVertexArray(resources.pointVao);
         gl.uniformMatrix4fv(resources.uPointVP, false, mvp);
         gl.uniform1f(resources.uPointScale, dpr);
+        gl.uniform1f(resources.uPointHorizonAlt, horizonAltDeg);
         gl.drawArrays(gl.POINTS, 0, resources.pointCount);
 
         if (resources.lineVertexCount > 0) {
@@ -709,6 +687,7 @@ function renderImmersiveFrame({
           gl.bindVertexArray(resources.lineVao);
           gl.uniformMatrix4fv(resources.uLineVP, false, mvp);
           gl.uniform4f(resources.uLineColor, 0.58, 0.64, 0.75, 0.35);
+          gl.uniform1f(resources.uLineHorizonAlt, horizonAltDeg);
           gl.drawArrays(gl.LINES, 0, resources.lineVertexCount);
         }
         gl.bindVertexArray(null);
@@ -755,7 +734,7 @@ function renderImmersiveFrame({
       };
 
       if (layers.horizon) {
-        strokeCircle(0, withAlpha(pal.planet, 32), null);
+        strokeCircle(horizonAltDeg, withAlpha(pal.planet, 32), null);
 
         // Cardinal marks on the horizon.
         ctx.font = "600 10px 'JetBrains Mono', monospace";
@@ -768,7 +747,12 @@ function renderImmersiveFrame({
           ["S", 180],
           ["W", 270],
         ] as const) {
-          const point = projectPoint(mvp, enuFromAltAz(0, az), width, height);
+          const point = projectPoint(
+            mvp,
+            enuFromAltAz(horizonAltDeg, az),
+            width,
+            height,
+          );
           if (point.visible) ctx.fillText(label, point.x, point.y - 5);
         }
       }
@@ -785,7 +769,7 @@ function renderImmersiveFrame({
         ctx.setLineDash([2, 6]);
         for (let az = 0; az < 360; az += 45) {
           let previous: { x: number; y: number } | null = null;
-          for (let alt = 0; alt <= 90; alt += 3) {
+          for (let alt = horizonAltDeg; alt <= 90; alt += 3) {
             const point = projectPoint(
               mvp,
               enuFromAltAz(alt, az),
@@ -810,7 +794,7 @@ function renderImmersiveFrame({
         ctx.strokeStyle = withAlpha(pal.constellation, 4.5);
         for (let az = 0; az < 360; az += 45) {
           let previous: { x: number; y: number } | null = null;
-          for (let alt = 0; alt >= -90; alt -= 3) {
+          for (let alt = horizonAltDeg; alt >= -90; alt -= 3) {
             const point = projectPoint(
               mvp,
               enuFromAltAz(alt, az),
@@ -838,6 +822,7 @@ function renderImmersiveFrame({
       if (layers.ecliptic) {
         ctx.lineWidth = 1;
         ctx.setLineDash([4, 4]);
+        const horizonSin = Math.sin((horizonAltDeg * Math.PI) / 180);
         let previous: { x: number; y: number; up: boolean } | null = null;
         for (const position of sceneNow.ecliptic) {
           const point = projectPoint(mvp, position, width, height);
@@ -845,17 +830,18 @@ function renderImmersiveFrame({
             previous = null;
             continue;
           }
+          const up = position[2] >= horizonSin;
           if (previous) {
             ctx.strokeStyle = withAlpha(
               pal.ecliptic,
-              !previous.up && position[2] < 0 ? 12 : 32,
+              !previous.up && !up ? 12 : 32,
             );
             ctx.beginPath();
             ctx.moveTo(previous.x, previous.y);
             ctx.lineTo(point.x, point.y);
             ctx.stroke();
           }
-          previous = { x: point.x, y: point.y, up: position[2] >= 0 };
+          previous = { x: point.x, y: point.y, up };
         }
         ctx.setLineDash([]);
       }
@@ -865,7 +851,7 @@ function renderImmersiveFrame({
 
       if (layers.stars) {
         for (const star of sceneNow.stars) {
-          if (star.alt <= 0) continue;
+          if (star.alt <= horizonAltDeg) continue;
           const point = projectPoint(mvp, star.pos, width, height);
           if (!point.visible) continue;
           const radius = star.mag <= 2 ? 7 : 6;
@@ -894,7 +880,7 @@ function renderImmersiveFrame({
 
       if (layers.dso) {
         for (const object of sceneNow.dso) {
-          if (object.alt <= 0) continue;
+          if (object.alt <= horizonAltDeg) continue;
           const point = projectPoint(mvp, object.pos, width, height);
           if (!point.visible) continue;
           hits.push({
@@ -927,15 +913,30 @@ function renderImmersiveFrame({
         for (const body of sceneNow.bodies) {
           const point = projectPoint(mvp, body.pos, width, height);
           if (!point.visible) continue;
-          const below = body.alt < 0;
-          if (below) ctx.globalAlpha = horizonDim(body.alt);
+          const below = body.alt < horizonAltDeg;
+          if (below) {
+            ctx.globalAlpha = horizonDim(body.alt, horizonAltDeg);
+          }
 
-          if (body.kind !== "sun") {
+          const floorRadius =
+            body.kind === "sun" ? 5.5 : body.kind === "moon" ? 4.5 : 3;
+          const radius = apparentScreenRadiusPx(
+            body.angularDiameterDeg,
+            floorRadius,
+            view.fov,
+            height,
+          );
+
+          if (body.kind === "sun") {
+            ctx.fillStyle = withAlpha(pal.planet, 95);
+            ctx.beginPath();
+            ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
             const dx = vecDot(body.sunTangent, cameraRight);
             const dy = -vecDot(body.sunTangent, cameraUp);
             const angle =
               Math.hypot(dx, dy) < 1e-4 ? -Math.PI / 2 : Math.atan2(dy, dx);
-            const radius = body.kind === "moon" ? 5.5 : 4;
             drawPhaseDisc(
               ctx,
               point.x,
@@ -990,8 +991,10 @@ function renderImmersiveFrame({
         for (const radiant of sceneNow.showers) {
           const point = projectPoint(mvp, radiant.pos, width, height);
           if (!point.visible) continue;
-          const below = radiant.alt < 0;
-          if (below) ctx.globalAlpha = horizonDim(radiant.alt);
+          const below = radiant.alt < horizonAltDeg;
+          if (below) {
+            ctx.globalAlpha = horizonDim(radiant.alt, horizonAltDeg);
+          }
           drawRadiantMarker(ctx, point.x, point.y);
           if (!below) {
             hits.push({
@@ -1217,8 +1220,10 @@ function createGlResources(gl: WebGL2RenderingContext): GlResources | null {
     linePos,
     uPointVP: gl.getUniformLocation(pointProgram, "uVP"),
     uPointScale: gl.getUniformLocation(pointProgram, "uPointScale"),
+    uPointHorizonAlt: gl.getUniformLocation(pointProgram, "uHorizonAlt"),
     uLineVP: gl.getUniformLocation(lineProgram, "uVP"),
     uLineColor: gl.getUniformLocation(lineProgram, "uColor"),
+    uLineHorizonAlt: gl.getUniformLocation(lineProgram, "uHorizonAlt"),
     pointCount: 0,
     lineVertexCount: 0,
   };
@@ -1651,6 +1656,7 @@ export default function SkyImmersiveView({
   moon,
   latitude,
   longitude,
+  elevationM = 0,
   now,
   layers,
   selectedId,
@@ -1664,6 +1670,7 @@ export default function SkyImmersiveView({
   const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const glRef = useRef<GlResources | null>(null);
   const sceneRef = useRef<Scene>({
+    horizonAltDeg: 0,
     stars: [],
     dso: [],
     bodies: [],
@@ -1730,6 +1737,7 @@ export default function SkyImmersiveView({
         now,
         latitude,
         longitude,
+        elevationM,
       }),
     [
       stars,
@@ -1742,6 +1750,7 @@ export default function SkyImmersiveView({
       now,
       latitude,
       longitude,
+      elevationM,
     ],
   );
 

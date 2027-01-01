@@ -7,15 +7,12 @@
  * All internal time is UTC. Never converts to local time — that's the UI layer's job.
  */
 
-import {
-  Body,
-  Observer,
-  SearchRiseSet,
-  MakeTime,
-  Elongation,
-} from "astronomy-engine";
+import { Body, Observer, MakeTime, Elongation } from "astronomy-engine";
 
 import type { CelestialStatus, HorizonState } from "@/types/celestial";
+import { searchApparentRiseSet } from "@/utils/atmosphere";
+
+type RiseSetEvent = ReturnType<typeof searchApparentRiseSet>;
 
 /* ─── Constants (Spec Section 2) ─── */
 
@@ -67,12 +64,18 @@ function findPrevEvent(
   direction: 1 | -1,
   now: ReturnType<typeof MakeTime>,
   maxDays: number,
-): ReturnType<typeof SearchRiseSet> | null {
+): RiseSetEvent {
   let cursor = MakeTime(new Date(now.date.getTime() - maxDays * MS_PER_DAY));
-  let lastFound: ReturnType<typeof SearchRiseSet> | null = null;
+  let lastFound: RiseSetEvent = null;
 
   for (let i = 0; i < MAX_ITERATIONS; i++) {
-    const event = SearchRiseSet(body, observer, direction, cursor, maxDays + 1);
+    const event = searchApparentRiseSet(
+      body,
+      observer,
+      direction,
+      cursor.date,
+      maxDays + 1,
+    );
 
     if (!event || event.ut >= now.ut) break;
 
@@ -91,15 +94,15 @@ function findNextEvent(
   direction: 1 | -1,
   now: ReturnType<typeof MakeTime>,
   maxDays: number,
-): ReturnType<typeof SearchRiseSet> | null {
-  return SearchRiseSet(body, observer, direction, now, maxDays);
+): RiseSetEvent {
+  return searchApparentRiseSet(body, observer, direction, now.date, maxDays);
 }
 
 /* ─── Core: Determine Horizon State (Spec Section 7) ─── */
 
 function determineHorizonState(
-  previousRise: ReturnType<typeof SearchRiseSet> | null,
-  previousSet: ReturnType<typeof SearchRiseSet> | null,
+  previousRise: RiseSetEvent,
+  previousSet: RiseSetEvent,
 ): HorizonState | null {
   if (previousRise && previousSet) {
     return previousRise.ut > previousSet.ut ? "ABOVE" : "BELOW";

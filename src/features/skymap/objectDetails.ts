@@ -1,19 +1,27 @@
-import { Body, DefineStar, Observer, SearchRiseSet } from "astronomy-engine";
+import { Body, DefineStar, Observer } from "astronomy-engine";
 import { constellationName, dsoTypeLabel, formatMonthDay, starLabel, titleCase } from "./display";
 import { compassPoint } from "./immersive/geometry";
 import type { SearchEntry, SkyObjectKind } from "./search";
 import {
+  horizonAltitudeDeg,
+  searchApparentRiseSet,
+} from "@/utils/atmosphere";
+import {
+  createHorizonFrame,
   formatDec,
   formatRa,
   normalizeDegrees,
-  raDecToAltAz,
 } from "./skyMath";
+import { formatEventTime } from "./skyTime";
 import type { SkyConstellation, SkyDso, SkyStar } from "./types";
+
+export { formatEventTime } from "./skyTime";
 
 export interface SkyPlanetPosition {
   name: string;
   alt: number;
   az: number;
+  angularDiameterDeg?: number;
   phaseFraction?: number;
   phaseAngle?: number;
 }
@@ -23,16 +31,21 @@ export interface SkyObjectContext {
   dso: SkyDso[];
   constellations: SkyConstellation[];
   planets: SkyPlanetPosition[];
-  sun: { alt: number; az: number } | null;
+  sun: { alt: number; az: number; angularDiameterDeg?: number } | null;
   moon: {
     alt: number;
     az: number;
+    angularDiameterDeg?: number;
     phaseFraction?: number;
     phaseAngle?: number;
   } | null;
   latitude: number;
   longitude: number;
   now: Date;
+  /** Observer elevation above sea level in metres; lowers the visible horizon. */
+  elevationM?: number | undefined;
+  /** IANA time zone of the selected location. */
+  timezone?: string | undefined;
 }
 
 export interface SkyObjectRow {
@@ -79,7 +92,7 @@ const SET = -1;
 const SEARCH_DAYS = 2;
 
 function observerFor(context: SkyObjectContext): Observer {
-  return new Observer(context.latitude, context.longitude, 0);
+  return new Observer(context.latitude, context.longitude, context.elevationM ?? 0);
 }
 
 function searchEvent(
@@ -88,7 +101,7 @@ function searchEvent(
   context: SkyObjectContext,
 ): Date | null {
   try {
-    const event = SearchRiseSet(
+    const event = searchApparentRiseSet(
       body,
       observerFor(context),
       direction,
@@ -101,18 +114,12 @@ function searchEvent(
   }
 }
 
-/** Format a rise/set instant in the viewer's local time zone. */
-export function formatEventTime(date: Date, now: Date): string {
-  const time = date.toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-  if (date.toDateString() === now.toDateString()) return time;
-  const day = date.toLocaleDateString([], {
-    month: "short",
-    day: "numeric",
-  });
-  return `${day}, ${time}`;
+function formatAngularSize(diameterDeg: number): string {
+  if (diameterDeg >= 1) return `${diameterDeg.toFixed(1)}°`;
+  if (diameterDeg >= 1 / 60) {
+    return `${Math.round(diameterDeg * 60)}′`;
+  }
+  return `${Math.round(diameterDeg * 3600)}″`;
 }
 
 function magnitudePhrase(mag: number | null): string {
@@ -124,12 +131,16 @@ function magnitudePhrase(mag: number | null): string {
   return "very faint";
 }
 
-function horizonPhrase(alt: number | null, az: number | null): string {
+function horizonPhrase(
+  alt: number | null,
+  az: number | null,
+  horizonAltDeg = 0,
+): string {
   if (alt == null || az == null) return "in the current sky";
-  if (alt > 0) {
-    return `${Math.round(alt)}° above the ${compassPoint(az)} horizon`;
+  if (alt >= horizonAltDeg) {
+    return `${Math.round(alt - horizonAltDeg)}° above the ${compassPoint(az)} horizon`;
   }
-  return `${Math.round(Math.abs(alt))}° below the ${compassPoint(az)} horizon`;
+  return `${Math.round(horizonAltDeg - alt)}° below the ${compassPoint(az)} horizon`;
 }
 
 function aliasesFor(
@@ -164,9 +175,10 @@ function descriptionFor(
   mag: number | null,
   sizeArcmin: number | null,
   name: string,
+  horizonAltDeg = 0,
 ): string {
   if (entry.id.startsWith("planet/")) {
-    return `${name} is ${horizonPhrase(alt, az)}.`;
+    return `${name} is ${horizonPhrase(alt, az, horizonAltDeg)}.`;
   }
   if (entry.kind === "star") {
     return `A ${magnitudePhrase(mag)} star${
@@ -179,7 +191,7 @@ function descriptionFor(
     return `${subtitle}${size}${brightness}.`;
   }
   if (entry.kind === "constellation") {
-    return `${name} constellation. Centre is ${horizonPhrase(alt, az)}.`;
+    return `${name} constellation. Centre is ${horizonPhrase(alt, az, horizonAltDeg)}.`;
   }
   if (entry.kind === "shower") {
     const peak = entry.activity?.peak
@@ -189,7 +201,7 @@ function descriptionFor(
       entry.activity?.peakZhr != null
         ? `, ZHR near ${entry.activity.peakZhr}/h`
         : "";
-    return `${name} radiant is ${horizonPhrase(alt, az)}.${peak}${zhr}.`;
+    return `${name} radiant is ${horizonPhrase(alt, az, horizonAltDeg)}.${peak}${zhr}.`;
   }
   return `${subtitle} in the current sky.`;
 }
@@ -216,12 +228,15 @@ export function resolveSkyObject(
 
   let alt: number | null = null;
   let az: number | null = null;
+  let angularDiameterDeg: number | null = null;
   if (isSun && context.sun) {
     alt = context.sun.alt;
     az = context.sun.az;
+    angularDiameterDeg = context.sun.angularDiameterDeg ?? null;
   } else if (isMoon && context.moon) {
     alt = context.moon.alt;
     az = context.moon.az;
+    angularDiameterDeg = context.moon.angularDiameterDeg ?? null;
   } else if (entry.kind === "planet") {
     const planet = context.planets.find(
       (item) => item.name.toLowerCase() === tail,
@@ -229,6 +244,7 @@ export function resolveSkyObject(
     if (planet) {
       alt = planet.alt;
       az = planet.az;
+      angularDiameterDeg = planet.angularDiameterDeg ?? null;
     }
   }
 
@@ -245,14 +261,15 @@ export function resolveSkyObject(
   const mag = star?.mag ?? dso?.mag ?? entry.mag ?? null;
   const sizeArcmin = dso?.sizeArcmin ?? null;
 
+  const elevationM = context.elevationM ?? 0;
+  const horizonAltDeg = horizonAltitudeDeg(elevationM);
   if (alt == null && ra != null && dec != null) {
-    const position = raDecToAltAz(
-      ra,
-      dec,
+    const position = createHorizonFrame(
       context.now,
       context.latitude,
       context.longitude,
-    );
+      elevationM,
+    ).fromJ2000(ra, dec);
     alt = position.alt;
     az = position.az;
   }
@@ -299,7 +316,7 @@ export function resolveSkyObject(
     }
   }
 
-  const aboveHorizon = alt != null && alt > 0;
+  const aboveHorizon = alt != null && alt > horizonAltDeg;
   const circumpolar = riseAt == null && setAt == null && aboveHorizon;
   const neverRises = riseAt == null && setAt == null && !aboveHorizon;
 
@@ -318,6 +335,12 @@ export function resolveSkyObject(
   }
   if (sizeArcmin != null) {
     rows.push({ label: "Size", value: `${sizeArcmin}′` });
+  }
+  if (angularDiameterDeg != null && angularDiameterDeg > 0) {
+    rows.push({
+      label: "Angular size",
+      value: formatAngularSize(angularDiameterDeg),
+    });
   }
   const planetPosition =
     entry.kind === "planet"
@@ -367,6 +390,7 @@ export function resolveSkyObject(
       mag,
       sizeArcmin,
       name,
+      horizonAltDeg,
     ),
     ra,
     dec,
@@ -382,14 +406,14 @@ export function resolveSkyObject(
       : neverRises
         ? "Never rises"
         : riseAt
-          ? formatEventTime(riseAt, context.now)
+          ? formatEventTime(riseAt, context.now, context.timezone)
           : "--",
     setLabel: circumpolar
       ? "Never sets"
       : neverRises
         ? "--"
         : setAt
-          ? formatEventTime(setAt, context.now)
+          ? formatEventTime(setAt, context.now, context.timezone)
           : "--",
     circumpolar,
     neverRises,
