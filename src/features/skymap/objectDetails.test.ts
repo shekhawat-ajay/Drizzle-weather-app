@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { formatEventTime, resolveSkyObject } from "./objectDetails";
 import type { SkyObjectContext } from "./objectDetails";
-import { buildSearchIndex } from "./search";
+import { buildSearchIndex, coordinateEntry } from "./search";
 import type { SkyConstellation, SkyDso, SkyStar } from "./types";
 
 const stars: SkyStar[] = [
@@ -50,35 +50,53 @@ const dso: SkyDso[] = [
 
 const constellations: SkyConstellation[] = [];
 
+const registry = {
+  objects: {
+    "planet/jupiter": { type: "planet", name: "Jupiter" },
+    "planet/sun": { type: "planet", name: "Sun" },
+    "planet/moon": { type: "planet", name: "Moon" },
+    "planet/pluto": { type: "dwarf_planet", name: "Pluto" },
+    "moon/io": {
+      type: "moon",
+      name: "Io",
+      parent: "jupiter",
+    },
+    "shower/perseids": {
+      type: "meteor_shower",
+      name: "Perseids",
+      ra: 48,
+      dec: 58,
+      activity: {
+        from: "07-17",
+        peak: "08-13",
+        to: "08-24",
+        peakZhr: 100,
+      },
+    },
+  },
+  media: {
+    "dso/m31": {
+      funFact: "Andromeda is on a collision course with the Milky Way.",
+      seeAlso: ["planet/jupiter"],
+    },
+    "moon/io": {
+      funFact: "Io is the most volcanically active world in the Solar System.",
+    },
+  },
+};
+
 const index = buildSearchIndex({
   stars,
   dso,
   constellations,
-  objects: {
-    objects: {
-      "planet/jupiter": { type: "planet", name: "Jupiter" },
-      "planet/sun": { type: "planet", name: "Sun" },
-      "planet/moon": { type: "planet", name: "Moon" },
-      "shower/perseids": {
-        type: "meteor_shower",
-        name: "Perseids",
-        ra: 48,
-        dec: 58,
-        activity: {
-          from: "07-17",
-          peak: "08-13",
-          to: "08-24",
-          peakZhr: 100,
-        },
-      },
-    },
-  },
+  objects: registry,
 });
 
 const context: SkyObjectContext = {
   stars,
   dso,
   constellations,
+  registry,
   planets: [
     {
       name: "Jupiter",
@@ -86,6 +104,28 @@ const context: SkyObjectContext = {
       az: 90,
       angularDiameterDeg: 0.01,
       phaseFraction: 0.99,
+    },
+    {
+      name: "Pluto",
+      alt: -5,
+      az: 120,
+      angularDiameterDeg: 0.00002,
+      phaseFraction: 0.99,
+    },
+  ],
+  moons: [
+    {
+      id: "moon/io",
+      name: "Io",
+      parent: "planet/jupiter",
+      ra: 101.25,
+      dec: -16.71,
+      alt: 29.8,
+      az: 90.2,
+      separationDeg: 0.2,
+      angularDiameterDeg: 0.001,
+      phaseFraction: 0.75,
+      phaseAngle: 40,
     },
   ],
   sun: { alt: -40, az: 300, angularDiameterDeg: 0.524 },
@@ -231,6 +271,61 @@ describe("resolveSkyObject", () => {
     });
     expect(sea.aboveHorizon).toBe(false);
     expect(sea.description).toContain("Jupiter is 1° below the E horizon");
+  });
+
+  it("surfaces media fun facts and see-also targets", () => {
+    const details = resolveSkyObject(entryFor("dso/m31"), context);
+    expect(details.funFact).toContain("collision course");
+    expect(details.photo).toBeNull();
+    expect(details.seeAlso).toEqual([
+      { id: "planet/jupiter", name: "Jupiter", kind: "planet" },
+    ]);
+  });
+
+  it("derives a fun fact when the registry has no media entry", () => {
+    const details = resolveSkyObject(entryFor("star/sirius"), context);
+    expect(details.funFact.length).toBeGreaterThan(20);
+    expect(details.seeAlso).toEqual([]);
+    expect(details.photo).toBeNull();
+  });
+
+  it("describes a planetary moon with its parent and inherited phase", () => {
+    const details = resolveSkyObject(entryFor("moon/io"), context);
+    expect(details.name).toBe("Io");
+    expect(details.subtitle).toBe("Moon of Jupiter");
+    expect(details.rows.find((row) => row.label === "Illumination")?.value).toBe(
+      "75%",
+    );
+    expect(details.funFact).toContain("volcanically active");
+    expect(details.rows.find((row) => row.label === "Altitude")?.value).toBe(
+      "30\u00b0",
+    );
+  });
+
+  it("describes Pluto as a dwarf planet", () => {
+    const details = resolveSkyObject(entryFor("planet/pluto"), context);
+    expect(details.subtitle).toBe("Dwarf planet");
+    expect(details.description).toContain("Pluto is");
+    expect(details.rows.find((row) => row.label === "Altitude")?.value).toBe(
+      "-5\u00b0",
+    );
+  });
+
+  it("describes a custom coordinate target", () => {
+    const entry = coordinateEntry({ ra: 83.82, dec: -5.39 });
+    const details = resolveSkyObject(entry, context);
+    expect(details.subtitle).toBe("Sky coordinates");
+    expect(details.name).toBe(entry.primary);
+    expect(details.description).toContain("custom sky target");
+    expect(details.rows.find((row) => row.label === "RA")?.value).toMatch(
+      /^05h 35m$/,
+    );
+    expect(details.rows.find((row) => row.label === "Dec")?.value).toContain(
+      "-05",
+    );
+    expect(details.rows.some((row) => row.label === "Altitude")).toBe(true);
+    expect(details.rows.some((row) => row.label === "Azimuth")).toBe(true);
+    expect(details.funFact.length).toBeGreaterThan(10);
   });
 
   it("formats rise and set times in the location's time zone", () => {

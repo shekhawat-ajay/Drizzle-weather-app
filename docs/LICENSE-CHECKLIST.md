@@ -10,6 +10,8 @@ Use this checklist for every pull request that adds or replaces a dependency, da
 - [ ] **Reference-project rule**: nothing copied from Stellarium (GPL) or Stardroid v2 (GPL) source, assets, info-card prose, or translations. Algorithms are written from papers/standards with a comment citing the source.
 - [ ] **New runtime API, tile layer, or CDN**: terms and attribution requirements checked; attribution visible in the UI and recorded in `CREDITS.md`.
 - [ ] **No unverified binary assets**: every file in `public/` has a traced source.
+- [ ] **Derived sky data**: catalog JSON is regenerated with `python scripts/convert-skymap.py --src <sources>` from the primary sources listed in `CREDITS.md` (`hygdata_v41.csv`, `NGC.csv`, d3-celestial JSON, JPL mean elements). Do not hand-edit generated catalog JSON without updating the script and credits.
+- [ ] **Info-card media**: every `media` key resolves to a real catalog object, every photo has a NASA Image and Video Library source URL + credit + alt text, and fun facts are original prose. `catalog.test.ts` enforces these invariants.
 
 ## Flagged dependencies
 
@@ -29,4 +31,8 @@ Use this checklist for every pull request that adds or replaces a dependency, da
 | Weather icons | Meteocons by Bas | MIT |
 | UI icons | Lucide | ISC |
 | Fonts (`public/fonts/`) | Google Fonts: DM Sans, Outfit, JetBrains Mono + OFL texts | SIL OFL 1.1 |
-| Sky catalog (`public/data/skymap/`) | Documented factual catalog data; see `CREDITS.md` and `DECISIONS.md` D2 | Documented in `CREDITS.md` |
+| Sky catalog: stars (`stars.*.json`) | HYG Database v4.1 (`hygdata_v41.csv`), Astronexus / David Nash, via `scripts/convert-skymap.py` | CC BY-SA 4.0 (derived files); attribution in `CREDITS.md` |
+| Sky catalog: deep sky (`dso.json`) | OpenNGC (`NGC.csv`), Mattia Verga, via `scripts/convert-skymap.py` | CC BY-SA 4.0 (derived file); attribution in `CREDITS.md` |
+| Sky catalog: constellations (`constellations.json`) | d3-celestial (`d3-constellations.json`, `constellations.lines.json`), Olaf Frohn | BSD-3-Clause; copyright notice in `CREDITS.md` |
+| Sky catalog: registry (`objects.json`, `types.json`) | Drizzle original registry + factual meteor data (International Meteor Organization) + JPL SSD Planetary Satellite Mean Elements + NASA photo metadata | Project content; NASA/JPL public domain; credits per entry |
+| Sky object photos (hotlinked, not vendored) | NASA Image and Video Library (`images-assets.nasa.gov`), per-object IDs in `scripts/convert-skymap.py` | Public domain unless noted; credit stored per entry and shown on the card |

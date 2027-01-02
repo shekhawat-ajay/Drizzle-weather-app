@@ -14,6 +14,7 @@ interface SkyCatalog {
   dso: SkyDso[];
   constellations: SkyConstellation[];
   showers: SkyShower[];
+  registry: SkyObjectRegistry | null;
   loading: boolean;
   error: string | null;
 }
@@ -23,6 +24,7 @@ interface CatalogData {
   dso: SkyDso[];
   constellations: SkyConstellation[];
   showers: SkyShower[];
+  registry: SkyObjectRegistry;
 }
 
 const BASE = import.meta.env.BASE_URL;
@@ -79,6 +81,7 @@ async function loadCatalog(): Promise<CatalogData> {
     constellations:
       (c as { constellations: SkyConstellation[] }).constellations ?? [],
     showers: showersFromRegistry(o as SkyObjectRegistry),
+    registry: o as SkyObjectRegistry,
   };
 }
 
@@ -102,6 +105,7 @@ export default function useSkyCatalog(): SkyCatalog {
     dso: data?.dso ?? [],
     constellations: data?.constellations ?? [],
     showers: data?.showers ?? [],
+    registry: data?.registry ?? null,
     loading: !data && !error,
     error: error ? (error as Error).message : null,
   };

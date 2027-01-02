@@ -6,6 +6,8 @@ export interface SkyStar {
   name: string;
   names?: string[];
   designations?: string[];
+  /** Distance in light-years from the HYG catalog (when known). */
+  distLy?: number;
 }
 
 export interface SkyDso {
@@ -62,6 +64,8 @@ export interface SkyLayers {
   horizon: boolean;
   ecliptic: boolean;
   meteors: boolean;
+  gradient: boolean;
+  milkyWay: boolean;
 }
 
 export const DEFAULT_SKY_LAYERS: SkyLayers = {
@@ -73,7 +77,23 @@ export const DEFAULT_SKY_LAYERS: SkyLayers = {
   horizon: true,
   ecliptic: false,
   meteors: true,
+  gradient: false,
+  milkyWay: false,
 };
+
+/** Mean orbital elements for a planetary moon (JPL SSD, J2000). */
+export interface SkyMoonElements {
+  a: number;
+  e: number;
+  omega: number;
+  m: number;
+  i: number;
+  node: number;
+  P: number;
+  poleRa: number;
+  poleDec: number;
+  epochJd: number;
+}
 
 export interface SkyObjectEntry {
   type: string;
@@ -83,8 +103,25 @@ export interface SkyObjectEntry {
   searchFov?: number;
   activity?: MeteorActivity;
   seeAlso?: string[];
+  parent?: string;
+  elements?: SkyMoonElements;
+}
+
+export interface SkyPhoto {
+  src: string;
+  srcSet?: string;
+  credit: string;
+  alt: string;
+  href?: string;
+}
+
+export interface SkyMedia {
+  photo?: SkyPhoto;
+  funFact?: string;
+  seeAlso?: string[];
 }
 
 export interface SkyObjectRegistry {
   objects: Record<string, SkyObjectEntry>;
+  media?: Record<string, SkyMedia>;
 }

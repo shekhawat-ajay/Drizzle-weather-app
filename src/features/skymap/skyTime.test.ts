@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   formatClockTime,
+  formatDateTimeInput,
   formatDayMonth,
   formatEventTime,
   localDateKey,
+  parseDateTimeInput,
 } from "./skyTime";
 
 describe("localDateKey", () => {
@@ -85,5 +87,52 @@ describe("formatEventTime", () => {
     const event = new Date("2026-01-16T05:00:00Z");
     expect(formatEventTime(event, now, "UTC")).toContain(",");
     expect(formatEventTime(event, now, "UTC")).toContain("16");
+  });
+});
+
+describe("datetime-local conversion", () => {
+  it("formats the wall time in the selected location zone", () => {
+    const instant = new Date("2026-06-21T18:15:00Z");
+    expect(formatDateTimeInput(instant, "UTC")).toBe("2026-06-21T18:15");
+    expect(formatDateTimeInput(instant, "Asia/Kolkata")).toBe(
+      "2026-06-21T23:45",
+    );
+    expect(formatDateTimeInput(instant, "Asia/Kathmandu")).toBe(
+      "2026-06-22T00:00",
+    );
+  });
+
+  it("round-trips a wall time in a non-UTC zone", () => {
+    const instant = new Date("2026-06-21T18:15:00Z");
+    const value = formatDateTimeInput(instant, "Asia/Kolkata");
+    const parsed = parseDateTimeInput(value, "Asia/Kolkata");
+    expect(parsed?.getTime()).toBe(instant.getTime());
+    expect(formatDateTimeInput(parsed!, "Asia/Kolkata")).toBe(value);
+  });
+
+  it("handles DST boundaries in the location zone", () => {
+    const afterStart = new Date("2026-03-08T07:30:00Z");
+    expect(formatDateTimeInput(afterStart, "America/New_York")).toBe(
+      "2026-03-08T03:30",
+    );
+    const parsed = parseDateTimeInput("2026-03-08T03:30", "America/New_York");
+    expect(parsed?.getTime()).toBe(afterStart.getTime());
+    const beforeStart = parseDateTimeInput(
+      "2026-03-08T01:30",
+      "America/New_York",
+    );
+    expect(beforeStart?.toISOString()).toBe("2026-03-08T06:30:00.000Z");
+  });
+
+  it("falls back to the device zone without a valid zone", () => {
+    const local = parseDateTimeInput("2026-06-21T18:15");
+    expect(local?.getFullYear()).toBe(2026);
+    expect(local?.getMonth()).toBe(5);
+    expect(local?.getDate()).toBe(21);
+    expect(local?.getHours()).toBe(18);
+    expect(local?.getMinutes()).toBe(15);
+    expect(parseDateTimeInput("not a date")).toBeNull();
+    expect(parseDateTimeInput("2026-13-01T10:00", "UTC")).toBeNull();
+    expect(parseDateTimeInput("2026-01-01T25:00", "UTC")).toBeNull();
   });
 });

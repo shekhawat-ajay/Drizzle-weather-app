@@ -256,11 +256,11 @@ async function main() {
     await page.waitForSelector('section[aria-label="Sky display controls"]', {
       timeout: 60_000,
     });
-    // Wait for the full catalog (5,998 stars) to be projected onto the map.
+    // Wait for the full catalog to be projected onto the map.
     await page.waitForFunction(
       () => {
         const el = document.querySelector('[role="img"],[role="application"]');
-        return Boolean(el && /5,?998 stars/.test(el.getAttribute("aria-label") || ""));
+        return Boolean(el && /[\d,]+ stars/.test(el.getAttribute("aria-label") || ""));
       },
       { timeout: 60_000 },
     );
