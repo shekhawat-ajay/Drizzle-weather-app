@@ -190,6 +190,7 @@ const PLANET_RADIUS_KM: Partial<Record<Body, number>> = {
   [Body.Saturn]: 58_232,
   [Body.Uranus]: 25_362,
   [Body.Neptune]: 24_622,
+  [Body.Pluto]: 1_188.3,
 };
 
 /** Apparent angular diameter in degrees from a body radius and distance (AU). */
@@ -315,6 +316,94 @@ export function calcSunPosition(
     minAltitude,
     altitudeCurve,
   };
+}
+
+/** Current apparent position only, for renderers that refresh on a timer. */
+export interface SkyPositionNow {
+  altitude: number;
+  azimuth: number;
+  angularDiameterDeg: number;
+  phaseFraction: number;
+  phaseAngle: number;
+}
+
+/**
+ * Current Sun position without rise/set searches or the altitude curve.
+ * The sky map recomputes this on every time-travel tick, so it stays cheap.
+ */
+export function calcSunPositionNow(
+  lat: number,
+  lon: number,
+  now: Date,
+  elevM = 0,
+): SkyPositionNow {
+  const observer = new Observer(lat, lon, elevM);
+  const equ = Equator(Body.Sun, now, observer, true, true);
+  const hor = apparentHorizon(now, observer, equ.ra, equ.dec);
+  return {
+    altitude: hor.altitude,
+    azimuth: hor.azimuth,
+    angularDiameterDeg: angularDiameterDeg(SUN_RADIUS_KM, equ.dist),
+    phaseFraction: 1,
+    phaseAngle: 0,
+  };
+}
+
+/** Current Moon position and phase without rise/set searches or the curve. */
+export function calcMoonPositionNow(
+  lat: number,
+  lon: number,
+  now: Date,
+  elevM = 0,
+): SkyPositionNow {
+  const observer = new Observer(lat, lon, elevM);
+  const equ = Equator(Body.Moon, now, observer, true, true);
+  const hor = apparentHorizon(now, observer, equ.ra, equ.dec);
+  const illum = Illumination(Body.Moon, now);
+  return {
+    altitude: hor.altitude,
+    azimuth: hor.azimuth,
+    angularDiameterDeg: angularDiameterDeg(1737.4, equ.dist),
+    phaseFraction: illum.phase_fraction,
+    phaseAngle: illum.phase_angle,
+  };
+}
+
+/** Current planet positions and phases without rise/set searches. */
+export function calcPlanetPositionsNow(
+  lat: number,
+  lon: number,
+  now: Date,
+  elevM = 0,
+  includeDwarfPlanets = false,
+): Array<SkyPositionNow & { name: string }> {
+  const observer = new Observer(lat, lon, elevM);
+  const planets = [
+    Body.Mercury,
+    Body.Venus,
+    Body.Mars,
+    Body.Jupiter,
+    Body.Saturn,
+    Body.Uranus,
+    Body.Neptune,
+    ...(includeDwarfPlanets ? [Body.Pluto] : []),
+  ];
+  return planets.map((body) => {
+    const equ = Equator(body, now, observer, true, true);
+    const hor = apparentHorizon(now, observer, equ.ra, equ.dec);
+    const illum = Illumination(body, now);
+    return {
+      name: body,
+      altitude: hor.altitude,
+      azimuth: hor.azimuth,
+      angularDiameterDeg: angularDiameterDeg(
+        PLANET_RADIUS_KM[body] ?? 0,
+        equ.dist,
+      ),
+      phaseFraction: illum.phase_fraction,
+      phaseAngle: illum.phase_angle,
+    };
+  });
 }
 
 export function calcMoonData(lat: number, lon: number, date: Date, elevM = 0): MoonData {
@@ -476,6 +565,7 @@ export function calcPlanetData(
   date: Date,
   now: Date,
   elevM = 0,
+  includeDwarfPlanets = false,
 ): PlanetData[] {
   const observer = new Observer(lat, lon, elevM);
   const planets = [
@@ -486,6 +576,7 @@ export function calcPlanetData(
     Body.Saturn,
     Body.Uranus,
     Body.Neptune,
+    ...(includeDwarfPlanets ? [Body.Pluto] : []),
   ];
 
   return planets.map((body) => {

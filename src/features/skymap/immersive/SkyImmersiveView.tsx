@@ -5,7 +5,8 @@ import type {
   PointerEvent as ReactPointerEvent,
 } from "react";
 import { Compass, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
-import { createHorizonFrame } from "../skyMath";
+import { coordinatesFromId } from "../search";
+import { createHorizonFrame, formatDec, formatRa } from "../skyMath";
 import {
   constellationName,
   dsoTypeLabel,
@@ -18,9 +19,10 @@ import {
   apparentScreenRadiusPx,
   horizonDim,
 } from "../horizon";
-import { alpha as withAlpha } from "@/utils/chartPalette";
-import { skyPalette } from "../skyPalette";
+import { renderAlpha, skyRenderPalette, type SkyPalette } from "../skyPalette";
 import SkyFullscreenButton from "../SkyFullscreenButton";
+import type { SkyMoonPosition } from "../skyBodies";
+import { MILKY_WAY_RINGS } from "../skyFeatures";
 import type {
   SkyConstellation,
   SkyDso,
@@ -78,6 +80,7 @@ interface SkyImmersiveViewProps {
   planets: SkyImmersivePlanet[];
   sun: SkyImmersiveSun | null;
   moon: SkyImmersiveMoon | null;
+  moons?: SkyMoonPosition[];
   latitude: number;
   longitude: number;
   elevationM?: number;
@@ -85,6 +88,8 @@ interface SkyImmersiveViewProps {
   layers: SkyLayers;
   selectedId: string | null;
   focus: { id: string; nonce: number } | null;
+  nightMode?: boolean;
+  dim?: number;
   onSelect: (id: string | null) => void;
   fullscreen?: boolean;
   onToggleFullscreen?: () => void;
@@ -122,6 +127,26 @@ interface SceneBody {
   sunTangent: Vec3;
 }
 
+interface SelectedCoord {
+  id: string;
+  alt: number;
+  az: number;
+  ra: number;
+  dec: number;
+}
+
+interface SceneSatellite {
+  id: string;
+  name: string;
+  parent: string;
+  alt: number;
+  az: number;
+  pos: Vec3;
+  phaseFraction: number;
+  angularDiameterDeg: number;
+  sunTangent: Vec3;
+}
+
 interface SceneShower {
   shower: SkyShower;
   alt: number;
@@ -143,10 +168,12 @@ interface Scene {
   stars: SceneStar[];
   dso: SceneDso[];
   bodies: SceneBody[];
+  satellites: SceneSatellite[];
   lines: SceneLine[];
   constellationLabels: SceneLabel[];
   showers: SceneShower[];
   ecliptic: Vec3[];
+  milkyWay: Vec3[][];
 }
 
 interface HitTarget {
@@ -177,6 +204,9 @@ interface GlResources {
   uPointVP: WebGLUniformLocation | null;
   uPointScale: WebGLUniformLocation | null;
   uPointHorizonAlt: WebGLUniformLocation | null;
+  uPointDim: WebGLUniformLocation | null;
+  uPointNight: WebGLUniformLocation | null;
+  uPointTint: WebGLUniformLocation | null;
   uLineVP: WebGLUniformLocation | null;
   uLineColor: WebGLUniformLocation | null;
   uLineHorizonAlt: WebGLUniformLocation | null;
@@ -211,6 +241,9 @@ precision mediump float;
 in vec4 vColor;
 in float vAlt;
 uniform float uHorizonAlt;
+uniform float uDim;
+uniform float uNight;
+uniform vec3 uTint;
 out vec4 outColor;
 void main() {
   // Below-horizon objects stay visible but dim with depth.
@@ -219,7 +252,12 @@ void main() {
   float dim = depth >= 0.0 ? 1.0 : max(0.12, 0.45 + depth / 90.0 * 0.33);
   vec2 d = gl_PointCoord - vec2(0.5);
   if (dot(d, d) > 0.25) discard;
-  outColor = vec4(vColor.rgb * vColor.a * dim, vColor.a * dim);
+  // Renderer-level night red and global dim: no CSS filter on the stage.
+  float lum = dot(vColor.rgb, vec3(0.299, 0.587, 0.114));
+  vec3 tinted = uTint * clamp(0.35 + lum * 0.9, 0.0, 1.0);
+  vec3 col = mix(vColor.rgb, tinted, uNight);
+  float a = vColor.a * dim * uDim;
+  outColor = vec4(col * a, a);
 }`;
 
 const LINE_VERTEX = `#version 300 es
@@ -321,14 +359,32 @@ function roundRectPath(
   ctx.closePath();
 }
 
+function hexToRgb(color: string): [number, number, number] {
+  const hex = color.replace("#", "").trim();
+  const full =
+    hex.length === 3
+      ? hex
+          .split("")
+          .map((char) => char + char)
+          .join("")
+      : hex.slice(0, 6);
+  const value = Number.parseInt(full, 16);
+  if (!Number.isFinite(value)) return [1, 1, 1];
+  return [
+    ((value >> 16) & 255) / 255,
+    ((value >> 8) & 255) / 255,
+    (value & 255) / 255,
+  ];
+}
+
 function drawPill(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   text: string,
   align: "left" | "center" | "right",
+  sky: SkyPalette,
 ) {
-  const sky = skyPalette();
   ctx.font = "600 11px 'JetBrains Mono', monospace";
   const width = ctx.measureText(text).width + 16;
   const height = 20;
@@ -336,12 +392,12 @@ function drawPill(
     align === "center" ? x - width / 2 : align === "right" ? x - width : x;
   const top = y - height / 2;
   roundRectPath(ctx, left, top, width, height, 10);
-  ctx.fillStyle = withAlpha(sky.base, 62);
+  ctx.fillStyle = renderAlpha(sky, sky.base, 72);
   ctx.fill();
-  ctx.strokeStyle = withAlpha(sky.constellation, 25);
+  ctx.strokeStyle = renderAlpha(sky, sky.constellation, 25);
   ctx.lineWidth = 1;
   ctx.stroke();
-  ctx.fillStyle = withAlpha(sky.moon, 90);
+  ctx.fillStyle = renderAlpha(sky, sky.moon, 90);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(text, left + width / 2, top + height / 2 + 0.5);
@@ -352,9 +408,9 @@ function drawRadiantMarker(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
+  sky: SkyPalette,
 ) {
-  const sky = skyPalette();
-  ctx.strokeStyle = withAlpha(sky.radiant, 90);
+  ctx.strokeStyle = renderAlpha(sky, sky.radiant, 90);
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.arc(x, y, 3, 0, Math.PI * 2);
@@ -386,8 +442,8 @@ function drawTooltip(
   hit: HitTarget,
   width: number,
   height: number,
+  sky: SkyPalette,
 ) {
-  const sky = skyPalette();
   ctx.font = "600 11px 'DM Sans', sans-serif";
   const titleWidth = ctx.measureText(hit.name).width;
   ctx.font = "9px 'JetBrains Mono', monospace";
@@ -407,18 +463,18 @@ function drawTooltip(
   top = clamp(top, 6, Math.max(6, height - boxHeight - 6));
 
   roundRectPath(ctx, left, top, boxWidth, boxHeight, 8);
-  ctx.fillStyle = withAlpha(sky.base200, 96);
+  ctx.fillStyle = renderAlpha(sky, sky.base200, 96);
   ctx.fill();
-  ctx.strokeStyle = withAlpha(sky.constellation, 30);
+  ctx.strokeStyle = renderAlpha(sky, sky.constellation, 30);
   ctx.lineWidth = 1;
   ctx.stroke();
 
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
-  ctx.fillStyle = withAlpha(sky.star, 98);
+  ctx.fillStyle = renderAlpha(sky, sky.star, 98);
   ctx.font = "600 11px 'DM Sans', sans-serif";
   ctx.fillText(hit.name, left + padX, top + padY);
-  ctx.fillStyle = withAlpha(sky.constellation, 95);
+  ctx.fillStyle = renderAlpha(sky, sky.constellation, 95);
   ctx.font = "9px 'JetBrains Mono', monospace";
   ctx.fillText(hit.detail, left + padX, top + padY + 11 + gap);
 }
@@ -434,162 +490,324 @@ function scenePosition(scene: Scene, id: string): Vec3 | null {
   for (const body of scene.bodies) {
     if (body.id === id) return body.pos;
   }
+  for (const satellite of scene.satellites) {
+    if (satellite.id === id) return satellite.pos;
+  }
   for (const radiant of scene.showers) {
     if (radiant.shower.id === id) return radiant.pos;
   }
   return null;
 }
 
-function buildScene({
+function unitFromRaDec(raDeg: number, decDeg: number): Vec3 {
+  const ra = raDeg * (Math.PI / 180);
+  const dec = decDeg * (Math.PI / 180);
+  const cosDec = Math.cos(dec);
+  return [cosDec * Math.cos(ra), cosDec * Math.sin(ra), Math.sin(dec)];
+}
+
+interface UnitStar {
+  star: SkyStar;
+  unit: Vec3;
+}
+
+interface UnitDso {
+  object: SkyDso;
+  unit: Vec3;
+}
+
+interface UnitShower {
+  shower: SkyShower;
+  unit: Vec3;
+}
+
+interface PreparedCatalog {
+  stars: UnitStar[];
+  dso: UnitDso[];
+  showers: UnitShower[];
+  lineUnits: Array<{ a: Vec3; b: Vec3 }>;
+  labelUnits: Array<{ text: string; unit: Vec3 }>;
+  milkyWayUnits: Vec3[][];
+}
+
+/**
+ * Catalog identity (J2000 unit vectors) is time-independent, so it is built
+ * once per catalog change instead of on every time-travel tick.
+ */
+function prepareCatalog({
   stars,
   dso,
   constellations,
   showers,
-  planets,
-  sun,
-  moon,
-  now,
-  latitude,
-  longitude,
-  elevationM = 0,
 }: {
   stars: SkyStar[];
   dso: SkyDso[];
   constellations: SkyConstellation[];
   showers: SkyShower[];
+}): PreparedCatalog {
+  const lineUnits: Array<{ a: Vec3; b: Vec3 }> = [];
+  const labelUnits: Array<{ text: string; unit: Vec3 }> = [];
+
+  for (const figure of constellations) {
+    for (const stroke of figure.strokes) {
+      for (let i = 0; i < stroke.length - 1; i += 1) {
+        const first = stroke[i];
+        const second = stroke[i + 1];
+        if (!first || !second) continue;
+        lineUnits.push({
+          a: unitFromRaDec(first[0], first[1]),
+          b: unitFromRaDec(second[0], second[1]),
+        });
+      }
+    }
+    labelUnits.push({
+      text: constellationName(figure.id, figure.name),
+      unit: unitFromRaDec(figure.label_ra, figure.label_dec),
+    });
+  }
+
+  return {
+    stars: stars.map((star) => ({
+      star,
+      unit: unitFromRaDec(star.ra, star.dec),
+    })),
+    dso: dso.map((object) => ({
+      object,
+      unit: unitFromRaDec(object.ra, object.dec),
+    })),
+    showers: showers.map((shower) => ({
+      shower,
+      unit: unitFromRaDec(shower.ra, shower.dec),
+    })),
+    lineUnits,
+    labelUnits,
+    milkyWayUnits: MILKY_WAY_RINGS.map((ring) =>
+      ring.map(({ ra, dec }) => unitFromRaDec(ra, dec)),
+    ),
+  };
+}
+
+function bodyKindLabel(kind: SceneBody["kind"], name: string): string {
+  if (kind === "sun") return "Sun";
+  if (kind === "moon") return "Moon";
+  return name.toLowerCase() === "pluto" ? "Dwarf planet" : "Planet";
+}
+
+function describeSceneObject(
+  scene: Scene,
+  id: string,
+): { name: string; detail: string; pos: Vec3 } | null {
+  for (const star of scene.stars) {
+    if (star.id !== id) continue;
+    return {
+      name: starLabel(star.name, star.id),
+      detail: `Star \u00b7 mag ${star.mag.toFixed(1)}`,
+      pos: star.pos,
+    };
+  }
+  for (const object of scene.dso) {
+    if (object.id !== id) continue;
+    return {
+      name: object.name,
+      detail: `${dsoTypeLabel(object.type)}${
+        object.mag != null ? ` \u00b7 mag ${object.mag.toFixed(1)}` : ""
+      }`,
+      pos: object.pos,
+    };
+  }
+  for (const body of scene.bodies) {
+    if (body.id !== id) continue;
+    return {
+      name: body.name,
+      detail: `${bodyKindLabel(body.kind, body.name)} \u00b7 alt ${Math.round(
+        body.alt,
+      )}\u00b0 \u00b7 az ${Math.round(body.az)}\u00b0${
+        body.kind === "sun"
+          ? ""
+          : ` \u00b7 ${Math.round(body.phaseFraction * 100)}% lit`
+      }`,
+      pos: body.pos,
+    };
+  }
+  for (const satellite of scene.satellites) {
+    if (satellite.id !== id) continue;
+    return {
+      name: satellite.name,
+      detail: `Moon of ${titleCase(satellite.parent)} \u00b7 alt ${Math.round(
+        satellite.alt,
+      )}\u00b0 \u00b7 az ${Math.round(satellite.az)}\u00b0`,
+      pos: satellite.pos,
+    };
+  }
+  for (const radiant of scene.showers) {
+    if (radiant.shower.id !== id) continue;
+    return {
+      name: radiant.shower.name,
+      detail: showerSummary(radiant.shower.activity),
+      pos: radiant.pos,
+    };
+  }
+  return null;
+}
+
+function buildScene({
+  catalog,
+  planets,
+  sun,
+  moon,
+  moons = [],
+  now,
+  latitude,
+  longitude,
+  elevationM = 0,
+}: {
+  catalog: PreparedCatalog;
   planets: SkyImmersivePlanet[];
   sun: SkyImmersiveSun | null;
   moon: SkyImmersiveMoon | null;
+  moons?: SkyMoonPosition[];
   now: Date;
   latitude: number;
   longitude: number;
   elevationM?: number;
 }): Scene {
-    const frame = createHorizonFrame(now, latitude, longitude, elevationM);
+  const frame = createHorizonFrame(now, latitude, longitude, elevationM);
+  const projectUnit = (unit: Vec3): { alt: number; pos: Vec3 } => {
+    const { alt, az } = frame.fromUnitJ2000(unit[0], unit[1], unit[2]);
+    return { alt, pos: enuFromAltAz(alt, az) };
+  };
 
-    const sceneStars: SceneStar[] = [];
-    for (const star of stars) {
-      const { alt, az } = frame.fromJ2000(star.ra, star.dec);
-      sceneStars.push({
-        id: star.id,
-        name: star.name,
-        mag: star.mag,
-        alt,
-        pos: enuFromAltAz(alt, az),
-      });
+  const sceneStars: SceneStar[] = [];
+  for (const { star, unit } of catalog.stars) {
+    const { alt, pos } = projectUnit(unit);
+    sceneStars.push({
+      id: star.id,
+      name: star.name,
+      mag: star.mag,
+      alt,
+      pos,
+    });
+  }
+
+  const sceneDso: SceneDso[] = [];
+  for (const { object, unit } of catalog.dso) {
+    const { alt, pos } = projectUnit(unit);
+    sceneDso.push({
+      id: object.id,
+      name: object.name ? titleCase(object.name) : object.desig,
+      desig: object.desig,
+      type: object.type,
+      mag: object.mag,
+      alt,
+      pos,
+    });
+  }
+
+  const lines: SceneLine[] = [];
+  for (const line of catalog.lineUnits) {
+    lines.push({
+      a: projectUnit(line.a).pos,
+      b: projectUnit(line.b).pos,
+    });
+  }
+
+  const constellationLabels: SceneLabel[] = [];
+  for (const label of catalog.labelUnits) {
+    const { alt, pos } = projectUnit(label.unit);
+    if (alt - frame.horizonAltDeg > 10) {
+      constellationLabels.push({ text: label.text, pos });
     }
+  }
 
-    const sceneDso: SceneDso[] = [];
-    for (const object of dso) {
-      const { alt, az } = frame.fromJ2000(object.ra, object.dec);
-      sceneDso.push({
-        id: object.id,
-        name: object.name ? titleCase(object.name) : object.desig,
-        desig: object.desig,
-        type: object.type,
-        mag: object.mag,
-        alt,
-        pos: enuFromAltAz(alt, az),
-      });
-    }
+  const bodies: SceneBody[] = [];
+  const sunPos = sun ? enuFromAltAz(sun.alt, sun.az) : null;
+  for (const planet of planets) {
+    const pos = enuFromAltAz(planet.alt, planet.az);
+    bodies.push({
+      id: `planet/${planet.name.toLowerCase()}`,
+      name: planet.name,
+      kind: "planet",
+      alt: planet.alt,
+      az: planet.az,
+      pos,
+      color: [1, 0.72, 0.35, 1],
+      phaseFraction: planet.phaseFraction,
+      angularDiameterDeg: planet.angularDiameterDeg,
+      sunTangent: sunTangentAt(pos, sunPos),
+    });
+  }
+  if (sun) {
+    bodies.push({
+      id: "planet/sun",
+      name: "Sun",
+      kind: "sun",
+      alt: sun.alt,
+      az: sun.az,
+      pos: enuFromAltAz(sun.alt, sun.az),
+      color: [1, 0.82, 0.3, 1],
+      phaseFraction: 1,
+      angularDiameterDeg: sun.angularDiameterDeg,
+      sunTangent: [0, 0, 0],
+    });
+  }
+  if (moon) {
+    const pos = enuFromAltAz(moon.alt, moon.az);
+    bodies.push({
+      id: "planet/moon",
+      name: "Moon",
+      kind: "moon",
+      alt: moon.alt,
+      az: moon.az,
+      pos,
+      color: [0.92, 0.94, 0.98, 1],
+      phaseFraction: moon.phaseFraction,
+      angularDiameterDeg: moon.angularDiameterDeg,
+      sunTangent: sunTangentAt(pos, sunPos),
+    });
+  }
 
-    const lines: SceneLine[] = [];
-    const constellationLabels: SceneLabel[] = [];
-    for (const figure of constellations) {
-      for (const stroke of figure.strokes) {
-        for (let i = 0; i < stroke.length - 1; i++) {
-          const first = stroke[i];
-          const second = stroke[i + 1];
-          if (!first || !second) continue;
-          const a = frame.fromJ2000(first[0], first[1]);
-          const b = frame.fromJ2000(second[0], second[1]);
-          lines.push({
-            a: enuFromAltAz(a.alt, a.az),
-            b: enuFromAltAz(b.alt, b.az),
-          });
-        }
-      }
+  const satellites: SceneSatellite[] = [];
+  for (const item of moons) {
+    const pos = enuFromAltAz(item.alt, item.az);
+    satellites.push({
+      id: item.id,
+      name: item.name,
+      parent: item.parent,
+      alt: item.alt,
+      az: item.az,
+      pos,
+      phaseFraction: item.phaseFraction,
+      angularDiameterDeg: item.angularDiameterDeg,
+      sunTangent: sunTangentAt(pos, sunPos),
+    });
+  }
 
-      const label = frame.fromJ2000(figure.label_ra, figure.label_dec);
-      if (label.alt - frame.horizonAltDeg > 10) {
-        constellationLabels.push({
-          text: constellationName(figure.id, figure.name),
-          pos: enuFromAltAz(label.alt, label.az),
-        });
-      }
-    }
+  const sceneShowers: SceneShower[] = [];
+  for (const { shower, unit } of catalog.showers) {
+    const { alt, pos } = projectUnit(unit);
+    sceneShowers.push({ shower, alt, pos });
+  }
 
-    const bodies: SceneBody[] = [];
-    const sunPos = sun ? enuFromAltAz(sun.alt, sun.az) : null;
-    for (const planet of planets) {
-      const pos = enuFromAltAz(planet.alt, planet.az);
-      bodies.push({
-        id: `planet/${planet.name.toLowerCase()}`,
-        name: planet.name,
-        kind: "planet",
-        alt: planet.alt,
-        az: planet.az,
-        pos,
-        color: [1, 0.72, 0.35, 1],
-        phaseFraction: planet.phaseFraction,
-        angularDiameterDeg: planet.angularDiameterDeg,
-        sunTangent: sunTangentAt(pos, sunPos),
-      });
-    }
-    if (sun) {
-      bodies.push({
-        id: "planet/sun",
-        name: "Sun",
-        kind: "sun",
-        alt: sun.alt,
-        az: sun.az,
-        pos: enuFromAltAz(sun.alt, sun.az),
-        color: [1, 0.82, 0.3, 1],
-        phaseFraction: 1,
-        angularDiameterDeg: sun.angularDiameterDeg,
-        sunTangent: [0, 0, 0],
-      });
-    }
-    if (moon) {
-      const pos = enuFromAltAz(moon.alt, moon.az);
-      bodies.push({
-        id: "planet/moon",
-        name: "Moon",
-        kind: "moon",
-        alt: moon.alt,
-        az: moon.az,
-        pos,
-        color: [0.92, 0.94, 0.98, 1],
-        phaseFraction: moon.phaseFraction,
-        angularDiameterDeg: moon.angularDiameterDeg,
-        sunTangent: sunTangentAt(pos, sunPos),
-      });
-    }
+  const ecliptic: Vec3[] = frame
+    .ecliptic(2)
+    .map(({ alt, az }) => enuFromAltAz(alt, az));
 
-    const sceneShowers: SceneShower[] = [];
-    for (const shower of showers) {
-      const { alt, az } = frame.fromJ2000(shower.ra, shower.dec);
-      sceneShowers.push({
-        shower,
-        alt,
-        pos: enuFromAltAz(alt, az),
-      });
-    }
+  const milkyWay: Vec3[][] = catalog.milkyWayUnits.map((ring) =>
+    ring.map((unit) => projectUnit(unit).pos),
+  );
 
-    const ecliptic: Vec3[] = frame
-      .ecliptic(2)
-      .map(({ alt, az }) => enuFromAltAz(alt, az));
-
-    return {
-      horizonAltDeg: frame.horizonAltDeg,
-      stars: sceneStars,
-      dso: sceneDso,
-      bodies,
-      lines,
-      constellationLabels,
-      showers: sceneShowers,
-      ecliptic,
-    };
+  return {
+    horizonAltDeg: frame.horizonAltDeg,
+    stars: sceneStars,
+    dso: sceneDso,
+    bodies,
+    satellites,
+    lines,
+    constellationLabels,
+    showers: sceneShowers,
+    ecliptic,
+    milkyWay,
+  };
 }
 
 function renderImmersiveFrame({
@@ -602,9 +820,11 @@ function renderImmersiveFrame({
   glRef,
   sceneRef,
   layers,
-  hitsRef,
   arrowRef,
   selectedRef,
+  selectedCoord,
+  pal,
+  nightMode,
   withOverlay,
 }: {
   wrap: HTMLDivElement | null;
@@ -616,546 +836,604 @@ function renderImmersiveFrame({
   glRef: MutableRefObject<GlResources | null>;
   sceneRef: MutableRefObject<Scene>;
   layers: SkyLayers;
-  hitsRef: MutableRefObject<HitTarget[]>;
   arrowRef: MutableRefObject<{ id: string; x: number; y: number } | null>;
   selectedRef: MutableRefObject<string | null>;
+  selectedCoord: SelectedCoord | null;
+  pal: SkyPalette;
+  nightMode: boolean;
   withOverlay: boolean;
 }): void {
-      if (!wrap || !sky || !overlay) return;
+  if (!wrap || !sky || !overlay) return;
 
-      const width = wrap.clientWidth;
-      const height = wrap.clientHeight;
-      if (width === 0 || height === 0) return;
+  const width = wrap.clientWidth;
+  const height = wrap.clientHeight;
+  if (width === 0 || height === 0) return;
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const pixelWidth = Math.round(width * dpr);
-      const pixelHeight = Math.round(height * dpr);
-      if (sky.width !== pixelWidth) sky.width = pixelWidth;
-      if (sky.height !== pixelHeight) sky.height = pixelHeight;
-      if (overlay.width !== pixelWidth) overlay.width = pixelWidth;
-      if (overlay.height !== pixelHeight) overlay.height = pixelHeight;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const pixelWidth = Math.round(width * dpr);
+  const pixelHeight = Math.round(height * dpr);
+  if (sky.width !== pixelWidth) sky.width = pixelWidth;
+  if (sky.height !== pixelHeight) sky.height = pixelHeight;
+  if (overlay.width !== pixelWidth) overlay.width = pixelWidth;
+  if (overlay.height !== pixelHeight) overlay.height = pixelHeight;
 
-      const view = viewRef.current;
-      const pose = poseRef.current;
-      if (sensorActiveRef.current && pose) {
-        const direction = deviceDirection(
-          pose.alpha,
-          pose.beta,
-          pose.gamma,
-          pose.screenAngle,
-        );
-        const { alt, az } = azAltFromEnu(direction);
-        view.heading = az;
-        view.pitch = alt;
-      }
+  const view = viewRef.current;
+  const pose = poseRef.current;
+  if (sensorActiveRef.current && pose) {
+    const direction = deviceDirection(
+      pose.alpha,
+      pose.beta,
+      pose.gamma,
+      pose.screenAngle,
+    );
+    const { alt, az } = azAltFromEnu(direction);
+    view.heading = az;
+    view.pitch = alt;
+  }
 
-      const direction = enuFromAltAz(view.pitch, view.heading);
-      const viewMatrixValue = viewMatrix(direction, [0, 0, 1]);
-      const projection = perspectiveMatrix(
-        view.fov,
-        width / height,
-        0.05,
-        10,
+  const direction = enuFromAltAz(view.pitch, view.heading);
+  const viewMatrixValue = viewMatrix(direction, [0, 0, 1]);
+  const projection = perspectiveMatrix(
+    view.fov,
+    width / height,
+    0.05,
+    10,
+  );
+  const mvp = multiply4(projection, viewMatrixValue);
+  // Camera basis for screen-space orientation of phase discs. Fall back
+  // when looking straight up, where the cross product degenerates.
+  const rightRaw = vecCross(direction, [0, 0, 1]);
+  const cameraRight =
+    Math.hypot(rightRaw[0], rightRaw[1], rightRaw[2]) < 1e-4
+      ? ([1, 0, 0] as Vec3)
+      : vecNormalize(rightRaw);
+  const cameraUp = vecCross(cameraRight, direction);
+
+  const sceneNow = sceneRef.current;
+  const horizonAltDeg = sceneNow.horizonAltDeg;
+  const resources = glRef.current;
+  if (resources) {
+    const { gl } = resources;
+    gl.viewport(0, 0, pixelWidth, pixelHeight);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+
+    gl.useProgram(resources.pointProgram);
+    gl.bindVertexArray(resources.pointVao);
+    gl.uniformMatrix4fv(resources.uPointVP, false, mvp);
+    gl.uniform1f(resources.uPointScale, dpr);
+    gl.uniform1f(resources.uPointHorizonAlt, horizonAltDeg);
+    gl.uniform1f(resources.uPointDim, pal.dim);
+    gl.uniform1f(resources.uPointNight, nightMode ? 1 : 0);
+    gl.uniform3f(resources.uPointTint, 1, 0.38, 0.3);
+    gl.drawArrays(gl.POINTS, 0, resources.pointCount);
+
+    if (resources.lineVertexCount > 0) {
+      const rgb = hexToRgb(pal.constellation);
+      gl.useProgram(resources.lineProgram);
+      gl.bindVertexArray(resources.lineVao);
+      gl.uniformMatrix4fv(resources.uLineVP, false, mvp);
+      gl.uniform4f(
+        resources.uLineColor,
+        rgb[0],
+        rgb[1],
+        rgb[2],
+        0.35 * pal.dim,
       );
-      const mvp = multiply4(projection, viewMatrixValue);
-      // Camera basis for screen-space orientation of phase discs. Fall back
-      // when looking straight up, where the cross product degenerates.
-      const rightRaw = vecCross(direction, [0, 0, 1]);
-      const cameraRight =
-        Math.hypot(rightRaw[0], rightRaw[1], rightRaw[2]) < 1e-4
-          ? ([1, 0, 0] as Vec3)
-          : vecNormalize(rightRaw);
-      const cameraUp = vecCross(cameraRight, direction);
+      gl.uniform1f(resources.uLineHorizonAlt, horizonAltDeg);
+      gl.drawArrays(gl.LINES, 0, resources.lineVertexCount);
+    }
+    gl.bindVertexArray(null);
+  }
 
-      const horizonAltDeg = sceneRef.current.horizonAltDeg;
-      const resources = glRef.current;
-      if (resources) {
-        const { gl } = resources;
-        gl.viewport(0, 0, pixelWidth, pixelHeight);
-        gl.clearColor(0, 0, 0, 0);
-        gl.clear(gl.COLOR_BUFFER_BIT);
+  if (!withOverlay) return;
 
-        gl.useProgram(resources.pointProgram);
-        gl.bindVertexArray(resources.pointVao);
-        gl.uniformMatrix4fv(resources.uPointVP, false, mvp);
-        gl.uniform1f(resources.uPointScale, dpr);
-        gl.uniform1f(resources.uPointHorizonAlt, horizonAltDeg);
-        gl.drawArrays(gl.POINTS, 0, resources.pointCount);
+  const ctx = overlay.getContext("2d");
+  if (!ctx) return;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, width, height);
 
-        if (resources.lineVertexCount > 0) {
-          gl.useProgram(resources.lineProgram);
-          gl.bindVertexArray(resources.lineVao);
-          gl.uniformMatrix4fv(resources.uLineVP, false, mvp);
-          gl.uniform4f(resources.uLineColor, 0.58, 0.64, 0.75, 0.35);
-          gl.uniform1f(resources.uLineHorizonAlt, horizonAltDeg);
-          gl.drawArrays(gl.LINES, 0, resources.lineVertexCount);
+  // Milky Way band drawn from sampled galactic rings behind the labels.
+  if (layers.milkyWay) {
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    for (let ringIndex = 0; ringIndex < sceneNow.milkyWay.length; ringIndex += 1) {
+      const ring = sceneNow.milkyWay[ringIndex];
+      if (!ring) continue;
+      ctx.strokeStyle = renderAlpha(pal, pal.star, ringIndex === 1 ? 10 : 6);
+      ctx.lineWidth = 12;
+      ctx.beginPath();
+      let penDown = false;
+      for (const position of ring) {
+        const point = projectPoint(mvp, position, width, height);
+        if (!point.visible) {
+          penDown = false;
+          continue;
         }
-        gl.bindVertexArray(null);
+        if (penDown) ctx.lineTo(point.x, point.y);
+        else ctx.moveTo(point.x, point.y);
+        penDown = true;
       }
+      ctx.stroke();
+    }
+    ctx.lineCap = "butt";
+  }
 
-      if (!withOverlay) return;
-
-      const ctx = overlay.getContext("2d");
-      if (!ctx) return;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, width, height);
-      const pal = skyPalette();
-
-      // Horizon and altitude rings.
-      const strokeCircle = (
-        alt: number,
-        stroke: string,
-        dash: number[] | null,
-      ) => {
-        ctx.strokeStyle = stroke;
-        ctx.lineWidth = 1;
-        ctx.setLineDash(dash ?? []);
-        let previous: { x: number; y: number } | null = null;
-        for (let az = 0; az <= 360; az += 3) {
-          const point = projectPoint(
-            mvp,
-            enuFromAltAz(alt, az),
-            width,
-            height,
-          );
-          if (point.visible) {
-            if (previous) {
-              ctx.beginPath();
-              ctx.moveTo(previous.x, previous.y);
-              ctx.lineTo(point.x, point.y);
-              ctx.stroke();
-            }
-            previous = { x: point.x, y: point.y };
-          } else {
-            previous = null;
-          }
+  // Horizon and altitude rings.
+  const strokeCircle = (
+    alt: number,
+    stroke: string,
+    dash: number[] | null,
+  ) => {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 1;
+    ctx.setLineDash(dash ?? []);
+    let previous: { x: number; y: number } | null = null;
+    for (let az = 0; az <= 360; az += 3) {
+      const point = projectPoint(
+        mvp,
+        enuFromAltAz(alt, az),
+        width,
+        height,
+      );
+      if (point.visible) {
+        if (previous) {
+          ctx.beginPath();
+          ctx.moveTo(previous.x, previous.y);
+          ctx.lineTo(point.x, point.y);
+          ctx.stroke();
         }
-        ctx.setLineDash([]);
-      };
-
-      if (layers.horizon) {
-        strokeCircle(horizonAltDeg, withAlpha(pal.planet, 32), null);
-
-        // Cardinal marks on the horizon.
-        ctx.font = "600 10px 'JetBrains Mono', monospace";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "bottom";
-        ctx.fillStyle = withAlpha(pal.planet, 72);
-        for (const [label, az] of [
-          ["N", 0],
-          ["E", 90],
-          ["S", 180],
-          ["W", 270],
-        ] as const) {
-          const point = projectPoint(
-            mvp,
-            enuFromAltAz(horizonAltDeg, az),
-            width,
-            height,
-          );
-          if (point.visible) ctx.fillText(label, point.x, point.y - 5);
-        }
+        previous = { x: point.x, y: point.y };
+      } else {
+        previous = null;
       }
+    }
+    ctx.setLineDash([]);
+  };
 
-      if (layers.grid) {
-        strokeCircle(30, withAlpha(pal.constellation, 12), [2, 6]);
-        strokeCircle(60, withAlpha(pal.constellation, 12), [2, 6]);
-        strokeCircle(-30, withAlpha(pal.constellation, 6), [2, 6]);
-        strokeCircle(-60, withAlpha(pal.constellation, 6), [2, 6]);
+  if (layers.horizon) {
+    strokeCircle(horizonAltDeg, renderAlpha(pal, pal.planet, 32), null);
 
-        // Azimuth great circles through the zenith every 45°.
-        ctx.strokeStyle = withAlpha(pal.constellation, 9);
-        ctx.lineWidth = 1;
-        ctx.setLineDash([2, 6]);
-        for (let az = 0; az < 360; az += 45) {
-          let previous: { x: number; y: number } | null = null;
-          for (let alt = horizonAltDeg; alt <= 90; alt += 3) {
-            const point = projectPoint(
-              mvp,
-              enuFromAltAz(alt, az),
-              width,
-              height,
-            );
-            if (point.visible) {
-              if (previous) {
-                ctx.beginPath();
-                ctx.moveTo(previous.x, previous.y);
-                ctx.lineTo(point.x, point.y);
-                ctx.stroke();
-              }
-              previous = { x: point.x, y: point.y };
-            } else {
-              previous = null;
-            }
-          }
-        }
+    // Cardinal marks on the horizon.
+    ctx.font = "600 10px 'JetBrains Mono', monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    ctx.fillStyle = renderAlpha(pal, pal.planet, 72);
+    for (const [label, az] of [
+      ["N", 0],
+      ["E", 90],
+      ["S", 180],
+      ["W", 270],
+    ] as const) {
+      const point = projectPoint(
+        mvp,
+        enuFromAltAz(horizonAltDeg, az),
+        width,
+        height,
+      );
+      if (point.visible) ctx.fillText(label, point.x, point.y - 5);
+    }
+  }
 
-        // Continue the spokes below the horizon at a fainter weight.
-        ctx.strokeStyle = withAlpha(pal.constellation, 4.5);
-        for (let az = 0; az < 360; az += 45) {
-          let previous: { x: number; y: number } | null = null;
-          for (let alt = horizonAltDeg; alt >= -90; alt -= 3) {
-            const point = projectPoint(
-              mvp,
-              enuFromAltAz(alt, az),
-              width,
-              height,
-            );
-            if (point.visible) {
-              if (previous) {
-                ctx.beginPath();
-                ctx.moveTo(previous.x, previous.y);
-                ctx.lineTo(point.x, point.y);
-                ctx.stroke();
-              }
-              previous = { x: point.x, y: point.y };
-            } else {
-              previous = null;
-            }
-          }
-        }
-        ctx.setLineDash([]);
-      }
+  if (layers.grid) {
+    strokeCircle(30, renderAlpha(pal, pal.constellation, 12), [2, 6]);
+    strokeCircle(60, renderAlpha(pal, pal.constellation, 12), [2, 6]);
+    strokeCircle(-30, renderAlpha(pal, pal.constellation, 6), [2, 6]);
+    strokeCircle(-60, renderAlpha(pal, pal.constellation, 6), [2, 6]);
 
-      const sceneNow = sceneRef.current;
-
-      if (layers.ecliptic) {
-        ctx.lineWidth = 1;
-        ctx.setLineDash([4, 4]);
-        const horizonSin = Math.sin((horizonAltDeg * Math.PI) / 180);
-        let previous: { x: number; y: number; up: boolean } | null = null;
-        for (const position of sceneNow.ecliptic) {
-          const point = projectPoint(mvp, position, width, height);
-          if (!point.visible) {
-            previous = null;
-            continue;
-          }
-          const up = position[2] >= horizonSin;
+    // Azimuth great circles through the zenith every 45 degrees.
+    ctx.lineWidth = 1;
+    ctx.setLineDash([2, 6]);
+    for (let az = 0; az < 360; az += 45) {
+      ctx.strokeStyle = renderAlpha(pal, pal.constellation, 9);
+      let previous: { x: number; y: number } | null = null;
+      for (let alt = horizonAltDeg; alt <= 90; alt += 3) {
+        const point = projectPoint(
+          mvp,
+          enuFromAltAz(alt, az),
+          width,
+          height,
+        );
+        if (point.visible) {
           if (previous) {
-            ctx.strokeStyle = withAlpha(
-              pal.ecliptic,
-              !previous.up && !up ? 12 : 32,
-            );
             ctx.beginPath();
             ctx.moveTo(previous.x, previous.y);
             ctx.lineTo(point.x, point.y);
             ctx.stroke();
           }
-          previous = { x: point.x, y: point.y, up };
-        }
-        ctx.setLineDash([]);
-      }
-
-      const hits: HitTarget[] = [];
-      const candidates: LabelCandidate[] = [];
-
-      if (layers.stars) {
-        for (const star of sceneNow.stars) {
-          if (star.alt <= horizonAltDeg) continue;
-          const point = projectPoint(mvp, star.pos, width, height);
-          if (!point.visible) continue;
-          const radius = star.mag <= 2 ? 7 : 6;
-          hits.push({
-            id: star.id,
-            x: point.x,
-            y: point.y,
-            r: radius,
-            name: starLabel(star.name, star.id),
-            detail: `Star · mag ${star.mag.toFixed(1)}`,
-          });
-          if (star.mag <= 2.3 && star.name) {
-            candidates.push({
-              text: star.name,
-              x: point.x + 7,
-              y: point.y - 5,
-              font: "10px 'DM Sans', sans-serif",
-              color: withAlpha(pal.star, 92),
-              priority: 78 - star.mag * 8,
-              align: "left",
-              baseline: "middle",
-            });
-          }
-        }
-      }
-
-      if (layers.dso) {
-        for (const object of sceneNow.dso) {
-          if (object.alt <= horizonAltDeg) continue;
-          const point = projectPoint(mvp, object.pos, width, height);
-          if (!point.visible) continue;
-          hits.push({
-            id: object.id,
-            x: point.x,
-            y: point.y,
-            r: 8,
-            name: object.name,
-            detail: `${dsoTypeLabel(object.type)}${
-              object.mag != null ? ` · mag ${object.mag.toFixed(1)}` : ""
-            }`,
-          });
-          const isMessier = /^M\d+/.test(object.desig);
-          if (isMessier || (object.mag != null && object.mag <= 5)) {
-            candidates.push({
-              text: object.desig,
-              x: point.x + 7,
-              y: point.y + 4,
-              font: "9px 'JetBrains Mono', monospace",
-              color: withAlpha(pal.dso, 85),
-              priority: isMessier ? 46 : 40,
-              align: "left",
-              baseline: "middle",
-            });
-          }
-        }
-      }
-
-      if (layers.solarSystem) {
-        for (const body of sceneNow.bodies) {
-          const point = projectPoint(mvp, body.pos, width, height);
-          if (!point.visible) continue;
-          const below = body.alt < horizonAltDeg;
-          if (below) {
-            ctx.globalAlpha = horizonDim(body.alt, horizonAltDeg);
-          }
-
-          const floorRadius =
-            body.kind === "sun" ? 5.5 : body.kind === "moon" ? 4.5 : 3;
-          const radius = apparentScreenRadiusPx(
-            body.angularDiameterDeg,
-            floorRadius,
-            view.fov,
-            height,
-          );
-
-          if (body.kind === "sun") {
-            ctx.fillStyle = withAlpha(pal.planet, 95);
-            ctx.beginPath();
-            ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
-            ctx.fill();
-          } else {
-            const dx = vecDot(body.sunTangent, cameraRight);
-            const dy = -vecDot(body.sunTangent, cameraUp);
-            const angle =
-              Math.hypot(dx, dy) < 1e-4 ? -Math.PI / 2 : Math.atan2(dy, dx);
-            drawPhaseDisc(
-              ctx,
-              point.x,
-              point.y,
-              radius,
-              body.phaseFraction,
-              angle,
-              body.kind === "moon"
-                ? {
-                    dark: withAlpha(pal.base300, 95),
-                    light: withAlpha(pal.moon, 98),
-                    outline: withAlpha(pal.constellation, 35),
-                  }
-                : {
-                    dark: withAlpha(pal.base300, 92),
-                    light: pal.planet,
-                  },
-            );
-          }
-
-          if (!below) {
-            hits.push({
-              id: body.id,
-              x: point.x,
-              y: point.y,
-              r: 12,
-              name: body.name,
-              detail: `${body.kind === "planet" ? "Planet" : body.kind === "sun" ? "Sun" : "Moon"} · alt ${Math.round(
-                body.alt,
-              )}° · az ${Math.round(body.az)}°${
-                body.kind === "sun"
-                  ? ""
-                  : ` · ${Math.round(body.phaseFraction * 100)}% lit`
-              }`,
-            });
-            candidates.push({
-              text: body.name,
-              x: point.x + 12,
-              y: point.y + 1,
-              font: "600 11px 'DM Sans', sans-serif",
-              color: withAlpha(pal.planet, 96),
-              priority: body.kind === "planet" ? 96 : 100,
-              align: "left",
-              baseline: "middle",
-            });
-          }
-          ctx.globalAlpha = 1;
-        }
-      }
-
-      if (layers.meteors) {
-        for (const radiant of sceneNow.showers) {
-          const point = projectPoint(mvp, radiant.pos, width, height);
-          if (!point.visible) continue;
-          const below = radiant.alt < horizonAltDeg;
-          if (below) {
-            ctx.globalAlpha = horizonDim(radiant.alt, horizonAltDeg);
-          }
-          drawRadiantMarker(ctx, point.x, point.y);
-          if (!below) {
-            hits.push({
-              id: radiant.shower.id,
-              x: point.x,
-              y: point.y,
-              r: 12,
-              name: radiant.shower.name,
-              detail: showerSummary(radiant.shower.activity),
-            });
-            candidates.push({
-              text: radiant.shower.name,
-              x: point.x + 11,
-              y: point.y - 4,
-              font: "10px 'DM Sans', sans-serif",
-              color: withAlpha(pal.radiant, 90),
-              priority: 60,
-              align: "left",
-              baseline: "middle",
-            });
-          }
-          ctx.globalAlpha = 1;
-        }
-      }
-
-      if (layers.constellations) {
-        for (const label of sceneNow.constellationLabels) {
-          const point = projectPoint(mvp, label.pos, width, height);
-          if (!point.visible) continue;
-          candidates.push({
-            text: label.text,
-            x: point.x,
-            y: point.y - 8,
-            font: "10px 'DM Sans', sans-serif",
-            color: withAlpha(pal.constellation, 72),
-            priority: 32,
-            align: "center",
-            baseline: "bottom",
-          });
-        }
-      }
-
-      const placed = layoutLabels(candidates, {
-        width,
-        height,
-        measure: (text, font) => {
-          ctx.font = font;
-          return ctx.measureText(text).width;
-        },
-      });
-
-      for (const label of placed) {
-        ctx.font = label.font;
-        ctx.textAlign = label.align;
-        ctx.textBaseline = label.baseline;
-        ctx.lineJoin = "round";
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = withAlpha(pal.base, 88);
-        ctx.strokeText(label.text, label.x, label.y);
-        ctx.fillStyle = label.color;
-        ctx.fillText(label.text, label.x, label.y);
-      }
-
-      hitsRef.current = hits;
-      arrowRef.current = null;
-
-      // Selection ring and tooltip.
-      const activeSelection = selectedRef.current;
-      if (activeSelection) {
-        const selected = hits.find((hit) => hit.id === activeSelection);
-        if (selected) {
-          ctx.strokeStyle = withAlpha(pal.planet, 90);
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.arc(
-            selected.x,
-            selected.y,
-            Math.max(selected.r + 2, 9),
-            0,
-            Math.PI * 2,
-          );
-          ctx.stroke();
-          drawTooltip(ctx, selected, width, height);
+          previous = { x: point.x, y: point.y };
         } else {
-          // The selected object is outside the current view. Point to it at
-          // the screen edge; tapping the arrow swings the camera onto it.
-          const target = scenePosition(sceneNow, activeSelection);
-          if (target) {
-            const right = vecNormalize(vecCross(direction, [0, 0, 1]));
-            const up = vecCross(right, direction);
-            let dx = vecDot(target, right);
-            let dy = -vecDot(target, up);
-            const magnitude = Math.hypot(dx, dy);
-            if (magnitude > 1e-4) {
-              dx /= magnitude;
-              dy /= magnitude;
-            } else {
-              dx = 0;
-              dy = -1;
-            }
-
-            const margin = 34;
-            const halfWidth = Math.max(width / 2 - margin, 1);
-            const halfHeight = Math.max(height / 2 - margin, 1);
-            const scaleX =
-              Math.abs(dx) > 1e-4 ? halfWidth / Math.abs(dx) : Infinity;
-            const scaleY =
-              Math.abs(dy) > 1e-4 ? halfHeight / Math.abs(dy) : Infinity;
-            const scale = Math.min(scaleX, scaleY);
-            const ax = width / 2 + dx * scale;
-            const ay = height / 2 + dy * scale;
-            arrowRef.current = { id: activeSelection, x: ax, y: ay };
-
-            ctx.save();
-            ctx.translate(ax, ay);
-            ctx.rotate(Math.atan2(dy, dx));
-            ctx.beginPath();
-            ctx.moveTo(13, 0);
-            ctx.lineTo(-6, 8);
-            ctx.lineTo(-6, -8);
-            ctx.closePath();
-            ctx.fillStyle = withAlpha(pal.planet, 95);
-            ctx.fill();
-            ctx.strokeStyle = withAlpha(pal.base, 85);
-            ctx.lineWidth = 1;
-            ctx.stroke();
-            ctx.restore();
-          }
+          previous = null;
         }
       }
+    }
 
-      // Crosshair and HUD.
-      ctx.strokeStyle = withAlpha(pal.planet, 50);
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.arc(width / 2, height / 2, 7, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(width / 2 - 12, height / 2);
-      ctx.lineTo(width / 2 - 8, height / 2);
-      ctx.moveTo(width / 2 + 8, height / 2);
-      ctx.lineTo(width / 2 + 12, height / 2);
-      ctx.moveTo(width / 2, height / 2 - 12);
-      ctx.lineTo(width / 2, height / 2 - 8);
-      ctx.moveTo(width / 2, height / 2 + 8);
-      ctx.lineTo(width / 2, height / 2 + 12);
-      ctx.stroke();
+    // Continue the spokes below the horizon at a fainter weight.
+    ctx.strokeStyle = renderAlpha(pal, pal.constellation, 4.5);
+    for (let az = 0; az < 360; az += 45) {
+      let previous: { x: number; y: number } | null = null;
+      for (let alt = horizonAltDeg; alt >= -90; alt -= 3) {
+        const point = projectPoint(
+          mvp,
+          enuFromAltAz(alt, az),
+          width,
+          height,
+        );
+        if (point.visible) {
+          if (previous) {
+            ctx.beginPath();
+            ctx.moveTo(previous.x, previous.y);
+            ctx.lineTo(point.x, point.y);
+            ctx.stroke();
+          }
+          previous = { x: point.x, y: point.y };
+        } else {
+          previous = null;
+        }
+      }
+    }
+    ctx.setLineDash([]);
+  }
 
-      const headingLabel = `${compassPoint(view.heading)} ${Math.round(
-        normalizeDegrees(view.heading),
-      )
-        .toString()
-        .padStart(3, "0")}°`;
-      drawPill(ctx, width / 2, 20, headingLabel, "center");
-      drawPill(
-        ctx,
-        width - 12,
-        20,
-        `${Math.round(view.fov)}° FOV`,
-        "right",
+  if (layers.ecliptic) {
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+    const horizonSin = Math.sin((horizonAltDeg * Math.PI) / 180);
+    let previous: { x: number; y: number; up: boolean } | null = null;
+    for (const position of sceneNow.ecliptic) {
+      const point = projectPoint(mvp, position, width, height);
+      if (!point.visible) {
+        previous = null;
+        continue;
+      }
+      const up = position[2] >= horizonSin;
+      if (previous) {
+        ctx.strokeStyle = renderAlpha(
+          pal,
+          pal.ecliptic,
+          !previous.up && !up ? 12 : 32,
+        );
+        ctx.beginPath();
+        ctx.moveTo(previous.x, previous.y);
+        ctx.lineTo(point.x, point.y);
+        ctx.stroke();
+      }
+      previous = { x: point.x, y: point.y, up };
+    }
+    ctx.setLineDash([]);
+  }
+
+  const candidates: LabelCandidate[] = [];
+
+  // Only bright stars need a label projected; the full star field is drawn
+  // by WebGL. This keeps drag overlay redraws cheap even with 6k stars.
+  if (layers.stars) {
+    for (const star of sceneNow.stars) {
+      if (star.alt <= horizonAltDeg || star.mag > 2.3 || !star.name) continue;
+      const point = projectPoint(mvp, star.pos, width, height);
+      if (!point.visible) continue;
+      candidates.push({
+        text: star.name,
+        x: point.x + 7,
+        y: point.y - 5,
+        font: "10px 'DM Sans', sans-serif",
+        color: renderAlpha(pal, pal.star, 92),
+        priority: 78 - star.mag * 8,
+        align: "left",
+        baseline: "middle",
+      });
+    }
+  }
+
+  if (layers.dso) {
+    for (const object of sceneNow.dso) {
+      if (object.alt <= horizonAltDeg) continue;
+      const isMessier = /^M\d+/.test(object.desig);
+      if (!isMessier && !(object.mag != null && object.mag <= 5)) continue;
+      const point = projectPoint(mvp, object.pos, width, height);
+      if (!point.visible) continue;
+      candidates.push({
+        text: object.desig,
+        x: point.x + 7,
+        y: point.y + 4,
+        font: "9px 'JetBrains Mono', monospace",
+        color: renderAlpha(pal, pal.dso, 85),
+        priority: isMessier ? 46 : 40,
+        align: "left",
+        baseline: "middle",
+      });
+    }
+  }
+
+  if (layers.solarSystem) {
+    for (const body of sceneNow.bodies) {
+      const point = projectPoint(mvp, body.pos, width, height);
+      if (!point.visible) continue;
+      const below = body.alt < horizonAltDeg;
+      if (below) {
+        ctx.globalAlpha = horizonDim(body.alt, horizonAltDeg);
+      }
+
+      const floorRadius =
+        body.kind === "sun" ? 5.5 : body.kind === "moon" ? 4.5 : 3;
+      const radius = apparentScreenRadiusPx(
+        body.angularDiameterDeg,
+        floorRadius,
+        view.fov,
+        height,
       );
+
+      if (body.kind === "sun") {
+        ctx.fillStyle = renderAlpha(pal, pal.planet, 95);
+        ctx.beginPath();
+        ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        const dx = vecDot(body.sunTangent, cameraRight);
+        const dy = -vecDot(body.sunTangent, cameraUp);
+        const angle =
+          Math.hypot(dx, dy) < 1e-4 ? -Math.PI / 2 : Math.atan2(dy, dx);
+        drawPhaseDisc(
+          ctx,
+          point.x,
+          point.y,
+          radius,
+          body.phaseFraction,
+          angle,
+          body.kind === "moon"
+            ? {
+                dark: renderAlpha(pal, pal.base300, 95),
+                light: renderAlpha(pal, pal.moon, 98),
+                outline: renderAlpha(pal, pal.constellation, 35),
+              }
+            : {
+                dark: renderAlpha(pal, pal.base300, 92),
+                light: renderAlpha(pal, pal.planet, 100),
+              },
+        );
+      }
+
+      if (!below) {
+        candidates.push({
+          text: body.name,
+          x: point.x + 12,
+          y: point.y + 1,
+          font: "600 11px 'DM Sans', sans-serif",
+          color: renderAlpha(pal, pal.planet, 96),
+          priority: body.kind === "planet" ? 96 : 100,
+          align: "left",
+          baseline: "middle",
+        });
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    for (const satellite of sceneNow.satellites) {
+      const point = projectPoint(mvp, satellite.pos, width, height);
+      if (!point.visible) continue;
+      const below = satellite.alt < horizonAltDeg;
+      if (below) {
+        ctx.globalAlpha = horizonDim(satellite.alt, horizonAltDeg);
+      }
+      const radius = apparentScreenRadiusPx(
+        satellite.angularDiameterDeg,
+        1.7,
+        view.fov,
+        height,
+      );
+      const dx = vecDot(satellite.sunTangent, cameraRight);
+      const dy = -vecDot(satellite.sunTangent, cameraUp);
+      const angle =
+        Math.hypot(dx, dy) < 1e-4 ? -Math.PI / 2 : Math.atan2(dy, dx);
+      drawPhaseDisc(
+        ctx,
+        point.x,
+        point.y,
+        radius,
+        satellite.phaseFraction,
+        angle,
+        {
+          dark: renderAlpha(pal, pal.base300, 85),
+          light: renderAlpha(pal, pal.moon, 94),
+          outline: renderAlpha(pal, pal.constellation, 30),
+        },
+      );
+      ctx.globalAlpha = 1;
+      if (
+        !below &&
+        (view.fov <= 50 || selectedRef.current === satellite.id)
+      ) {
+        candidates.push({
+          text: satellite.name,
+          x: point.x + 8,
+          y: point.y - 4,
+          font: "9px 'DM Sans', sans-serif",
+          color: renderAlpha(pal, pal.moon, 86),
+          priority: 58,
+          align: "left",
+          baseline: "middle",
+        });
+      }
+    }
+  }
+
+  if (layers.meteors) {
+    for (const radiant of sceneNow.showers) {
+      const point = projectPoint(mvp, radiant.pos, width, height);
+      if (!point.visible) continue;
+      const below = radiant.alt < horizonAltDeg;
+      if (below) {
+        ctx.globalAlpha = horizonDim(radiant.alt, horizonAltDeg);
+      }
+      drawRadiantMarker(ctx, point.x, point.y, pal);
+      if (!below) {
+        candidates.push({
+          text: radiant.shower.name,
+          x: point.x + 11,
+          y: point.y - 4,
+          font: "10px 'DM Sans', sans-serif",
+          color: renderAlpha(pal, pal.radiant, 90),
+          priority: 60,
+          align: "left",
+          baseline: "middle",
+        });
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  if (layers.constellations) {
+    for (const label of sceneNow.constellationLabels) {
+      const point = projectPoint(mvp, label.pos, width, height);
+      if (!point.visible) continue;
+      candidates.push({
+        text: label.text,
+        x: point.x,
+        y: point.y - 8,
+        font: "10px 'DM Sans', sans-serif",
+        color: renderAlpha(pal, pal.constellation, 72),
+        priority: 32,
+        align: "center",
+        baseline: "bottom",
+      });
+    }
+  }
+
+  const placed = layoutLabels(candidates, {
+    width,
+    height,
+    measure: (text, font) => {
+      ctx.font = font;
+      return ctx.measureText(text).width;
+    },
+  });
+
+  for (const label of placed) {
+    ctx.font = label.font;
+    ctx.textAlign = label.align;
+    ctx.textBaseline = label.baseline;
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = renderAlpha(pal, pal.base, 88);
+    ctx.strokeText(label.text, label.x, label.y);
+    ctx.fillStyle = label.color;
+    ctx.fillText(label.text, label.x, label.y);
+  }
+
+  arrowRef.current = null;
+
+  // Selection ring, tooltip, or off-screen arrow.
+  const activeSelection = selectedRef.current;
+  if (activeSelection) {
+    const activeCoord =
+      selectedCoord && selectedCoord.id === activeSelection
+        ? selectedCoord
+        : null;
+    const info = activeCoord
+      ? {
+          name: "Sky coordinates",
+          detail: `RA ${formatRa(activeCoord.ra)} · Dec ${formatDec(activeCoord.dec)}`,
+          pos: enuFromAltAz(activeCoord.alt, activeCoord.az),
+        }
+      : describeSceneObject(sceneNow, activeSelection);
+    if (info) {
+      const point = projectPoint(mvp, info.pos, width, height);
+      if (point.visible) {
+        const hit: HitTarget = {
+          id: activeSelection,
+          x: point.x,
+          y: point.y,
+          r: 10,
+          name: info.name,
+          detail: info.detail,
+        };
+        ctx.strokeStyle = renderAlpha(pal, pal.planet, 90);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(point.x, point.y, 12, 0, Math.PI * 2);
+        ctx.moveTo(point.x - 18, point.y);
+        ctx.lineTo(point.x - 8, point.y);
+        ctx.moveTo(point.x + 8, point.y);
+        ctx.lineTo(point.x + 18, point.y);
+        ctx.moveTo(point.x, point.y - 18);
+        ctx.lineTo(point.x, point.y - 8);
+        ctx.moveTo(point.x, point.y + 8);
+        ctx.lineTo(point.x, point.y + 18);
+        ctx.stroke();
+        drawTooltip(ctx, hit, width, height, pal);
+      } else {
+        let dx = vecDot(info.pos, cameraRight);
+        let dy = -vecDot(info.pos, cameraUp);
+        const magnitude = Math.hypot(dx, dy);
+        if (magnitude > 1e-4) {
+          dx /= magnitude;
+          dy /= magnitude;
+        } else {
+          dx = 0;
+          dy = -1;
+        }
+
+        const margin = 34;
+        const halfWidth = Math.max(width / 2 - margin, 1);
+        const halfHeight = Math.max(height / 2 - margin, 1);
+        const scaleX =
+          Math.abs(dx) > 1e-4 ? halfWidth / Math.abs(dx) : Infinity;
+        const scaleY =
+          Math.abs(dy) > 1e-4 ? halfHeight / Math.abs(dy) : Infinity;
+        const scale = Math.min(scaleX, scaleY);
+        const ax = width / 2 + dx * scale;
+        const ay = height / 2 + dy * scale;
+        arrowRef.current = { id: activeSelection, x: ax, y: ay };
+
+        ctx.save();
+        ctx.translate(ax, ay);
+        ctx.rotate(Math.atan2(dy, dx));
+        ctx.beginPath();
+        ctx.moveTo(13, 0);
+        ctx.lineTo(-6, 8);
+        ctx.lineTo(-6, -8);
+        ctx.closePath();
+        ctx.fillStyle = renderAlpha(pal, pal.planet, 95);
+        ctx.fill();
+        ctx.strokeStyle = renderAlpha(pal, pal.base, 85);
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
+
+  // Crosshair and HUD.
+  ctx.strokeStyle = renderAlpha(pal, pal.planet, 50);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(width / 2, height / 2, 7, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(width / 2 - 12, height / 2);
+  ctx.lineTo(width / 2 - 8, height / 2);
+  ctx.moveTo(width / 2 + 8, height / 2);
+  ctx.lineTo(width / 2 + 12, height / 2);
+  ctx.moveTo(width / 2, height / 2 - 12);
+  ctx.lineTo(width / 2, height / 2 - 8);
+  ctx.moveTo(width / 2, height / 2 + 8);
+  ctx.lineTo(width / 2, height / 2 + 12);
+  ctx.stroke();
+
+  const headingLabel = `${compassPoint(view.heading)} ${Math.round(
+    normalizeDegrees(view.heading),
+  )
+    .toString()
+    .padStart(3, "0")}\u00b0`;
+  drawPill(ctx, width / 2, 20, headingLabel, "center", pal);
+  drawPill(
+    ctx,
+    width - 12,
+    20,
+    `${Math.round(view.fov)}\u00b0 FOV`,
+    "right",
+    pal,
+  );
 }
 
 function createGlResources(gl: WebGL2RenderingContext): GlResources | null {
@@ -1221,6 +1499,9 @@ function createGlResources(gl: WebGL2RenderingContext): GlResources | null {
     uPointVP: gl.getUniformLocation(pointProgram, "uVP"),
     uPointScale: gl.getUniformLocation(pointProgram, "uPointScale"),
     uPointHorizonAlt: gl.getUniformLocation(pointProgram, "uHorizonAlt"),
+    uPointDim: gl.getUniformLocation(pointProgram, "uDim"),
+    uPointNight: gl.getUniformLocation(pointProgram, "uNight"),
+    uPointTint: gl.getUniformLocation(pointProgram, "uTint"),
     uLineVP: gl.getUniformLocation(lineProgram, "uVP"),
     uLineColor: gl.getUniformLocation(lineProgram, "uColor"),
     uLineHorizonAlt: gl.getUniformLocation(lineProgram, "uHorizonAlt"),
@@ -1379,7 +1660,7 @@ function ImmersiveHud({
             orientation.status === "insecure" ||
             orientation.status === "requesting"
           }
-          className={`pointer-events-auto inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium backdrop-blur transition-colors disabled:opacity-40 ${
+          className={`pointer-events-auto inline-flex h-11 items-center gap-1.5 rounded-full border px-3 text-xs font-medium backdrop-blur transition-colors disabled:opacity-40 sm:h-8 sm:py-1.5 ${
             compassOn
               ? "border-accent/60 bg-accent/10 text-accent"
               : "border-base-content/20 bg-base-200/80 text-base-content hover:bg-base-300"
@@ -1399,24 +1680,24 @@ function ImmersiveHud({
           type="button"
           onClick={() => zoom(1.2)}
           aria-label="Zoom out"
-          className="pointer-events-auto inline-flex h-7 w-7 items-center justify-center rounded-full border border-base-content/20 bg-base-200/80 text-base-content backdrop-blur transition-colors hover:bg-base-300"
+          className="pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-full border border-base-content/20 bg-base-200/80 text-base-content backdrop-blur transition-colors hover:bg-base-300 sm:h-7 sm:w-7"
         >
-          <ZoomOut className="h-3.5 w-3.5" />
+          <ZoomOut className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
         </button>
         <button
           type="button"
           onClick={() => zoom(0.8)}
           aria-label="Zoom in"
-          className="pointer-events-auto inline-flex h-7 w-7 items-center justify-center rounded-full border border-base-content/20 bg-base-200/80 text-base-content backdrop-blur transition-colors hover:bg-base-300"
+          className="pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-full border border-base-content/20 bg-base-200/80 text-base-content backdrop-blur transition-colors hover:bg-base-300 sm:h-7 sm:w-7"
         >
-          <ZoomIn className="h-3.5 w-3.5" />
+          <ZoomIn className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
         </button>
 
         <button
           type="button"
           onClick={reset}
           aria-label="Reset view"
-          className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-base-content/20 bg-base-200/80 px-3 py-1.5 text-xs font-medium text-base-content backdrop-blur transition-colors hover:bg-base-300"
+          className="pointer-events-auto inline-flex h-11 items-center gap-1.5 rounded-full border border-base-content/20 bg-base-200/80 px-3 text-xs font-medium text-base-content backdrop-blur transition-colors hover:bg-base-300 sm:h-8 sm:py-1.5"
         >
           <RotateCcw className="h-3.5 w-3.5" />
           Reset
@@ -1430,6 +1711,124 @@ function ImmersiveHud({
   );
 }
 
+/**
+ * Resolve a tap to the nearest catalog object. Run on pointer-up rather than
+ * every overlay frame, so drag rendering does not project the full catalog
+ * into a hit-test list.
+ */
+function pickImmersiveHit({
+  scene,
+  view,
+  layers,
+  width,
+  height,
+  x,
+  y,
+}: {
+  scene: Scene;
+  view: ViewPose;
+  layers: SkyLayers;
+  width: number;
+  height: number;
+  x: number;
+  y: number;
+}): HitTarget | null {
+  const direction = enuFromAltAz(view.pitch, view.heading);
+  const mvp = multiply4(
+    perspectiveMatrix(view.fov, width / Math.max(height, 1), 0.05, 10),
+    viewMatrix(direction, [0, 0, 1]),
+  );
+  const horizonAltDeg = scene.horizonAltDeg;
+  let best: HitTarget | null = null;
+  let bestDistance = Infinity;
+
+  const test = (
+    id: string,
+    pos: Vec3,
+    r: number,
+    name: string,
+    detail: string,
+  ) => {
+    const point = projectPoint(mvp, pos, width, height);
+    if (!point.visible) return;
+    const distance = Math.hypot(x - point.x, y - point.y);
+    if (distance <= r + 4 && distance < bestDistance) {
+      bestDistance = distance;
+      best = { id, x: point.x, y: point.y, r, name, detail };
+    }
+  };
+
+  if (layers.stars) {
+    for (const star of scene.stars) {
+      if (star.alt <= horizonAltDeg) continue;
+      test(
+        star.id,
+        star.pos,
+        star.mag <= 2 ? 7 : 6,
+        starLabel(star.name, star.id),
+        `Star \u00b7 mag ${star.mag.toFixed(1)}`,
+      );
+    }
+  }
+  if (layers.dso) {
+    for (const object of scene.dso) {
+      if (object.alt <= horizonAltDeg) continue;
+      test(
+        object.id,
+        object.pos,
+        8,
+        object.name,
+        `${dsoTypeLabel(object.type)}${
+          object.mag != null ? ` \u00b7 mag ${object.mag.toFixed(1)}` : ""
+        }`,
+      );
+    }
+  }
+  if (layers.solarSystem) {
+    for (const body of scene.bodies) {
+      if (body.alt <= horizonAltDeg) continue;
+      test(
+        body.id,
+        body.pos,
+        12,
+        body.name,
+        `${bodyKindLabel(body.kind, body.name)} \u00b7 alt ${Math.round(
+          body.alt,
+        )}\u00b0 \u00b7 az ${Math.round(body.az)}\u00b0${
+          body.kind === "sun"
+            ? ""
+            : ` \u00b7 ${Math.round(body.phaseFraction * 100)}% lit`
+        }`,
+      );
+    }
+    for (const satellite of scene.satellites) {
+      if (satellite.alt <= horizonAltDeg) continue;
+      test(
+        satellite.id,
+        satellite.pos,
+        10,
+        satellite.name,
+        `Moon of ${titleCase(satellite.parent)} \u00b7 alt ${Math.round(
+          satellite.alt,
+        )}\u00b0 \u00b7 az ${Math.round(satellite.az)}\u00b0`,
+      );
+    }
+  }
+  if (layers.meteors) {
+    for (const radiant of scene.showers) {
+      if (radiant.alt <= horizonAltDeg) continue;
+      test(
+        radiant.shower.id,
+        radiant.pos,
+        12,
+        radiant.shower.name,
+        showerSummary(radiant.shower.activity),
+      );
+    }
+  }
+  return best;
+}
+
 function useImmersiveGestures({
   wrapRef,
   viewRef,
@@ -1437,13 +1836,14 @@ function useImmersiveGestures({
   dragRef,
   pinchRef,
   arrowRef,
-  hitsRef,
   selectedRef,
   sensorActiveRef,
   focusOn,
   stopOrientation,
   onSelect,
   zoom,
+  pickHit,
+  onViewChange,
 }: {
   wrapRef: MutableRefObject<HTMLDivElement | null>;
   viewRef: MutableRefObject<ViewPose>;
@@ -1457,38 +1857,28 @@ function useImmersiveGestures({
   } | null>;
   pinchRef: MutableRefObject<{ distance: number; fov: number } | null>;
   arrowRef: MutableRefObject<{ id: string; x: number; y: number } | null>;
-  hitsRef: MutableRefObject<HitTarget[]>;
   selectedRef: MutableRefObject<string | null>;
   sensorActiveRef: MutableRefObject<boolean>;
   focusOn: (id: string) => void;
   stopOrientation: () => void;
   onSelect: (id: string | null) => void;
   zoom: (factor: number) => void;
+  pickHit: (clientX: number, clientY: number) => HitTarget | null;
+  onViewChange: () => void;
 }) {
   const reset = useCallback(() => {
     stopOrientation();
     viewRef.current = { ...DEFAULT_POSE };
     selectedRef.current = null;
     onSelect(null);
-  }, [stopOrientation, onSelect, selectedRef, viewRef]);
-
-  const pickHit = (clientX: number, clientY: number): HitTarget | null => {
-    const wrap = wrapRef.current;
-    if (!wrap) return null;
-    const rect = wrap.getBoundingClientRect();
-    const x = clientX - rect.left;
-    const y = clientY - rect.top;
-    let best: HitTarget | null = null;
-    let bestDistance = Infinity;
-    for (const hit of hitsRef.current) {
-      const distance = Math.hypot(x - hit.x, y - hit.y);
-      if (distance <= hit.r + 4 && distance < bestDistance) {
-        bestDistance = distance;
-        best = hit;
-      }
-    }
-    return best;
-  };
+    onViewChange();
+  }, [
+    stopOrientation,
+    onSelect,
+    onViewChange,
+    selectedRef,
+    viewRef,
+  ]);
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -1535,6 +1925,7 @@ function useImmersiveGestures({
           MIN_FOV,
           MAX_FOV,
         );
+        onViewChange();
       }
       return;
     }
@@ -1544,9 +1935,11 @@ function useImmersiveGestures({
     const dx = event.clientX - drag.x;
     const dy = event.clientY - drag.y;
     if (Math.hypot(dx, dy) > 4) drag.moved = true;
-    const scale = viewRef.current.fov / Math.max(wrapRef.current?.clientHeight ?? 1, 1);
+    const scale =
+      viewRef.current.fov / Math.max(wrapRef.current?.clientHeight ?? 1, 1);
     viewRef.current.heading = normalizeDegrees(drag.heading - dx * scale);
     viewRef.current.pitch = clamp(drag.pitch + dy * scale, -88, 88);
+    onViewChange();
   };
 
   const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -1573,6 +1966,7 @@ function useImmersiveGestures({
         const target = pickHit(point.x, point.y);
         selectedRef.current = target ? target.id : null;
         onSelect(target ? target.id : null);
+        onViewChange();
       }
     }
 
@@ -1607,11 +2001,13 @@ function useImmersiveGestures({
       viewRef.current.heading = normalizeDegrees(
         viewRef.current.heading - step,
       );
+      onViewChange();
     } else if (event.key === "ArrowRight") {
       event.preventDefault();
       viewRef.current.heading = normalizeDegrees(
         viewRef.current.heading + step,
       );
+      onViewChange();
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
       viewRef.current.pitch = clamp(
@@ -1619,6 +2015,7 @@ function useImmersiveGestures({
         -88,
         88,
       );
+      onViewChange();
     } else if (event.key === "ArrowDown") {
       event.preventDefault();
       viewRef.current.pitch = clamp(
@@ -1626,6 +2023,7 @@ function useImmersiveGestures({
         -88,
         88,
       );
+      onViewChange();
     } else if (event.key === "+" || event.key === "=") {
       zoom(0.9);
     } else if (event.key === "-") {
@@ -1633,6 +2031,7 @@ function useImmersiveGestures({
     } else if (event.key === "Escape") {
       selectedRef.current = null;
       onSelect(null);
+      onViewChange();
     }
   };
 
@@ -1654,6 +2053,7 @@ export default function SkyImmersiveView({
   planets,
   sun,
   moon,
+  moons = [],
   latitude,
   longitude,
   elevationM = 0,
@@ -1661,6 +2061,8 @@ export default function SkyImmersiveView({
   layers,
   selectedId,
   focus,
+  nightMode = false,
+  dim = 1,
   onSelect,
   fullscreen = false,
   onToggleFullscreen,
@@ -1674,13 +2076,14 @@ export default function SkyImmersiveView({
     stars: [],
     dso: [],
     bodies: [],
+    satellites: [],
     lines: [],
     constellationLabels: [],
     showers: [],
     ecliptic: [],
+    milkyWay: [],
   });
   const viewRef = useRef<ViewPose>({ ...DEFAULT_POSE });
-  const hitsRef = useRef<HitTarget[]>([]);
   const selectedRef = useRef<string | null>(null);
   const arrowRef = useRef<{ id: string; x: number; y: number } | null>(null);
   const appliedFocusRef = useRef(-1);
@@ -1702,51 +2105,40 @@ export default function SkyImmersiveView({
   const [glReady, setGlReady] = useState(false);
   const [webglError, setWebglError] = useState(false);
 
+  const palette = useMemo(
+    () => skyRenderPalette(nightMode, dim),
+    [nightMode, dim],
+  );
+
   useEffect(() => {
     sensorActiveRef.current = orientation.active;
   }, [orientation.active]);
 
-  // Keep the controlled selection in sync with the render loop.
-  useEffect(() => {
-    selectedRef.current = selectedId;
-  }, [selectedId]);
-
-  const focusOn = useCallback(
-    (id: string) => {
-      const target = scenePosition(sceneRef.current, id);
-      if (!target) return;
-      const { alt, az } = azAltFromEnu(target);
-      stopOrientation();
-      viewRef.current.heading = az;
-      viewRef.current.pitch = clamp(alt, -88, 88);
-    },
-    [stopOrientation],
+  // Static J2000 catalog geometry is prepared once per catalog change.
+  const catalog = useMemo(
+    () => prepareCatalog({ stars, dso, constellations, showers }),
+    [stars, dso, constellations, showers],
   );
 
-  // ── Build the scene from equatorial catalog coordinates ──────────
   const scene = useMemo<Scene>(
     () =>
       buildScene({
-        stars,
-        dso,
-        constellations,
-        showers,
+        catalog,
         planets,
         sun,
         moon,
+        moons,
         now,
         latitude,
         longitude,
         elevationM,
       }),
     [
-      stars,
-      dso,
-      constellations,
-      showers,
+      catalog,
       planets,
       sun,
       moon,
+      moons,
       now,
       latitude,
       longitude,
@@ -1754,7 +2146,108 @@ export default function SkyImmersiveView({
     ],
   );
 
-  // ── WebGL resources ──────────────────────────────────────────────
+  const selectedCoord = useMemo<SelectedCoord | null>(() => {
+    if (!selectedId?.startsWith("coord/")) return null;
+    const coord = coordinatesFromId(selectedId);
+    if (!coord) return null;
+    const frame = createHorizonFrame(now, latitude, longitude, elevationM);
+    const position = frame.fromJ2000(coord.ra, coord.dec);
+    return {
+      id: selectedId,
+      alt: position.alt,
+      az: position.az,
+      ra: coord.ra,
+      dec: coord.dec,
+    };
+  }, [selectedId, now, latitude, longitude, elevationM]);
+
+  const drawFrame = useCallback(
+    (withOverlay: boolean) => {
+      renderImmersiveFrame({
+        wrap: wrapRef.current,
+        sky: skyCanvasRef.current,
+        overlay: overlayCanvasRef.current,
+        viewRef,
+        poseRef,
+        sensorActiveRef,
+        glRef,
+        sceneRef,
+        layers,
+        arrowRef,
+        selectedRef,
+        selectedCoord,
+        pal: palette,
+        nightMode,
+        withOverlay,
+      });
+    },
+    [poseRef, layers, selectedCoord, palette, nightMode],
+  );
+
+  // Render on demand instead of running a permanent rAF loop: time-play
+  // ticks, drags, and sensor updates request frames; an idle sky costs zero.
+  const drawRef = useRef(drawFrame);
+  drawRef.current = drawFrame;
+  const rafRef = useRef(0);
+  const pendingOverlayRef = useRef(false);
+
+  const scheduleDraw = useCallback((withOverlay = true) => {
+    if (withOverlay) pendingOverlayRef.current = true;
+    if (rafRef.current) return;
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = 0;
+      const overlay = pendingOverlayRef.current;
+      pendingOverlayRef.current = false;
+      drawRef.current(overlay);
+    });
+  }, []);
+
+  const requestRender = useCallback(() => {
+    scheduleDraw(true);
+  }, [scheduleDraw]);
+
+  useEffect(
+    () => () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    },
+    [],
+  );
+
+  const focusOn = useCallback(
+    (id: string) => {
+      let alt = 0;
+      let az = 0;
+      if (id.startsWith("coord/")) {
+        const coord = coordinatesFromId(id);
+        if (!coord) return;
+        const frame = createHorizonFrame(now, latitude, longitude, elevationM);
+        const position = frame.fromJ2000(coord.ra, coord.dec);
+        alt = position.alt;
+        az = position.az;
+      } else {
+        const target = scenePosition(sceneRef.current, id);
+        if (!target) return;
+        ({ alt, az } = azAltFromEnu(target));
+      }
+      stopOrientation();
+      viewRef.current.heading = az;
+      viewRef.current.pitch = clamp(alt, -88, 88);
+      if (id.startsWith("moon/")) {
+        viewRef.current.fov = Math.min(viewRef.current.fov, 42);
+      }
+      scheduleDraw(true);
+    },
+    [
+      stopOrientation,
+      scheduleDraw,
+      now,
+      latitude,
+      longitude,
+      elevationM,
+    ],
+  );
+
+  // WebGL resources.
   useEffect(() => {
     const canvas = skyCanvasRef.current;
     if (!canvas) return;
@@ -1783,18 +2276,26 @@ export default function SkyImmersiveView({
     };
   }, []);
 
-  // ── Upload the scene when it changes ─────────────────────────────
+  // Upload the scene when time or layers change, then paint one frame.
   useEffect(() => {
     sceneRef.current = scene;
     const resources = glRef.current;
-    if (!resources || !glReady) return;
-    uploadScene(resources, scene, layers);
-  }, [scene, glReady, layers]);
+    if (resources && glReady) uploadScene(resources, scene, layers);
+    scheduleDraw(true);
+  }, [scene, glReady, layers, scheduleDraw]);
 
-  // A search hit asks the camera to swing onto the object. Tap selections do
-  // not recenter, so looking around never fights the user's finger. Declared
-  // after the scene upload so `sceneRef` already holds the current scene,
-  // which also covers a selection made before this view mounted.
+  // Palette / night-mode changes only need a redraw, not a scene upload.
+  useEffect(() => {
+    scheduleDraw(true);
+  }, [palette, nightMode, dim, scheduleDraw]);
+
+  // Keep the controlled selection in sync with the overlay.
+  useEffect(() => {
+    selectedRef.current = selectedId;
+    scheduleDraw(true);
+  }, [selectedId, scheduleDraw]);
+
+  // A search hit asks the camera to swing onto the object.
   useEffect(() => {
     if (!focus) return;
     if (appliedFocusRef.current === focus.nonce) return;
@@ -1802,43 +2303,25 @@ export default function SkyImmersiveView({
     focusOn(focus.id);
   }, [focus, focusOn]);
 
-  // ── Frame loop: WebGL sky + Canvas2D labels/HUD ──────────────────
-  const drawFrame = useCallback(
-    (withOverlay: boolean) => {
-      renderImmersiveFrame({
-        wrap: wrapRef.current,
-        sky: skyCanvasRef.current,
-        overlay: overlayCanvasRef.current,
-        viewRef,
-        poseRef,
-        sensorActiveRef,
-        glRef,
-        sceneRef,
-        layers,
-        hitsRef,
-        arrowRef,
-        selectedRef,
-        withOverlay,
-      });
-    },
-    [poseRef, layers],
-  );
-
-  // Draw once whenever the scene changes so a throttled or background tab
-  // still shows a correct frame, even before the animation loop resumes.
-  useEffect(() => {
-    drawFrame(true);
-  }, [drawFrame, scene, glReady]);
-
   useEffect(() => {
     const wrap = wrapRef.current;
     if (!wrap) return;
-    const observer = new ResizeObserver(() => drawFrame(true));
+    const observer = new ResizeObserver(() => scheduleDraw(true));
     observer.observe(wrap);
     return () => observer.disconnect();
-  }, [drawFrame]);
+  }, [scheduleDraw]);
 
   useEffect(() => {
+    const onVisibility = () => {
+      if (!document.hidden) scheduleDraw(true);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [scheduleDraw]);
+
+  // Only the compass sensor needs a continuous loop; otherwise idle is free.
+  useEffect(() => {
+    if (!orientation.active) return;
     let raf = 0;
     let lastOverlay = 0;
     const loop = (time: number) => {
@@ -1846,21 +2329,23 @@ export default function SkyImmersiveView({
       if (document.hidden) return;
       const overlayDue = time - lastOverlay >= 32;
       if (overlayDue) lastOverlay = time;
-      drawFrame(overlayDue);
+      drawRef.current(overlayDue);
     };
-    drawFrame(true);
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [drawFrame]);
+  }, [orientation.active]);
 
-  // ── Interaction: drag, pinch, wheel, keyboard, tap-to-identify ───
-  const zoom = useCallback((factor: number) => {
-    viewRef.current.fov = clamp(
-      viewRef.current.fov * factor,
-      MIN_FOV,
-      MAX_FOV,
-    );
-  }, []);
+  const zoom = useCallback(
+    (factor: number) => {
+      viewRef.current.fov = clamp(
+        viewRef.current.fov * factor,
+        MIN_FOV,
+        MAX_FOV,
+      );
+      scheduleDraw(true);
+    },
+    [scheduleDraw],
+  );
 
   // Native listener so the wheel zooms the sky instead of scrolling the page.
   useEffect(() => {
@@ -1873,6 +2358,24 @@ export default function SkyImmersiveView({
     wrap.addEventListener("wheel", onWheel, { passive: false });
     return () => wrap.removeEventListener("wheel", onWheel);
   }, [zoom]);
+
+  const pickHit = useCallback(
+    (clientX: number, clientY: number): HitTarget | null => {
+      const wrap = wrapRef.current;
+      if (!wrap) return null;
+      const rect = wrap.getBoundingClientRect();
+      return pickImmersiveHit({
+        scene: sceneRef.current,
+        view: viewRef.current,
+        layers,
+        width: wrap.clientWidth,
+        height: wrap.clientHeight,
+        x: clientX - rect.left,
+        y: clientY - rect.top,
+      });
+    },
+    [layers],
+  );
 
   const {
     reset,
@@ -1888,31 +2391,45 @@ export default function SkyImmersiveView({
     dragRef,
     pinchRef,
     arrowRef,
-    hitsRef,
     selectedRef,
     sensorActiveRef,
     focusOn,
     stopOrientation,
     onSelect,
     zoom,
+    pickHit,
+    onViewChange: requestRender,
   });
 
   const sensorStatusText = getSensorStatusText(orientation);
+  const backgroundImage = layers.gradient
+    ? `radial-gradient(circle at 50% 72%, ${palette.base300} 0%, ${palette.base} 58%, ${palette.base} 100%)`
+    : undefined;
 
   return (
     <div className={fullscreen ? "h-full" : undefined}>
       <div
         ref={wrapRef}
-        className={`relative w-full touch-none overflow-hidden border-base-content/10 bg-base-100 select-none ${
+        className={`relative w-full touch-none overflow-hidden border-base-content/10 select-none ${
           fullscreen ? "h-full rounded-none border-0" : "rounded-xl border"
         }`}
         style={
           fullscreen
-            ? { height: "100%", minHeight: 0 }
-            : { height: "min(72vh, 720px)", minHeight: 420 }
+            ? {
+                height: "100%",
+                minHeight: 0,
+                backgroundColor: palette.base,
+                backgroundImage,
+              }
+            : {
+                height: "min(72vh, 720px)",
+                minHeight: 420,
+                backgroundColor: palette.base,
+                backgroundImage,
+              }
         }
         role="application"
-        aria-label={`Immersive sky view for this location: ${scene.stars.length} stars, ${scene.dso.length} deep-sky objects, ${scene.bodies.length} solar-system bodies. Below-horizon objects are dimmed. Drag to look, pinch or scroll to zoom, tap to identify.`}
+        aria-label={`Immersive sky view for this location: ${scene.stars.length} stars, ${scene.dso.length} deep-sky objects, ${scene.bodies.length + scene.satellites.length} solar-system bodies. Below-horizon objects are dimmed. Drag to look, pinch or scroll to zoom, tap to identify.`}
         tabIndex={0}
         onKeyDown={onKeyDown}
         onPointerDown={onPointerDown}
@@ -1943,8 +2460,9 @@ export default function SkyImmersiveView({
       {!fullscreen && (
         <p className="text-base-content/60 mt-2 text-center text-xs leading-relaxed">
           Point your phone at the sky and tap <strong>Use compass</strong> to
-          follow the device. Drag to look around, pinch or scroll to zoom, and
-          tap a dot to identify it.
+          follow the device. Drag to look around, pinch or scroll to zoom, tap
+          a dot to identify it, and use the arrow keys on a keyboard. Red night
+          mode and time travel are in the controls above.
         </p>
       )}
     </div>

@@ -11,8 +11,10 @@ export type SkyObjectKind =
   | "dso"
   | "constellation"
   | "planet"
+  | "dwarf_planet"
   | "moon"
-  | "shower";
+  | "shower"
+  | "coordinates";
 
 export interface SearchEntry {
   id: string;
@@ -23,6 +25,8 @@ export interface SearchEntry {
   dec: number | null;
   mag: number | null;
   activity?: MeteorActivity;
+  /** Parent planet id for a catalogued moon (`planet/jupiter`). */
+  parentId?: string;
 }
 
 export interface SearchIndex {
@@ -52,37 +56,37 @@ const KIND_BY_PREFIX: Record<string, SkyObjectKind> = {
 };
 
 const GREEK: Record<string, string> = {
-  α: "alpha",
-  β: "beta",
-  γ: "gamma",
-  δ: "delta",
-  ε: "epsilon",
-  ζ: "zeta",
-  η: "eta",
-  θ: "theta",
-  ι: "iota",
-  κ: "kappa",
-  λ: "lambda",
-  μ: "mu",
-  ν: "nu",
-  ξ: "xi",
-  ο: "omicron",
-  π: "pi",
-  ρ: "rho",
-  σ: "sigma",
-  ς: "sigma",
-  τ: "tau",
-  υ: "upsilon",
-  φ: "phi",
-  χ: "chi",
-  ψ: "psi",
-  ω: "omega",
+  "α": "alpha",
+  "β": "beta",
+  "γ": "gamma",
+  "δ": "delta",
+  "ε": "epsilon",
+  "ζ": "zeta",
+  "η": "eta",
+  "θ": "theta",
+  "ι": "iota",
+  "κ": "kappa",
+  "λ": "lambda",
+  "μ": "mu",
+  "ν": "nu",
+  "ξ": "xi",
+  "ο": "omicron",
+  "π": "pi",
+  "ρ": "rho",
+  "σ": "sigma",
+  "ς": "sigma",
+  "τ": "tau",
+  "υ": "upsilon",
+  "φ": "phi",
+  "χ": "chi",
+  "ψ": "psi",
+  "ω": "omega",
 };
 
 /**
  * Fold a display name into a comparable key: lower-case, Greek letters
  * expanded to Latin names, diacritics stripped, punctuation collapsed.
- * "Boötes", "BOOTES" and "boötes" all become "bootes"; "α Cyg" becomes
+ * "Boötes", "BOOTES" and "bootes" all become "bootes"; "α Cyg" becomes
  * "alpha cyg" so it matches a search for "alpha cygni".
  */
 export function normalizeName(value: string): string {
@@ -130,6 +134,7 @@ export function buildSearchIndex(source: SearchSource): SearchIndex {
     dec: number | null,
     mag: number | null,
     activity?: MeteorActivity,
+    parentId?: string,
   ) => {
     const cleanPrimary = primary.trim();
     if (!cleanPrimary) return;
@@ -143,6 +148,7 @@ export function buildSearchIndex(source: SearchSource): SearchIndex {
       mag,
     };
     if (activity) entry.activity = activity;
+    if (parentId) entry.parentId = parentId;
     for (const alias of aliases) {
       const clean = alias.trim();
       if (clean && !hasName(entry, clean)) entry.aliases.push(clean);
@@ -188,8 +194,14 @@ export function buildSearchIndex(source: SearchSource): SearchIndex {
 
   const registry = source.objects?.objects ?? {};
   for (const [id, object] of Object.entries(registry)) {
-    const kind = kindFromId(id);
+    let kind = kindFromId(id);
     if (!kind) continue;
+    if (object.type === "dwarf_planet") kind = "dwarf_planet";
+    else if (id === "planet/moon") kind = "moon";
+    const parentId =
+      kind === "moon" && id !== "planet/moon" && object.parent
+        ? `planet/${object.parent}`
+        : undefined;
     add(
       id,
       kind,
@@ -199,10 +211,18 @@ export function buildSearchIndex(source: SearchSource): SearchIndex {
       object.dec ?? null,
       null,
       object.activity,
+      parentId,
     );
   }
 
   return { entries };
+}
+
+/** Kind label derived from an object id prefix (used by see-also chips). */
+export function kindFromObjectId(id: string): SkyObjectKind | null {
+  if (id === "planet/moon") return "moon";
+  if (id === "planet/pluto") return "dwarf_planet";
+  return kindFromId(id);
 }
 
 function scoreName(normalized: string, query: string): number {
@@ -241,19 +261,145 @@ function fuzzyScore(normalized: string, query: string): number {
   return queryIndex === query.length ? score : 0;
 }
 
+function parseSexagesimal(
+  text: string,
+  hours: boolean,
+): number | null {
+  const trimmed = text.trim();
+  const numbers = trimmed.match(/\d+(?:\.\d+)?/g);
+  if (!numbers || numbers.length < 1 || numbers.length > 3) return null;
+  const values = numbers.map(Number);
+  if (!values.every(Number.isFinite)) return null;
+  const first = values[0] ?? 0;
+  const second = values[1] ?? 0;
+  const third = values[2] ?? 0;
+  const sign = trimmed.startsWith("-") ? -1 : 1;
+  const magnitude = first + second / 60 + third / 3600;
+  const degreeValue = hours ? magnitude * 15 : magnitude;
+  return sign * degreeValue;
+}
+
+export interface CoordinatePosition {
+  ra: number;
+  dec: number;
+}
+
+function formatCoordinateName(ra: number, dec: number): string {
+  const hours = ((ra % 360) + 360) % 360 / 15;
+  const h = Math.floor(hours);
+  const m = Math.round((hours - h) * 60) % 60;
+  const sign = dec < 0 ? "-" : "+";
+  const abs = Math.abs(dec);
+  const d = Math.floor(abs);
+  const dm = Math.round((abs - d) * 60) % 60;
+  return `RA ${String(h % 24).padStart(2, "0")}h ${String(m).padStart(2, "0")}m · Dec ${sign}${String(d).padStart(2, "0")}° ${String(dm).padStart(2, "0")}'`;
+}
+
+/**
+ * Parse a coordinate query: "5h 35m -5° 23'", "05:35:16 -05:23:22",
+ * "83.82, -5.39", or "83.82 -5.39" (decimal degrees).
+ */
+export function parseCoordinateQuery(query: string): CoordinatePosition | null {
+  const text = query.trim();
+  if (!text) return null;
+
+  const decimal = /^([+-]?\d+(?:\.\d+)?)\s*[, ]\s*([+-]?\d+(?:\.\d+)?)$/.exec(text);
+  if (decimal) {
+    const ra = Number(decimal[1]);
+    const dec = Number(decimal[2]);
+    if (
+      Number.isFinite(ra) &&
+      Number.isFinite(dec) &&
+      ra >= 0 &&
+      ra <= 360 &&
+      dec >= -90 &&
+      dec <= 90
+    ) {
+      return { ra: ra % 360, dec };
+    }
+    return null;
+  }
+
+  // Split into RA and Dec tokens. The declination starts with a sign, or the
+  // RA includes an 'h' separator (e.g. "5h 35m -5° 23'"). Also accept a
+  // colon pair like "05:35:16 -05:23:22".
+  let raPart: string | null = null;
+  let decPart: string | null = null;
+
+  const hMatch = /^(.+?[hH].*?)\s+([+-].+)$/.exec(text);
+  if (hMatch) {
+    raPart = hMatch[1]!.trim();
+    decPart = hMatch[2]!.trim();
+  } else {
+    const colonMatch = /^(\d{1,2}:\d{2}(?::\d{1,2}(?:\.\d+)?)?)\s+([+-]?\d{1,2}:\d{2}(?::\d{1,2}(?:\.\d+)?)?)$/.exec(
+      text,
+    );
+    if (colonMatch) {
+      raPart = `${colonMatch[1]}h`;
+      decPart = `${colonMatch[2]}d`;
+    } else {
+      const tokens = text.split(/\s+/);
+      if (tokens.length === 2) {
+        raPart = tokens[0]!;
+        decPart = tokens[1]!;
+      }
+    }
+  }
+
+  if (!raPart || !decPart) return null;
+  if (raPart.includes("h") || raPart.includes("H")) {
+    const raDeg = parseSexagesimal(raPart, true);
+    const decDeg = parseSexagesimal(decPart, false);
+    if (raDeg == null || decDeg == null) return null;
+    if (decDeg < -90 || decDeg > 90) return null;
+    return { ra: ((raDeg % 360) + 360) % 360, dec: decDeg };
+  }
+  return null;
+}
+
+export function coordinateEntry(position: CoordinatePosition): SearchEntry {
+  const primary = formatCoordinateName(position.ra, position.dec);
+  return {
+    id: `coord/${position.ra.toFixed(4)}/${position.dec.toFixed(4)}`,
+    kind: "coordinates",
+    primary,
+    aliases: [],
+    ra: position.ra,
+    dec: position.dec,
+    mag: null,
+  };
+}
+
+/** Parse a `coord/...` id back into a coordinate position. */
+export function coordinatesFromId(id: string): CoordinatePosition | null {
+  const match = /^coord\/([+-]?\d+(?:\.\d+)?)\/([+-]?\d+(?:\.\d+)?)$/.exec(id);
+  if (!match) return null;
+  const ra = Number(match[1]);
+  const dec = Number(match[2]);
+  if (!Number.isFinite(ra) || !Number.isFinite(dec)) return null;
+  return { ra, dec };
+}
+
 /**
  * Prefix-first ranked search over primary names and aliases. Brighter
  * objects win ties, so "sir" returns Sirius before an obscure aid star.
+ * Coordinate queries add a synthetic target at the top.
  */
 export function searchSky(
   index: SearchIndex,
   query: string,
   limit = 20,
 ): SearchResult[] {
-  const needle = normalizeName(query);
-  if (!needle) return [];
-
   const results: SearchResult[] = [];
+  const coordinate = parseCoordinateQuery(query);
+  if (coordinate) {
+    const entry = coordinateEntry(coordinate);
+    results.push({ entry, score: 10_000, matched: entry.primary });
+  }
+
+  const needle = normalizeName(query);
+  if (!needle) return results;
+
   for (const entry of index.entries) {
     let best = 0;
     let matched = entry.primary;
@@ -272,7 +418,9 @@ export function searchSky(
   }
 
   results.sort(
-    (a, b) => b.score - a.score || a.entry.primary.localeCompare(b.entry.primary),
+    (a, b) =>
+      b.score - a.score ||
+      a.entry.primary.localeCompare(b.entry.primary),
   );
   return results.slice(0, Math.max(1, limit));
 }

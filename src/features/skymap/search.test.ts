@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   buildSearchIndex,
+  coordinateEntry,
+  coordinatesFromId,
   normalizeName,
   searchSky,
   type SearchSource,
@@ -61,6 +63,12 @@ const source: SearchSource = {
   objects: {
     objects: {
       "planet/jupiter": { type: "planet", name: "Jupiter" },
+      "planet/pluto": { type: "dwarf_planet", name: "Pluto" },
+      "moon/io": {
+        type: "moon",
+        name: "Io",
+        parent: "jupiter",
+      },
       "shower/perseids": {
         type: "meteor_shower",
         name: "Perseids",
@@ -132,5 +140,48 @@ describe("searchSky", () => {
 
   it("respects the limit", () => {
     expect(searchSky(index, "a", 1)).toHaveLength(1);
+  });
+
+  it("creates a synthetic target from decimal coordinates", () => {
+    const results = searchSky(index, "83.82 -5.39");
+    expect(results).toHaveLength(1);
+    const entry = results[0]!.entry;
+    expect(entry.kind).toBe("coordinates");
+    expect(entry.id).toBe("coord/83.8200/-5.3900");
+    expect(entry.primary).toContain("RA 05h 35m");
+    expect(entry.primary).toContain("Dec -05");
+    expect(entry.ra).toBeCloseTo(83.82, 3);
+    expect(entry.dec).toBeCloseTo(-5.39, 3);
+  });
+
+  it("parses sexagesimal RA/Dec with hours and degrees", () => {
+    const results = searchSky(index, "5h 35m -5\u00b0 23'");
+    expect(results).toHaveLength(1);
+    const entry = results[0]!.entry;
+    expect(entry.kind).toBe("coordinates");
+    expect(entry.ra).toBeCloseTo(83.75, 2);
+    expect(entry.dec).toBeCloseTo(-5.3833, 2);
+  });
+
+  it("rejects out-of-range coordinates", () => {
+    expect(searchSky(index, "400 10")).toEqual([]);
+    expect(searchSky(index, "10 95")).toEqual([]);
+  });
+
+  it("round-trips coordinate ids", () => {
+    const parsed = searchSky(index, "83.82 -5.39")[0]!.entry;
+    const decoded = coordinatesFromId(parsed.id);
+    expect(decoded?.ra).toBeCloseTo(83.82, 3);
+    expect(decoded?.dec).toBeCloseTo(-5.39, 3);
+    expect(coordinatesFromId("coord/oops")).toBeNull();
+    expect(coordinateEntry({ ra: 10, dec: 20 }).primary).toContain("RA 00h 40m");
+  });
+
+  it("tags dwarf planets and moon parents in the registry", () => {
+    const pluto = index.entries.find((entry) => entry.id === "planet/pluto");
+    expect(pluto?.kind).toBe("dwarf_planet");
+    const io = index.entries.find((entry) => entry.id === "moon/io");
+    expect(io?.kind).toBe("moon");
+    expect(io?.parentId).toBe("planet/jupiter");
   });
 });

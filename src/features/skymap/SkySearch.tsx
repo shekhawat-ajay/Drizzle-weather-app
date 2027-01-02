@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import type { ChangeEvent, KeyboardEvent } from "react";
-import { Search, X } from "lucide-react";
+import { Crosshair, Navigation, Search, X } from "lucide-react";
 import {
   normalizeName,
   searchSky,
@@ -11,6 +11,7 @@ import {
 interface SkySearchProps {
   index: SearchIndex;
   selectedId: string | null;
+  bearingFor?: (entry: SearchEntry) => { alt: number; az: number } | null;
   onSelect: (entry: SearchEntry) => void;
 }
 
@@ -19,13 +20,16 @@ const KIND_LABEL: Record<SearchEntry["kind"], string> = {
   dso: "Deep sky",
   constellation: "Constellation",
   planet: "Planet",
+  dwarf_planet: "Dwarf planet",
   moon: "Moon",
   shower: "Shower",
+  coordinates: "Coordinates",
 };
 
 export default function SkySearch({
   index,
   selectedId,
+  bearingFor,
   onSelect,
 }: SkySearchProps) {
   const [query, setQuery] = useState("");
@@ -82,7 +86,7 @@ export default function SkySearch({
         }
       }}
     >
-      <label className="input input-sm flex w-full items-center gap-2">
+      <label className="input flex h-12 w-full items-center gap-2 sm:h-9">
         <Search className="text-base-content/60 h-4 w-4 shrink-0" />
         <input
           type="search"
@@ -90,8 +94,8 @@ export default function SkySearch({
           onChange={handleChange}
           onFocus={() => setOpen(true)}
           onKeyDown={handleKeyDown}
-          placeholder="Find a star, planet, or object"
-          aria-label="Search the sky catalog"
+          placeholder="Find an object or enter RA/Dec (5h35m -5°)"
+          aria-label="Search the sky catalog or enter RA and dec coordinates"
           aria-expanded={showDropdown}
           aria-controls="sky-search-results"
           aria-activedescendant={
@@ -101,7 +105,7 @@ export default function SkySearch({
           }
           aria-autocomplete="list"
           role="combobox"
-          className="grow bg-transparent text-sm outline-none placeholder:text-base-content/60"
+          className="h-11 min-w-0 grow bg-transparent text-base outline-none placeholder:text-base-content/60 sm:h-8 sm:text-sm"
         />
         {query && (
           <button
@@ -111,7 +115,7 @@ export default function SkySearch({
               setQuery("");
               setOpen(false);
             }}
-            className="text-base-content/60 hover:text-base-content rounded-full p-0.5"
+            className="text-base-content/60 hover:text-base-content inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full sm:h-7 sm:w-7"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -126,7 +130,8 @@ export default function SkySearch({
         >
           {results.length === 0 ? (
             <li className="text-base-content/60 px-3 py-3 text-xs">
-              No match for “{query.trim()}”.
+              No match for &ldquo;{query.trim()}&rdquo;. Try a name, catalog
+              id, or coordinates like 5h35m -5°.
             </li>
           ) : (
             results.map((result, index) => {
@@ -134,6 +139,8 @@ export default function SkySearch({
               const showMatched =
                 normalizeName(matched) !== normalizeName(entry.primary);
               const selected = entry.id === selectedId;
+              const bearing = bearingFor?.(entry) ?? null;
+              const below = bearing ? bearing.alt <= 0 : false;
               return (
                 <li
                   key={entry.id}
@@ -145,7 +152,7 @@ export default function SkySearch({
                   // without the blur handler closing the list first.
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => commit(entry)}
-                  className={`flex w-full cursor-pointer items-center justify-between gap-3 px-3 py-2 text-left transition-colors ${
+                  className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left transition-colors ${
                     index === active || selected
                       ? "bg-base-200"
                       : "hover:bg-base-200/60"
@@ -153,6 +160,12 @@ export default function SkySearch({
                 >
                   <span className="min-w-0">
                     <span className="text-base-content block truncate text-sm font-medium">
+                      {entry.kind === "coordinates" && (
+                        <Crosshair
+                          aria-hidden="true"
+                          className="mr-1.5 inline h-3.5 w-3.5 align-[-2px]"
+                        />
+                      )}
                       {entry.primary}
                     </span>
                     {showMatched && (
@@ -161,8 +174,33 @@ export default function SkySearch({
                       </span>
                     )}
                   </span>
-                  <span className="text-base-content/60 shrink-0 font-mono text-xs uppercase tracking-wider">
-                    {KIND_LABEL[entry.kind]}
+                  <span className="flex shrink-0 items-center gap-2">
+                    {bearing && (
+                      <span
+                        title={`Azimuth ${Math.round(bearing.az)}°, altitude ${Math.round(bearing.alt)}°`}
+                        className={`text-base-content/70 inline-flex items-center gap-1 font-mono text-xs ${
+                          below ? "opacity-45" : ""
+                        }`}
+                      >
+                        <Navigation
+                          aria-hidden="true"
+                          className="h-3.5 w-3.5"
+                          style={{
+                            // Lucide's Navigation tip points 45° clockwise
+                            // from north; rotate so az=0 points up.
+                            transform: `rotate(${bearing.az - 45}deg)`,
+                          }}
+                        />
+                        {Math.round(bearing.alt)}°
+                        <span className="sr-only">
+                          bearing {Math.round(bearing.az)} degrees, altitude{" "}
+                          {Math.round(bearing.alt)} degrees
+                        </span>
+                      </span>
+                    )}
+                    <span className="text-base-content/60 font-mono text-xs uppercase tracking-wider">
+                      {KIND_LABEL[entry.kind]}
+                    </span>
                   </span>
                 </li>
               );

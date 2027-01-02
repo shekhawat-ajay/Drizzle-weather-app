@@ -9,7 +9,7 @@
  * DESIGN.md §9.2.
  */
 
-import { themeColor } from "@/utils/chartPalette";
+import { alpha, themeColor } from "@/utils/chartPalette";
 
 export interface SkyPalette {
   star: string;
@@ -23,7 +23,26 @@ export interface SkyPalette {
   base200: string;
   base300: string;
   text: string;
+  /** Global brightness multiplier (renderer-level dim, 0.35..1). */
+  dim: number;
 }
+
+/** Night-vision-safe red palette. Backgrounds stay near-black red so the
+ * renderer itself emits only long-wavelength light (no CSS filter). */
+const NIGHT_RED: SkyPalette = {
+  star: "#ff5a45",
+  planet: "#ff6b4a",
+  moon: "#ff7a5c",
+  dso: "#ff4a3a",
+  radiant: "#ff7050",
+  constellation: "#d9483a",
+  ecliptic: "#ff5e4d",
+  base: "#070000",
+  base200: "#150202",
+  base300: "#240505",
+  text: "#ff8a70",
+  dim: 1,
+};
 
 export interface ArcTone {
   arcStart: string;
@@ -46,6 +65,7 @@ const FALLBACK: SkyPalette = {
   base200: "#1b1b28",
   base300: "#262636",
   text: "#ececf5",
+  dim: 1,
 };
 
 const ARC_TONES: Record<"sun" | "moon" | "planet", ArcTone> = {
@@ -101,10 +121,34 @@ export function skyPalette(): SkyPalette {
     base200: themeColor("--color-base-200", FALLBACK.base200),
     base300: themeColor("--color-base-300", FALLBACK.base300),
     text: themeColor("--color-base-content", FALLBACK.text),
+    dim: 1,
   };
 
   cache = { key, value };
   return value;
+}
+
+/**
+ * Palette used by the sky renderers. Night mode is applied in the renderer
+ * (not by a CSS filter on the stage), and `dim` is a 0.35..1 brightness
+ * multiplier applied to every drawn alpha.
+ */
+export function skyRenderPalette(
+  nightMode: boolean,
+  dim = 1,
+): SkyPalette {
+  const safeDim = Math.max(0.35, Math.min(1, dim));
+  const base = nightMode ? NIGHT_RED : skyPalette();
+  return { ...base, dim: safeDim };
+}
+
+/** Alpha helper that also applies the renderer-level dim multiplier. */
+export function renderAlpha(
+  palette: SkyPalette,
+  color: string,
+  percent: number,
+): string {
+  return alpha(color, percent * palette.dim);
 }
 
 /** Colors for the sun/moon/planet altitude arcs (data encoding). */

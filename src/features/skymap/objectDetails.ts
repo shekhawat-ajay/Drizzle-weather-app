@@ -2,6 +2,8 @@ import { Body, DefineStar, Observer } from "astronomy-engine";
 import { constellationName, dsoTypeLabel, formatMonthDay, starLabel, titleCase } from "./display";
 import { compassPoint } from "./immersive/geometry";
 import type { SearchEntry, SkyObjectKind } from "./search";
+import { kindFromObjectId } from "./search";
+import type { SkyMoonPosition } from "./skyBodies";
 import {
   horizonAltitudeDeg,
   searchApparentRiseSet,
@@ -13,7 +15,13 @@ import {
   normalizeDegrees,
 } from "./skyMath";
 import { formatEventTime } from "./skyTime";
-import type { SkyConstellation, SkyDso, SkyStar } from "./types";
+import type {
+  SkyConstellation,
+  SkyDso,
+  SkyObjectRegistry,
+  SkyPhoto,
+  SkyStar,
+} from "./types";
 
 export { formatEventTime } from "./skyTime";
 
@@ -30,6 +38,10 @@ export interface SkyObjectContext {
   stars: SkyStar[];
   dso: SkyDso[];
   constellations: SkyConstellation[];
+  /** Live positions of planetary moons computed from mean elements. */
+  moons?: SkyMoonPosition[];
+  /** Static object registry + media metadata from objects.json. */
+  registry?: SkyObjectRegistry | null;
   planets: SkyPlanetPosition[];
   sun: { alt: number; az: number; angularDiameterDeg?: number } | null;
   moon: {
@@ -72,6 +84,16 @@ export interface SkyObjectDetails {
   setLabel: string;
   circumpolar: boolean;
   neverRises: boolean;
+  /** Rich-card media (NASA photo + credit, fun fact, related objects). */
+  photo: SkyPhoto | null;
+  funFact: string;
+  seeAlso: SkySeeAlso[];
+}
+
+export interface SkySeeAlso {
+  id: string;
+  name: string;
+  kind: SkyObjectKind | null;
 }
 
 const SOLAR_BODY: Record<string, Body> = {
@@ -177,7 +199,7 @@ function descriptionFor(
   name: string,
   horizonAltDeg = 0,
 ): string {
-  if (entry.id.startsWith("planet/")) {
+  if (entry.id.startsWith("planet/") || entry.id.startsWith("moon/")) {
     return `${name} is ${horizonPhrase(alt, az, horizonAltDeg)}.`;
   }
   if (entry.kind === "star") {
@@ -193,6 +215,9 @@ function descriptionFor(
   if (entry.kind === "constellation") {
     return `${name} constellation. Centre is ${horizonPhrase(alt, az, horizonAltDeg)}.`;
   }
+  if (entry.kind === "coordinates") {
+    return `A custom sky target ${horizonPhrase(alt, az, horizonAltDeg)}.`;
+  }
   if (entry.kind === "shower") {
     const peak = entry.activity?.peak
       ? ` Peaks around ${formatMonthDay(entry.activity.peak)}`
@@ -204,6 +229,90 @@ function descriptionFor(
     return `${name} radiant is ${horizonPhrase(alt, az, horizonAltDeg)}.${peak}${zhr}.`;
   }
   return `${subtitle} in the current sky.`;
+}
+
+
+function isSolarSystemKind(kind: SkyObjectKind): boolean {
+  return kind === "planet" || kind === "dwarf_planet" || kind === "moon";
+}
+
+function moonParentName(entry: SearchEntry): string | null {
+  if (!entry.parentId) return null;
+  const tail = entry.parentId.split("/").pop() ?? "";
+  return tail ? titleCase(tail) : null;
+}
+
+function derivedFunFact(
+  entry: SearchEntry,
+  star: SkyStar | undefined,
+  subtitle: string,
+  mag: number | null,
+  sizeArcmin: number | null,
+  name: string,
+): string {
+  if (entry.kind === "star") {
+    if (star?.distLy != null && star.distLy > 0) {
+      const years = star.distLy >= 100 ? Math.round(star.distLy) : Number(star.distLy.toFixed(1));
+      return `Its light takes about ${years.toLocaleString("en-US")} years to reach Earth.`;
+    }
+    return mag != null
+      ? `It shines at magnitude ${mag.toFixed(1)}, ${magnitudePhrase(mag)} enough to spot with the naked eye in a dark sky.`
+      : "A star in the Milky Way, best seen from a dark site away from city lights.";
+  }
+  if (entry.kind === "dso") {
+    if (sizeArcmin != null && sizeArcmin > 0) {
+      const size = sizeArcmin >= 60 ? `${(sizeArcmin / 60).toFixed(1)} degrees` : `${Math.round(sizeArcmin)} arcminutes`;
+      return `This ${subtitle.toLowerCase()} spans about ${size} across and rewards a dark sky and steady binoculars or a small telescope.`;
+    }
+    return mag != null
+      ? `At magnitude ${mag.toFixed(1)}, this ${subtitle.toLowerCase()} is ${magnitudePhrase(mag)} and shows up best under dark skies.`
+      : `A ${subtitle.toLowerCase()} that rewards patient observing under dark skies.`;
+  }
+  if (entry.kind === "constellation") {
+    return `${name} is one of the 88 constellations officially recognised by the International Astronomical Union.`;
+  }
+  if (entry.kind === "shower") {
+    const peak = entry.activity?.peak;
+    const zhr = entry.activity?.peakZhr;
+    return peak && zhr != null
+      ? `Around its ${formatMonthDay(peak)} peak the shower can reach roughly ${zhr} meteors per hour under ideal skies.`
+      : "Meteor showers are best watched after midnight from a dark site, with the radiant well above the horizon.";
+  }
+  if (entry.kind === "coordinates") {
+    return "A custom point in the sky: use it to aim the map, compare nearby objects, or share the exact coordinates.";
+  }
+  return isSolarSystemKind(entry.kind)
+    ? `${name} is one of the objects in our Solar System tracked live on this map.`
+    : "A notable object in the night sky.";
+}
+
+function seeAlsoEntries(
+  entry: SearchEntry,
+  context: SkyObjectContext,
+): SkySeeAlso[] {
+  const registry = context.registry;
+  const ids =
+    registry?.media?.[entry.id]?.seeAlso ??
+    registry?.objects?.[entry.id]?.seeAlso ??
+    [];
+  const result: SkySeeAlso[] = [];
+  const seen = new Set<string>([entry.id]);
+  for (const id of ids) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const object = registry?.objects?.[id];
+    const kind = kindFromObjectId(id);
+    let name = object?.name;
+    if (!name && id.startsWith("constellation/")) {
+      name = constellationName(id);
+    }
+    if (!name) {
+      const tail = id.split("/").pop() ?? id;
+      name = titleCase(tail.replace(/[_-]/g, " "));
+    }
+    result.push({ id, name, kind });
+  }
+  return result;
 }
 
 /**
@@ -222,9 +331,22 @@ export function resolveSkyObject(
     (item) => item.id === entry.id,
   );
   const tail = entry.id.split("/").pop() ?? "";
-  const body = entry.id.startsWith("planet/") ? SOLAR_BODY[tail] : undefined;
+  const moonPosition =
+    entry.kind === "moon" && entry.id !== "planet/moon"
+      ? context.moons?.find((item) => item.id === entry.id)
+      : undefined;
+  const parentTail = entry.parentId
+    ? (entry.parentId.split("/").pop() ?? "")
+    : "";
+  const body = entry.id.startsWith("planet/")
+    ? SOLAR_BODY[tail]
+    : entry.kind === "moon" && entry.id !== "planet/moon"
+      ? SOLAR_BODY[parentTail]
+      : undefined;
   const isSun = entry.id === "planet/sun";
   const isMoon = entry.id === "planet/moon";
+  const isPlanetBody =
+    entry.kind === "planet" || entry.kind === "dwarf_planet";
 
   let alt: number | null = null;
   let az: number | null = null;
@@ -237,7 +359,11 @@ export function resolveSkyObject(
     alt = context.moon.alt;
     az = context.moon.az;
     angularDiameterDeg = context.moon.angularDiameterDeg ?? null;
-  } else if (entry.kind === "planet") {
+  } else if (moonPosition) {
+    alt = moonPosition.alt;
+    az = moonPosition.az;
+    angularDiameterDeg = moonPosition.angularDiameterDeg;
+  } else if (isPlanetBody) {
     const planet = context.planets.find(
       (item) => item.name.toLowerCase() === tail,
     );
@@ -252,12 +378,14 @@ export function resolveSkyObject(
     star?.ra ??
     dso?.ra ??
     constellation?.ra ??
-    (entry.kind !== "planet" ? entry.ra : null);
+    moonPosition?.ra ??
+    (entry.kind === "coordinates" ? entry.ra : null);
   const dec =
     star?.dec ??
     dso?.dec ??
     constellation?.dec ??
-    (entry.kind !== "planet" ? entry.dec : null);
+    moonPosition?.dec ??
+    (entry.kind === "coordinates" ? entry.dec : null);
   const mag = star?.mag ?? dso?.mag ?? entry.mag ?? null;
   const sizeArcmin = dso?.sizeArcmin ?? null;
 
@@ -285,11 +413,19 @@ export function resolveSkyObject(
           ? "Constellation"
           : entry.kind === "shower"
             ? "Meteor shower"
-            : isSun
-              ? "Sun"
-              : isMoon
-                ? "Moon"
-                : "Planet";
+            : entry.kind === "coordinates"
+              ? "Sky coordinates"
+              : isSun
+                ? "Star"
+                : isMoon
+                  ? "Moon"
+                  : entry.kind === "dwarf_planet"
+                    ? "Dwarf planet"
+                    : entry.kind === "moon"
+                      ? moonParentName(entry)
+                        ? `Moon of ${moonParentName(entry)}`
+                        : "Moon"
+                      : "Planet";
 
   const name =
     entry.kind === "star" && star
@@ -342,13 +478,14 @@ export function resolveSkyObject(
       value: formatAngularSize(angularDiameterDeg),
     });
   }
-  const planetPosition =
-    entry.kind === "planet"
-      ? context.planets.find((item) => item.name.toLowerCase() === tail)
-      : undefined;
+  const planetPosition = isPlanetBody
+    ? context.planets.find((item) => item.name.toLowerCase() === tail)
+    : undefined;
   const phaseFraction = isMoon
     ? context.moon?.phaseFraction
-    : planetPosition?.phaseFraction;
+    : moonPosition
+      ? moonPosition.phaseFraction
+      : planetPosition?.phaseFraction;
   if (phaseFraction != null) {
     rows.push({
       label: "Illumination",
@@ -376,6 +513,12 @@ export function resolveSkyObject(
   if (aliases.length > 0) {
     rows.push({ label: "Also", value: aliases.join(" · ") });
   }
+
+  const media = context.registry?.media?.[entry.id];
+  const photo = media?.photo ?? null;
+  const funFact =
+    media?.funFact ??
+    derivedFunFact(entry, star, subtitle, mag, sizeArcmin, name);
 
   return {
     id: entry.id,
@@ -417,5 +560,8 @@ export function resolveSkyObject(
           : "--",
     circumpolar,
     neverRises,
+    photo,
+    funFact,
+    seeAlso: seeAlsoEntries(entry, context),
   };
 }

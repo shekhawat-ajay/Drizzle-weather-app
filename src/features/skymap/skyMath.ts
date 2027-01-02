@@ -104,6 +104,12 @@ export interface HorizonFrame {
   horizonAltDeg: number;
   /** Project J2000 equatorial coordinates (catalog stars, DSOs, figures). */
   fromJ2000(raDeg: number, decDeg: number): AltAz;
+  /**
+   * Project a precomputed J2000 unit vector (x toward RA 0, y toward RA 6h,
+   * z toward the north celestial pole). Catalog renderers cache these vectors
+   * so time-play does not recompute trigonometry for every star.
+   */
+  fromUnitJ2000(x: number, y: number, z: number): AltAz;
   /** Project mean-equator-of-date coordinates (precessed elsewhere). */
   fromOfDate(raDeg: number, decDeg: number): AltAz;
   /** Ecliptic sampled from λ = 0..360° in J2000, precessed to date. */
@@ -161,19 +167,39 @@ export function createHorizonFrame(
     };
   };
 
-  const fromJ2000 = (raDeg: number, decDeg: number): AltAz => {
-    const ra = raDeg * DEG2RAD;
-    const dec = decDeg * DEG2RAD;
-    const x = Math.cos(dec) * Math.cos(ra);
-    const y = Math.cos(dec) * Math.sin(ra);
-    const z = Math.sin(dec);
+  const sinLst = Math.sin(lst * DEG2RAD);
+  const cosLst = Math.cos(lst * DEG2RAD);
+
+  const fromUnitJ2000 = (x: number, y: number, z: number): AltAz => {
     // astronomy-engine matrices multiply as columns: v' = rot * v.
     const rx = r00 * x + r10 * y + r20 * z;
     const ry = r01 * x + r11 * y + r21 * z;
     const rz = r02 * x + r12 * y + r22 * z;
-    return projectOfDate(
-      normalizeDegrees(Math.atan2(ry, rx) * RAD2DEG),
-      Math.atan2(rz, Math.hypot(rx, ry)) * RAD2DEG,
+    // Rotate the of-date equatorial vector into local east/north/up without
+    // round-tripping through RA/Dec angles.
+    const east = cosLst * ry - sinLst * rx;
+    const cosDecCosH = cosLst * rx + sinLst * ry;
+    const north = cosLat * rz - sinLat * cosDecCosH;
+    const up = sinLat * rz + cosLat * cosDecCosH;
+    const alt = Math.asin(Math.max(-1, Math.min(1, up)));
+    let az = 0;
+    if (Math.hypot(east, north) > 1e-12) {
+      az = normalizeDegrees(Math.atan2(east, north) * RAD2DEG);
+    }
+    return {
+      alt: apparentAltitudeDeg(alt * RAD2DEG, elevationM, density),
+      az,
+    };
+  };
+
+  const fromJ2000 = (raDeg: number, decDeg: number): AltAz => {
+    const ra = raDeg * DEG2RAD;
+    const dec = decDeg * DEG2RAD;
+    const cosDec = Math.cos(dec);
+    return fromUnitJ2000(
+      cosDec * Math.cos(ra),
+      cosDec * Math.sin(ra),
+      Math.sin(dec),
     );
   };
 
@@ -194,6 +220,7 @@ export function createHorizonFrame(
   return {
     horizonAltDeg,
     fromJ2000,
+    fromUnitJ2000,
     fromOfDate: projectOfDate,
     ecliptic,
   };
